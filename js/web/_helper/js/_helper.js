@@ -592,7 +592,8 @@ let HTML = {
 			e = e || window.event;
 			e.preventDefault();
 
-			let cords = mouseActions.calcCoords([(xStartEl - xStartM + e.clientX), yStartEl - yStartM + e.clientY], "Center");
+			let left = HTML.ClampBoxLeft(el, xStartEl - xStartM + e.clientX);
+			let cords = mouseActions.calcCoords([left, yStartEl - yStartM + e.clientY], "Center");
 			//let cords = mouseActions.calcCoords([e.clientX, e.clientY], "Center");
 
 			$(el).css({"--x":cords[0]+"px","--y":cords[1]+"px"})
@@ -672,8 +673,9 @@ let HTML = {
 					let h= window.innerHeight-t-5;
 					$el.element.height(h);
 				}
-				if (window.innerWidth<l+w) {
-					let w= window.innerWidth-l-5;
+				// wider than the screen: trim; otherwise keep the width and move left
+				if (w > window.innerWidth) {
+					w = window.innerWidth;
 					$el.element.width(w);
 				}
 				
@@ -681,6 +683,9 @@ let HTML = {
 
 				FH.Storage.setItem(id + 'Size', size);
 				HTML.KeepPositionAfterResize($el, id);
+				if (l + $el.element.outerWidth() > window.innerWidth) {
+					HTML.SetBoxPosition($el.element[0], id, HTML.ClampBoxLeft($el.element[0], l), $el.element[0].offsetTop);
+				}
 			}
 		};
 
@@ -713,8 +718,24 @@ let HTML = {
 		let el = $el.element[0];
 		if ($el.originalPosition.left === $el.position.left || !el.style.getPropertyValue('--x')) return;
 
-		let cords = mouseActions.calcCoords([el.offsetLeft, el.offsetTop], "Center");
-		$el.element.css({
+		HTML.SetBoxPosition(el, id, el.offsetLeft, el.offsetTop);
+	},
+
+
+	/**
+	 * Keeps a box completely inside the screen horizontally (left edge >= 0, right edge <= screen width).
+	 */
+	ClampBoxLeft: (el, left) => Math.min(Math.max(left, 0), Math.max(window.innerWidth - el.offsetWidth, 0)),
+
+
+	/**
+	 * Sets a box position in pixels via the --x/--y variables used by DragBox and saves it.
+	 */
+	SetBoxPosition: (el, id, left, top) => {
+		if (!el.style.getPropertyValue('--x')) return;
+
+		let cords = mouseActions.calcCoords([left, top], "Center");
+		$(el).css({
 			"--x": cords[0] + "px",
 			"--y": cords[1] + "px",
 			"left": "calc(min(max(50vw + var(--x),0px),100vw - 60px))",
