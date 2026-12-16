@@ -46,6 +46,22 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 | Version | Datum | Status |
 |---|---|---|
-| `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Noch nicht an Upstream eingereicht. |
+| `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Seitenkompass ◉, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Noch nicht an Upstream eingereicht. |
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
+
+## Ideen / Später
+
+Nicht umgesetzt, erst auf Auftrag.
+
+- **GB-Rechner: Prioritäts-LGs** (16.12.2026): Knopf ★ neben 0/80/90/100 % öffnet eine Häkchen-Liste aller LG-Typen (Mehrfachauswahl, gespeichert, gilt für das LG jedes Spielers). Die Auswahl ändert nur die **Farbe** des Faktors × (Belohnung / Sicher), nicht den Wert.
+
+  | Faktor | normales LG | Prioritäts-LG |
+  |---|---|---|
+  | < 0,8 | rot | rot |
+  | 0,8 bis < 1 | rot | orange (Blaupausen zählen mit) |
+  | 1 bis 1,2 (inkl.) | orange | orange |
+  | > 1,2 bis 2 (inkl.) | grün | grün |
+  | > 2 | lila | lila |
+
+  Offen: ob die Priorität auch für die ×-Spalte der Investitionen-Box gilt.
