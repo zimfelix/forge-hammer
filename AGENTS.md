@@ -40,3 +40,11 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/indexdb/` | IndexedDB-Schema (Dexie) |
 | `js/web/_languages/` | Übersetzungen |
 | `dev/` | Fork-eigener Dev-Auto-Reload |
+
+## Stand
+
+| Version | Datum | Status |
+|---|---|---|
+| `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Noch nicht an Upstream eingereicht. |
+
+Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
