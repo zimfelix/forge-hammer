@@ -396,7 +396,7 @@ let Investment = {
 			Investment.ApplyFilter();
 			Investment.RenderCompass();
 
-			$('#history-wrapper').on('click', '.invest-mark', function (e) {
+			$('#history-wrapper').off('click.investmark').on('click.investmark', '.invest-mark', function (e) {
 				e.stopPropagation();
 				Investment.ToggleMarkEditor($(this).closest('tr'));
 			});
