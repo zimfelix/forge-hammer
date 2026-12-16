@@ -851,6 +851,8 @@
   "Boxes.Investment.Mark.red": "rot",
   "Boxes.Investment.Mark.yellow": "gelb",
   "Boxes.Investment.Filter.Reset": "Zurücksetzen",
+  "Boxes.Investment.Compass.Toggle": "Seitenkompass: zeigt pro Spielseite 10 Punkte, unsichere Plätze hervorgehoben. Klick auf einen Punkt springt zur Zeile.",
+  "Boxes.Investment.Compass.Empty": "Liste im Spiel einmal öffnen (Rathaus → Legendäre Bauwerke)",
   "Boxes.Investment.Filter.Search": "Spieler oder LG …",
   "Boxes.Investment.Position.Desc": "Position in der Spielliste: Seite/Zeile (Stand: letztes Öffnen der Liste im Rathaus)",
   "Boxes.Investment.Status.Desc": "sicher: deine FP ≥ Rest-FP, niemand kann dich mehr überholen<br>unsicher: du kannst noch überholt werden<br>Minus: sicher, aber Belohnung kleiner als Einsatz",

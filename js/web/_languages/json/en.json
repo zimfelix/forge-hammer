@@ -853,6 +853,8 @@
   "Boxes.Investment.Mark.red": "red",
   "Boxes.Investment.Mark.yellow": "yellow",
   "Boxes.Investment.Filter.Reset": "Reset",
+  "Boxes.Investment.Compass.Toggle": "Page compass: 10 dots per in-game page, unsafe places highlighted. Click a dot to jump to the row.",
+  "Boxes.Investment.Compass.Empty": "Open the list in the game once (Town Hall → Great Buildings)",
   "Boxes.Investment.Filter.Search": "Player or GB …",
   "Boxes.Investment.Position.Desc": "Position in the in-game list: page/row (as of the last time you opened the list)",
   "Boxes.Investment.Status.Desc": "safe: your FP ≥ remaining FP, nobody can overtake you<br>unsafe: you can still be overtaken<br>loss: safe, but reward lower than investment",

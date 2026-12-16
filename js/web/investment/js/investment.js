@@ -203,6 +203,7 @@ let Investment = {
 		$tabBar.append(t.join(''));
 
 		b.push(Investment.BuildFilterBar());
+		b.push(`<div id="invest-compass" class="dark-bg${FH.Storage.getItem('InvestmentCompass') === '1' ? '' : ' hide'}"></div>`);
 		b.push(`<div id="history-wrapper"></div>`);
 
 		$('#invest-contributions').html(b.join('')).promise().done(function(){
@@ -393,6 +394,7 @@ let Investment = {
 
 			$('#InvestmentTable').tableSorter();
 			Investment.ApplyFilter();
+			Investment.RenderCompass();
 
 			$('#history-wrapper').on('click', '.invest-mark', function (e) {
 				e.stopPropagation();
@@ -508,6 +510,7 @@ let Investment = {
 				${option('safe', 'Boxes.Investment.Status.Safe')}
 				${option('loss', 'Boxes.Investment.Status.Loss')}
 			</select>
+			<button id="invest-compass-toggle" class="btn${FH.Storage.getItem('InvestmentCompass') === '1' ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
 			<select id="invest-filter-mark">
 				${markOption('all', 'Boxes.Investment.Filter.MarkAll')}
 				${markOption('any', 'Boxes.Investment.Filter.MarkAny')}
@@ -534,6 +537,13 @@ let Investment = {
 				text: $('#invest-filter-text').val(),
 			}));
 			Investment.ApplyFilter();
+		});
+
+		$('#invest-compass-toggle').on('click', () => {
+			let on = FH.Storage.getItem('InvestmentCompass') !== '1';
+			FH.Storage.setItem('InvestmentCompass', on ? '1' : '0');
+			$('#invest-compass-toggle').toggleClass('btn-active', on);
+			$('#invest-compass').toggleClass('hide', !on);
 		});
 
 		$('#invest-filter-reset').on('click', () => {
@@ -567,6 +577,49 @@ let Investment = {
 		});
 
 		$('#invest-filter-count').text(`${$rows.not('.filtered-out').length} / ${$rows.length}`);
+	},
+
+
+	/**
+	 * Page compass: mini map of the in-game list (10 rows per page), unsafe rows as dots.
+	 * Display only: helps to find the rows in the game window, nothing touches the game.
+	 */
+	RenderCompass: () => {
+		let total = Object.keys(JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}')).length;
+		let slots = {};
+		$('#InvestmentTable tbody tr[data-status]').each(function () {
+			let index = Number($(this).children('td.gbposition').attr('data-number'));
+			if (index < 9999) slots[index] = $(this);
+		});
+
+		let h = [];
+		for (let page = 0; page * 10 < total; page++) {
+			h.push(`<div class="compass-page"><span class="compass-label">${page + 1}</span>`);
+			for (let row = 0; row < 10; row++) h.push(Investment.BuildCompassDot(page * 10 + row, total, slots));
+			h.push('</div>');
+		}
+
+		$('#invest-compass').html(h.length ? h.join('') : `<span class="compass-empty">${FH.t('Boxes.Investment.Compass.Empty')}</span>`);
+		$('#invest-compass .compass-dot.unsafe').on('click', function () {
+			let $row = $('#InvestmentTable tbody tr#' + $(this).attr('data-row'));
+			if (!$row.length || $row.hasClass('filtered-out')) return;
+			$row[0].scrollIntoView({ block: 'center' });
+			$row.addClass('compass-flash');
+			setTimeout(() => $row.removeClass('compass-flash'), 1200);
+		});
+	},
+
+
+	BuildCompassDot: (index, total, slots) => {
+		if (index >= total) return '<span class="compass-dot empty"></span>';
+		let $row = slots[index];
+		let label = `${Math.floor(index / 10) + 1}/${index % 10 + 1}`;
+		if (!$row || $row.attr('data-status') !== 'unsafe') return `<span class="compass-dot" title="${label}"></span>`;
+
+		let player = $row.children('td').eq(1).attr('data-text') || '';
+		let gb = $row.children('td.gbname-cell').attr('data-text') || '';
+		let title = FH.HTML.escapeHtml(`${label} · ${player} · ${gb}`);
+		return `<span class="compass-dot unsafe" data-row="${$row.attr('id')}" title="${title}"></span>`;
 	},
 
 

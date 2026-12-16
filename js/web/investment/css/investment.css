@@ -530,3 +530,57 @@
 
 #InvestmentBody table tbody td.inactive-1::after { color: rgb(230, 190, 50); }
 #InvestmentBody table tbody td.inactive-0::after { color: rgb(220, 70, 70); }
+
+/* page compass: mini map of the in-game list */
+#InvestmentBody #invest-compass {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	padding: 4px 10px 6px;
+}
+
+#InvestmentBody #invest-compass.hide {
+	display: none;
+}
+
+#InvestmentBody #invest-compass .compass-page {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+#InvestmentBody #invest-compass .compass-label {
+	min-width: 14px;
+	opacity: 0.6;
+	font-size: 0.85em;
+}
+
+#InvestmentBody #invest-compass .compass-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	border: 1px solid currentColor;
+	opacity: 0.35;
+}
+
+#InvestmentBody #invest-compass .compass-dot.empty {
+	border-style: dotted;
+	opacity: 0.15;
+}
+
+#InvestmentBody #invest-compass .compass-dot.unsafe {
+	background: var(--text-highlight);
+	border-color: var(--text-highlight);
+	opacity: 1;
+	cursor: pointer;
+}
+
+#InvestmentBody #invest-compass-toggle.btn-active {
+	filter: brightness(1.4);
+	outline: 1px solid var(--text-highlight);
+}
+
+#InvestmentBody table tbody tr.compass-flash td {
+	background: rgba(255, 200, 0, 0.25);
+	transition: background 0.3s;
+}
