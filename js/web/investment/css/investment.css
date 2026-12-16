@@ -441,6 +441,8 @@
 	margin-left: auto;
 	padding-right: 6px;
 	white-space: nowrap;
+	min-width: 0;
+	overflow: hidden;
 }
 
 #InvestmentBody .cell-ellipsis {
@@ -469,4 +471,44 @@
 
 #InvestmentBody table tbody td.progress {
 	white-space: nowrap;
+}
+
+/* Invested | Rest FP: two columns with a divider */
+#InvestmentBody td.gbinvestment,
+#InvestmentBody th.inv-rest-head {
+	border-right: 1px solid var(--border-table-top);
+}
+
+#InvestmentBody td.gbrest {
+	opacity: 0.7;
+}
+
+/* Player cell: name truncates, link icon stays */
+#InvestmentBody .player-ellipsis {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	max-width: 10em;
+	white-space: nowrap;
+}
+
+#InvestmentBody .player-ellipsis img {
+	flex-shrink: 0;
+}
+
+#InvestmentBody .player-ellipsis .player-link {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
+
+#InvestmentBody .player-ellipsis .pname {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+#InvestmentBody .player-ellipsis .picon {
+	flex-shrink: 0;
+	margin-left: 3px;
 }

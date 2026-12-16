@@ -833,6 +833,7 @@
   "Boxes.Investment.Safe": "safe",
   "Boxes.Investment.Short.Invested": "Invested:",
   "Boxes.Investment.Short.Profit": "Current Profit:",
+  "Boxes.Investment.Short.Rest": "Left",
   "Boxes.Investment.Short.Total": "Total:",
   "Boxes.Investment.Filter.All": "All states",
   "Boxes.Investment.Filter.FP": "Invested:",

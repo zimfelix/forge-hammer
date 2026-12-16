@@ -236,6 +236,7 @@ let Investment = {
 
 		h.push('<th class="is-number text-center" data-type="invest-group">&nbsp;</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Overview.Invested') + '</th>' +
+			'<th class="is-number text-center invest-tooltip inv-rest-head" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RestFPDesc')) + '">' + FH.t('Boxes.Investment.Short.Rest') + '</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.ProfitDesc')) + '" >' + FH.t('Boxes.Investment.Overview.Profit') + '</th>');
 		h.push('<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Status.Desc')) + '">' + FH.t('Boxes.Investment.Status.Title') + '</th>');
 		
@@ -323,7 +324,7 @@ let Investment = {
 			h.push(`<tr id="invhist${x}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-detail='${JSON.stringify(history)}' class="${hasFpHistoryClass}${newerClass}${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
 				${Investment.BuildPositionCell(positions[contribution.playerId + '_' + contribution.entity_id])}
 				<td class="case-sensitive${isFriend}${isGuildmate}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
-				<div class="cell-ellipsis" title="${FH.HTML.escapeHtml(contribution['playerName'])}"><img src="${srcLinks.GetPortrait(contribution['Avatar'])}" alt="${contribution['playerName']}"> ${FH.Main.GetPlayerLink(contribution['playerId'], contribution['playerName'])}</div>
+				${Investment.BuildPlayerCell(contribution['playerId'], contribution['playerName'], contribution['Avatar'])}
 				</td>`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
 			h.push(`<td class="is-number text-center invest-tooltip" data-number="${isHidden}" title="${FH.t('Boxes.Investment.Overview.HideGB')}"><span class="hideicon ishidden-${isHidden?'on':'off'}"></span></td>`);
@@ -352,6 +353,7 @@ let Investment = {
 
 			h.push(`<td class="is-number text-center" data-number="${contribution['rank']}"><img class="rank invest-tooltip" src="${FH.extUrl}js/web/x_img/gb_p${rankImageValue}.png" title="${FH.t('Boxes.Investment.Rank')} ${contribution['rank']}" /></td>`);
 			h.push(`<td class="is-number text-center gbinvestment" data-number="${contribution['currentFp']}">${contribution['currentFp']}</td>`);
+			h.push(`<td class="is-number text-center gbrest" data-number="${restFp}">${restFp}</td>`);
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
 			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort}"><span class="${RealProfitClass}">${FH.t(status.label)}</span></td>`);
 			
@@ -566,6 +568,18 @@ let Investment = {
 	},
 
 
+	/**
+	 * Player name truncates with "…", the link icon stays visible behind it.
+	 */
+	BuildPlayerCell: (playerId, playerName, avatar) => {
+		let name = FH.HTML.escapeHtml(playerName);
+		let nameHtml = `<span class="pname">${name}</span>`;
+		let url = FH.Main.GetPlayerLinkURL(playerId);
+		let inner = url === '#' ? nameHtml : `<a class="external-link game-cursor player-link" href="${url}" target="_blank">${nameHtml}<span class="picon">${FH.Links.Icon}</span></a>`;
+		return `<div class="player-ellipsis" title="${name}"><img src="${srcLinks.GetPortrait(avatar)}" alt="${name}">${inner}</div>`;
+	},
+
+
 	MarkColors: ['red', 'yellow', 'green', 'blue'],
 
 
@@ -597,7 +611,7 @@ let Investment = {
 		}
 		let mark = Investment.GetMarks()[$row.attr('data-key')] || {};
 		let swatches = ['', ...Investment.MarkColors].map(c =>
-			`<span class="mark-swatch${c ? ' mark-' + c : ''}${(mark.color || '') === c ? ' active' : ''}" data-color="${c}" title="${FH.t('Boxes.Investment.Mark.' + (c || 'none'))}">${c ? '' : '⨯'}</span>`
+			`<span class="mark-swatch${c ? ' mark-' + c : ''}${(mark.color || '') === c ? ' active' : ''}" data-color="${c}" title="${FH.t('Boxes.Investment.Mark.' + (c || 'none'))}">${c ? '' : '×'}</span>`
 		).join('');
 
 		let $editor = $(`<tr class="markview dark-bg"><td colspan="${$row.find('td').length}">
