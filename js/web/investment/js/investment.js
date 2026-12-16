@@ -21,6 +21,7 @@ FH.proxy.addHandler('GreatBuildingsService', (data) => {
 		}
 
 		Investment.Data = data['responseData'];
+		Investment.SavePositions(Investment.Data);
 
 		Investment.UpdateData(Investment.Data, true).then((e) => {
 		if (Settings.GetSetting('ShowInvestments') && (+FH.Main.getCurrentDate() - Investment.RequestBlockTime) > 2000) {
@@ -183,23 +184,30 @@ let Investment = {
 		let lastupdate = (InvestmentSettings && InvestmentSettings.lastupdate !== undefined) ? InvestmentSettings.lastupdate : 0;
 		let removeUnsafeCalc = (InvestmentSettings && InvestmentSettings.removeUnsafeCalc !== undefined) ? InvestmentSettings.removeUnsafeCalc : 0;
 
-		b.push(`<div class="total-wrapper dark-bg">`);
-
-		b.push(`<div id="invest-bar">${FH.t('Boxes.Investment.InvestBar')} <strong class="invest-storage">0</strong></div>`);
-		b.push(`<div id="reward-bar">${FH.t('Boxes.Investment.CurrReward')}<strong class="reward-storage">0</strong>${removeUnsafeCalc ? '<span class="safe">  (' + FH.t('Boxes.Investment.Safe') + ')</span>':''}</div>`);
-		b.push(`<div id="total-fp" class="text-center">${FH.t('Boxes.Investment.TotalFP')}<strong class="total-storage-invest">0</strong></div>`);
+		// Fork: totals sit in the tab bar (right of the tabs) to save vertical space
+		let t = [];
+		t.push(`<div class="invest-totals">`);
+		t.push(`<div id="invest-bar">${FH.t('Boxes.Investment.Short.Invested')} <strong class="invest-storage">0</strong></div>`);
+		t.push(`<div id="reward-bar">${FH.t('Boxes.Investment.Short.Profit')} <strong class="reward-storage">0</strong>${removeUnsafeCalc ? '<span class="safe"> (' + FH.t('Boxes.Investment.Safe') + ')</span>':''}</div>`);
+		t.push(`<div id="total-fp" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.TotalFP'))}">${FH.t('Boxes.Investment.Short.Total')} <strong class="total-storage-invest">0</strong></div>`);
 		
 		if (showMedals === 1) {
-			b.push('<div id="total-medals" class="text-center"><span class="invest-tooltip icon medal" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.MedalsProfit')) + '"></span><strong class="total-medals-reward">0</strong></div>');
+			t.push('<div id="total-medals" class="text-center"><span class="invest-tooltip icon medal" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.MedalsProfit')) + '"></span><strong class="total-medals-reward">0</strong></div>');
 		}
-		b.push(`<div id="hidden-bar" class="hide text-center"><img class="invest-tooltip" src="${FH.extUrl}js/web/investment/images/unvisible.png" title="${FH.t('Boxes.Investment.HiddenGB')}" onclick="Investment.ToggleHidden()" /> <strong class="hidden-elements">0</strong></div>`);
+		t.push(`<div id="hidden-bar" class="hide text-center"><img class="invest-tooltip" src="${FH.extUrl}js/web/investment/images/unvisible.png" title="${FH.t('Boxes.Investment.HiddenGB')}" onclick="Investment.ToggleHidden()" /> <strong class="hidden-elements">0</strong></div>`);
 
-		b.push(`</div>`);
+		t.push(`</div>`);
 
+		let $tabBar = $('#InvestmentBody .investment-tabs > ul.horizontal');
+		$tabBar.children('.invest-totals').remove();
+		$tabBar.append(t.join(''));
+
+		b.push(Investment.BuildFilterBar());
 		b.push(`<div id="history-wrapper"></div>`);
 
 		$('#invest-contributions').html(b.join('')).promise().done(function(){
 			Investment.CalcFPs();
+			Investment.BindFilterBar();
 		});
 
 		// Table for history
@@ -207,6 +215,7 @@ let Investment = {
 		h.push('<table id="InvestmentTable" class="foe-table slim">');
 		h.push('<thead class="sticky">' +
 			'<tr class="sorter-header">' +
+			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Position.Desc')) + '">#</th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Player') + '</th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>' +
 			'<th class="is-number text-center no-sort" data-type="invest-group"></th>');
@@ -228,6 +237,7 @@ let Investment = {
 		h.push('<th class="is-number text-center" data-type="invest-group">&nbsp;</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Overview.Invested') + '</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.ProfitDesc')) + '" >' + FH.t('Boxes.Investment.Overview.Profit') + '</th>');
+		h.push('<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Status.Desc')) + '">' + FH.t('Boxes.Investment.Status.Title') + '</th>');
 		
 		if(showMedals) {
 			h.push('<th class="is-number text-center" data-type="invest-group"><span class="medal" title="' + FH.HTML.Tooltip(FH.t('General.Medals')) + '"></span></th>');
@@ -245,6 +255,8 @@ let Investment = {
 			return;
 
 		let data = CurrentGB;
+		let positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}');
+		let marks = Investment.GetMarks();
 
 		for (let x = 0; x < data.length; x++) {
 			const contribution = data[x];
@@ -302,11 +314,18 @@ let Investment = {
 			let isGuildmate = player?.IsGuildMember ? ' inGuild' : '';
 			let isGold = GreatBuildings.IsGoldTier(contribution.city_entity_id, (parseInt(contribution.level)||0)) ? ' gold' : '';
 
-			h.push(`<tr id="invhist${x}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-detail='${JSON.stringify(history)}' class="${hasFpHistoryClass}${newerClass}${hiddenClass}${isGold}">
+			let status = Investment.GetStatus(RealProfitClass);
+			let markKey = contribution.playerId + '_' + contribution.entity_id;
+			let mark = marks[markKey] || {};
+			let searchBase = FH.HTML.escapeHtml((contribution['playerName'] + ' ' + contribution['gbname']).toLowerCase());
+			let searchText = searchBase + ' ' + FH.HTML.escapeHtml((mark.note || '').toLowerCase());
+
+			h.push(`<tr id="invhist${x}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-detail='${JSON.stringify(history)}' class="${hasFpHistoryClass}${newerClass}${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
+				${Investment.BuildPositionCell(positions[contribution.playerId + '_' + contribution.entity_id])}
 				<td class="case-sensitive${isFriend}${isGuildmate}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
-				<img src="${srcLinks.GetPortrait(contribution['Avatar'])}" alt="${contribution['playerName']}"> ${FH.Main.GetPlayerLink(contribution['playerId'], contribution['playerName'])}
+				<div class="cell-ellipsis" title="${FH.HTML.escapeHtml(contribution['playerName'])}"><img src="${srcLinks.GetPortrait(contribution['Avatar'])}" alt="${contribution['playerName']}"> ${FH.Main.GetPlayerLink(contribution['playerId'], contribution['playerName'])}</div>
 				</td>`);
-			h.push(`<td class="case-sensitive" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span>${contribution['gbname']} (${(contribution['level']||0)})</span></td>`);
+			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
 			h.push(`<td class="is-number text-center invest-tooltip" data-number="${isHidden}" title="${FH.t('Boxes.Investment.Overview.HideGB')}"><span class="hideicon ishidden-${isHidden?'on':'off'}"></span></td>`);
 			
 			if (showEntryDate) {
@@ -334,6 +353,7 @@ let Investment = {
 			h.push(`<td class="is-number text-center" data-number="${contribution['rank']}"><img class="rank invest-tooltip" src="${FH.extUrl}js/web/x_img/gb_p${rankImageValue}.png" title="${FH.t('Boxes.Investment.Rank')} ${contribution['rank']}" /></td>`);
 			h.push(`<td class="is-number text-center gbinvestment" data-number="${contribution['currentFp']}">${contribution['currentFp']}</td>`);
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
+			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort}"><span class="${RealProfitClass}">${FH.t(status.label)}</span></td>`);
 			
 			if(showMedals) {
 				h.push(`<td class="is-number text-center gbmedals" data-number="${Medals}"><b class="${RealProfitClass === 'error' ? 'success' : RealProfitClass}">${FH.HTML.Format(Medals)}</b></td>`);
@@ -343,7 +363,7 @@ let Investment = {
 				h.push(`<td class="is-number text-center gbblueprints" data-number="${Blueprints}"><b class="${RealProfitClass === 'error' ? 'success' : RealProfitClass}">${FH.HTML.Format(Blueprints)}</b></td>`);
 			}
 
-			h.push('<td></td></tr>');
+			h.push(`<td class="gbmark">${Investment.BuildMarkIcon(mark)}</td></tr>`);
 		}
 
 		h.push('</tbody></table>');
@@ -368,6 +388,12 @@ let Investment = {
 		$('#history-wrapper').html(h.join('')).promise().done(function() {
 
 			$('#InvestmentTable').tableSorter();
+			Investment.ApplyFilter();
+
+			$('#history-wrapper').on('click', '.invest-mark', function (e) {
+				e.stopPropagation();
+				Investment.ToggleMarkEditor($(this).closest('tr'));
+			});
 
 			$('#InvestmentTable tbody tr').on('click', function () {
 
@@ -425,6 +451,185 @@ let Investment = {
 			});
 
 		});
+	},
+
+
+	// Fork zimfelix/forge-hammer: status column + filter bar for the contributions table
+
+	/**
+	 * Maps the existing colour class of a row to a sortable status.
+	 * safe = own FP >= rest FP (nobody can overtake), loss = safe but negative profit.
+	 */
+	GetStatus: (realProfitClass) => {
+		if (realProfitClass === 'warning') return { key: 'unsafe', sort: 0, label: 'Boxes.Investment.Status.Unsafe' };
+		if (realProfitClass === 'error') return { key: 'loss', sort: 1, label: 'Boxes.Investment.Status.Loss' };
+		return { key: 'safe', sort: 2, label: 'Boxes.Investment.Status.Safe' };
+	},
+
+
+	/**
+	 * Remembers the order of the in-game list (10 rows per page) from the server response.
+	 */
+	SavePositions: (contributions) => {
+		let positions = {};
+		contributions.forEach((c, index) => {
+			positions[c.player.player_id + '_' + c.entity_id] = index;
+		});
+		FH.Storage.setItem('InvestmentPositions', JSON.stringify(positions));
+	},
+
+
+	BuildPositionCell: (index) => {
+		if (index === undefined) return '<td class="is-number text-center gbposition" data-number="9999">–</td>';
+		let page = Math.floor(index / 10) + 1, row = index % 10 + 1;
+		return `<td class="is-number text-center gbposition" data-number="${index}">${page}/${row}</td>`;
+	},
+
+
+	GetFilter: () => {
+		let defaults = { status: 'all', mark: 'all', fpMin: '', fpMax: '', text: '' };
+		return Object.assign(defaults, JSON.parse(FH.Storage.getItem('InvestmentFilter') || '{}'));
+	},
+
+
+	BuildFilterBar: () => {
+		let f = Investment.GetFilter();
+		let option = (value, key) => `<option value="${value}"${f.status === value ? ' selected' : ''}>${FH.t(key)}</option>`;
+		let markOption = (value, key) => `<option value="${value}"${f.mark === value ? ' selected' : ''}>${FH.t(key)}</option>`;
+
+		return `<div id="invest-filter" class="dark-bg">
+			<select id="invest-filter-status">
+				${option('all', 'Boxes.Investment.Filter.All')}
+				${option('unsafe', 'Boxes.Investment.Status.Unsafe')}
+				${option('safe', 'Boxes.Investment.Status.Safe')}
+				${option('loss', 'Boxes.Investment.Status.Loss')}
+			</select>
+			<select id="invest-filter-mark">
+				${markOption('all', 'Boxes.Investment.Filter.MarkAll')}
+				${markOption('any', 'Boxes.Investment.Filter.MarkAny')}
+				${Investment.MarkColors.map(c => markOption(c, 'Boxes.Investment.Mark.' + c)).join('')}
+			</select>
+			<label>${FH.t('Boxes.Investment.Filter.FP')}
+				<input id="invest-filter-fpmin" type="number" min="0" placeholder="min" value="${FH.HTML.escapeHtml(f.fpMin)}"> –
+				<input id="invest-filter-fpmax" type="number" min="0" placeholder="max" value="${FH.HTML.escapeHtml(f.fpMax)}">
+			</label>
+			<input id="invest-filter-text" type="text" placeholder="${FH.t('Boxes.Investment.Filter.Search')}" value="${FH.HTML.escapeHtml(f.text)}">
+			<button id="invest-filter-reset" class="btn">${FH.t('Boxes.Investment.Filter.Reset')}</button>
+			<span id="invest-filter-count"></span>
+		</div>`;
+	},
+
+
+	BindFilterBar: () => {
+		$('#invest-filter').on('input change', 'select, input', () => {
+			FH.Storage.setItem('InvestmentFilter', JSON.stringify({
+				status: $('#invest-filter-status').val(),
+				mark: $('#invest-filter-mark').val(),
+				fpMin: $('#invest-filter-fpmin').val(),
+				fpMax: $('#invest-filter-fpmax').val(),
+				text: $('#invest-filter-text').val(),
+			}));
+			Investment.ApplyFilter();
+		});
+
+		$('#invest-filter-reset').on('click', () => {
+			FH.Storage.removeItem('InvestmentFilter');
+			$('#invest-filter-status, #invest-filter-mark').val('all');
+			$('#invest-filter input').val('');
+			Investment.ApplyFilter();
+		});
+	},
+
+
+	/**
+	 * Shows only rows matching the saved filter. Display only, nothing is sent to the game.
+	 */
+	ApplyFilter: () => {
+		let f = Investment.GetFilter();
+		let text = f.text.trim().toLowerCase();
+		let $rows = $('#InvestmentTable tbody tr[data-status]');
+
+		$('#InvestmentTable tbody tr.detailview, #InvestmentTable tbody tr.markview').remove();
+		$rows.each(function () {
+			let $row = $(this);
+			let fp = Number($row.attr('data-fp'));
+			let rowMark = $row.attr('data-mark');
+			let match = (f.status === 'all' || $row.attr('data-status') === f.status)
+				&& (f.mark === 'all' || (f.mark === 'any' ? rowMark !== '' : rowMark === f.mark))
+				&& (f.fpMin === '' || fp >= Number(f.fpMin))
+				&& (f.fpMax === '' || fp <= Number(f.fpMax))
+				&& (text === '' || $row.attr('data-search').includes(text));
+			$row.toggleClass('filtered-out', !match);
+		});
+
+		$('#invest-filter-count').text(`${$rows.not('.filtered-out').length} / ${$rows.length}`);
+	},
+
+
+	MarkColors: ['red', 'yellow', 'green', 'blue'],
+
+
+	GetMarks: () => JSON.parse(FH.Storage.getItem('InvestmentMarks') || '{}'),
+
+
+	/**
+	 * Stores colour + note per player and GB (key survives level-ups). Local only.
+	 */
+	SaveMark: (key, mark) => {
+		let marks = Investment.GetMarks();
+		if (mark.color || mark.note) marks[key] = mark;
+		else delete marks[key];
+		FH.Storage.setItem('InvestmentMarks', JSON.stringify(marks));
+	},
+
+
+	BuildMarkIcon: (mark) => {
+		let colorClass = mark.color ? ' mark-' + mark.color : '';
+		let title = mark.note ? FH.HTML.escapeHtml(mark.note) : FH.t('Boxes.Investment.Mark.Desc');
+		return `<span class="invest-mark${colorClass}" title="${title}">${mark.note ? '✎' : '●'}</span>`;
+	},
+
+
+	ToggleMarkEditor: ($row) => {
+		if ($row.next('tr.markview').length) {
+			$row.next('tr.markview').remove();
+			return;
+		}
+		let mark = Investment.GetMarks()[$row.attr('data-key')] || {};
+		let swatches = ['', ...Investment.MarkColors].map(c =>
+			`<span class="mark-swatch${c ? ' mark-' + c : ''}${(mark.color || '') === c ? ' active' : ''}" data-color="${c}" title="${FH.t('Boxes.Investment.Mark.' + (c || 'none'))}">${c ? '' : '⨯'}</span>`
+		).join('');
+
+		let $editor = $(`<tr class="markview dark-bg"><td colspan="${$row.find('td').length}">
+			${swatches}
+			<input type="text" class="mark-note" placeholder="${FH.t('Boxes.Investment.Mark.Note')}" value="${FH.HTML.escapeHtml(mark.note || '')}">
+		</td></tr>`).insertAfter($row);
+
+		$editor.on('click', e => e.stopPropagation());
+		$editor.on('click', '.mark-swatch', function () {
+			$editor.find('.mark-swatch').removeClass('active');
+			Investment.UpdateMark($row, { color: $(this).addClass('active').attr('data-color') });
+		});
+		$editor.on('change', '.mark-note', function () {
+			Investment.UpdateMark($row, { note: $(this).val().trim() });
+		});
+	},
+
+
+	/**
+	 * Saves a partial change and updates the row in place (no full re-render).
+	 */
+	UpdateMark: ($row, change) => {
+		let key = $row.attr('data-key');
+		let mark = Object.assign({}, Investment.GetMarks()[key], change);
+		Investment.SaveMark(key, mark);
+
+		Investment.MarkColors.forEach(c => $row.removeClass('mark-' + c));
+		if (mark.color) $row.addClass('mark-' + mark.color);
+		$row.attr('data-mark', mark.color || '');
+		$row.find('td.gbmark').html(Investment.BuildMarkIcon(mark));
+
+		$row.attr('data-search', $row.attr('data-search-base') + ' ' + (mark.note || '').toLowerCase());
 	},
 
 

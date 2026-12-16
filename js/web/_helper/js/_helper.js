@@ -645,9 +645,12 @@ let HTML = {
 		}
 
 		box.append(grip);
+		// Fork zimfelix/forge-hammer: bottom edge resizes the height like a normal window
+		box.append($('<div />').addClass('window-resize-s'));
 
 		let options = {
 			handles: {
+				s: '.window-resize-s',
 				ne: '.window-grippy',
 				se: '.window-grippy',
 				sw: '.window-grippy',

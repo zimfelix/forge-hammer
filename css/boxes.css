@@ -1579,6 +1579,21 @@ a:hover, input[type="radio"], .clickable {
 	display: none;
 }
 
+/* Fork: bottom edge resize handle (height) */
+.window-resize-s {
+	position: absolute;
+	left: 10px;
+	right: 14px;
+	bottom: -4px;
+	height: 8px;
+	cursor: ns-resize;
+	z-index: 5;
+}
+
+.closed .window-resize-s {
+	display: none;
+}
+
 .on-top {
 	z-index: 150;
 }

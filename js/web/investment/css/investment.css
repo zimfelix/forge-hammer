@@ -69,7 +69,7 @@
 	color: var(--white);
 	position: relative;
 }
-#InvestmentBody .gold td:nth-child(2) span::after {
+#InvestmentBody .gold td.gbname-cell .gblevel::after {
 	content: "";
 	display: inline-block;
 	width: 13px;
@@ -356,4 +356,117 @@
 
 #gb-change-bar.has-change .gb-change-total {
 	color: var(--menu-tooltip-inhabitant);
+}
+
+/* Fork zimfelix/forge-hammer: filter bar + status column */
+#InvestmentBody #invest-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+}
+
+#InvestmentBody #invest-filter input[type="number"] {
+	width: 60px;
+}
+
+#InvestmentBody #invest-filter input[type="text"] {
+	width: 140px;
+}
+
+#InvestmentBody #invest-filter-count {
+	margin-left: auto;
+}
+
+#InvestmentBody table tbody tr.filtered-out {
+	display: none;
+}
+
+#InvestmentBody table tbody td.gbposition {
+	font-size: 0.85em;
+	opacity: 0.6;
+}
+
+/* Fork: colour marks + notes */
+#InvestmentBody table tbody tr.mark-red td { background: rgba(200, 60, 60, 0.28); }
+#InvestmentBody table tbody tr.mark-yellow td { background: rgba(220, 180, 40, 0.28); }
+#InvestmentBody table tbody tr.mark-green td { background: rgba(70, 170, 70, 0.28); }
+#InvestmentBody table tbody tr.mark-blue td { background: rgba(70, 130, 220, 0.28); }
+
+#InvestmentBody .invest-mark {
+	cursor: pointer;
+	opacity: 0.5;
+	padding: 0 4px;
+}
+
+#InvestmentBody .invest-mark:hover { opacity: 1; }
+
+#InvestmentBody .mark-swatch {
+	display: inline-block;
+	width: 18px;
+	height: 18px;
+	margin-right: 4px;
+	border: 1px solid #888;
+	border-radius: 3px;
+	cursor: pointer;
+	text-align: center;
+	line-height: 18px;
+	vertical-align: middle;
+}
+
+#InvestmentBody .mark-swatch.active { outline: 2px solid var(--text-highlight); }
+#InvestmentBody .mark-swatch.mark-red { background: rgb(200, 60, 60); }
+#InvestmentBody .mark-swatch.mark-yellow { background: rgb(220, 180, 40); }
+#InvestmentBody .mark-swatch.mark-green { background: rgb(70, 170, 70); }
+#InvestmentBody .mark-swatch.mark-blue { background: rgb(70, 130, 220); }
+
+#InvestmentBody tr.markview input.mark-note {
+	width: 60%;
+	margin-left: 8px;
+}
+
+/* Fork: compact layout */
+#Investment #InvestmentBody {
+	font-size: calc(0.9rem - 2px);
+}
+
+#InvestmentBody .investment-tabs > ul.horizontal {
+	align-items: center;
+}
+
+#InvestmentBody .invest-totals {
+	display: flex;
+	gap: 12px;
+	margin-left: auto;
+	padding-right: 6px;
+	white-space: nowrap;
+}
+
+#InvestmentBody .cell-ellipsis {
+	max-width: 9em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#InvestmentBody .gbname-wrap {
+	display: flex;
+	max-width: 11em;
+	white-space: nowrap;
+}
+
+#InvestmentBody .gbname-wrap .gbname {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+#InvestmentBody .gbname-wrap .gblevel {
+	flex-shrink: 0;
+	margin-left: 3px;
+}
+
+#InvestmentBody table tbody td.progress {
+	white-space: nowrap;
 }
