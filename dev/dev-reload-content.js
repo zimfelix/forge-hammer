@@ -1,5 +1,5 @@
 /*
- * Dev-only auto reload (Fork zimfelix/forge-hammer): pings the background
+ * Dev-only auto reload: pings the background
  * every 1.5 s so it checks dev/reload-stamp.txt. Unpacked extensions only.
  */
 'use strict';

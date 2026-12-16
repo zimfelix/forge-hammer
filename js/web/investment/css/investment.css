@@ -358,7 +358,7 @@
 	color: var(--menu-tooltip-inhabitant);
 }
 
-/* Fork zimfelix/forge-hammer: filter bar + status column */
+/* filter bar + status column */
 #InvestmentBody #invest-filter {
 	display: flex;
 	flex-wrap: wrap;
@@ -388,7 +388,7 @@
 	opacity: 0.6;
 }
 
-/* Fork: colour marks + notes */
+/* colour marks + notes */
 #InvestmentBody table tbody tr.mark-red td { background: rgba(200, 60, 60, 0.28); }
 #InvestmentBody table tbody tr.mark-yellow td { background: rgba(220, 180, 40, 0.28); }
 #InvestmentBody table tbody tr.mark-green td { background: rgba(70, 170, 70, 0.28); }
@@ -426,7 +426,7 @@
 	margin-left: 8px;
 }
 
-/* Fork: compact layout */
+/* compact layout */
 #Investment #InvestmentBody {
 	font-size: calc(0.9rem - 2px);
 }

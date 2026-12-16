@@ -8,18 +8,18 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
 
 ## Arbeitsmodus
 
-- **Shipping-Modus:** Felix beschreibt die gewünschte Änderung, der Agent setzt sie um und erklärt Abwägungen und Prüfungen knapp.
+- **Shipping-Modus:** Der Nutzer beschreibt die gewünschte Änderung, der Agent setzt sie um und erklärt Abwägungen und Prüfungen knapp.
 - Änderungen klein und nah am bestehenden Code halten, damit Upstream-Updates mergebar bleiben. Keine Umformatierung fremden Codes, keine neuen Dependencies ohne Rückfrage.
 - Neue sichtbare Texte über `FH.t(...)` und die Sprachdateien unter `js/web/_languages/json/` (mindestens `de` und `en`).
 - **Nur anzeigen und auswerten, nichts im Spiel automatisieren:** Keine Features, die Spielaktionen auslösen (Klicks, FP einzahlen, Requests senden). Das hält die Extension innerhalb der Regeln von InnoGames.
-- **Datenquellen:** Nur Daten verwenden, die beim normalen Spielen ohnehin ankommen (passiv mitgelesene Server-Antworten), niemals eigene Server-Anfragen. Fokus sind Felix’ **eigene Investments**. Fehlende Daten werden nicht abgefragt, sondern als gemerkter Wert **mit Datum** angezeigt oder von Felix manuell erfasst (Markierung, Notiz). „Sicher“ nur anzeigen, wo es mathematisch feststeht.
+- **Datenquellen:** Nur Daten verwenden, die beim normalen Spielen ohnehin ankommen (passiv mitgelesene Server-Antworten), niemals eigene Server-Anfragen. Fokus sind die **eigenen Investments** des Nutzers. Fehlende Daten werden nicht abgefragt, sondern als gemerkter Wert **mit Datum** angezeigt oder vom Nutzer manuell erfasst (Markierung, Notiz). „Sicher“ nur anzeigen, wo es mathematisch feststeht.
 - Commit und Push nur auf ausdrücklichen Auftrag. Upstream-Abgleich: `git fetch upstream && git merge upstream/main` (nur auf Auftrag).
 
 ## Live testen (Brave)
 
-Einmalig von Felix eingerichtet: `brave://extensions` → Entwicklermodus → „Entpackte Erweiterung laden“ → Ordner `~/Code/forge-hammer`. Die Store-Version von Forge Hammer ist dabei deaktiviert.
+Einmalig vom Nutzer eingerichtet: `brave://extensions` → Entwicklermodus → „Entpackte Erweiterung laden“ → Ordner dieses Repositorys. Die Store-Version von Forge Hammer ist dabei deaktiviert.
 
-Nach jeder Code-Änderung führt der Agent `dev/reload.sh` aus. Das Spiel-Tab erkennt die Änderung innerhalb von ca. 1,5 s, die Extension lädt sich neu und lädt danach das Spiel-Tab neu. Felix muss nichts klicken.
+Nach jeder Code-Änderung führt der Agent `dev/reload.sh` aus. Das Spiel-Tab erkennt die Änderung innerhalb von ca. 1,5 s, die Extension lädt sich neu und lädt danach das Spiel-Tab neu. Der Nutzer muss nichts klicken.
 
 ```
 Agent ändert Code → dev/reload.sh → dev/reload-stamp.txt ändert sich
@@ -30,7 +30,7 @@ Agent ändert Code → dev/reload.sh → dev/reload-stamp.txt ändert sich
 
 Der Dev-Reload ist nur in entpackten Extensions aktiv (kein `update_url` im Manifest). Fork-eigene Eingriffe in Upstream-Dateien: ein `importScripts` in `background.js`, ein Content-Script-Eintrag in `manifest.json`.
 
-Fachliche Prüfung im Spiel macht Felix (Rathaus → Legendäre Bauwerke öffnen); der Agent nennt dafür vorher, was sichtbar sein soll.
+Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke öffnen); der Agent nennt dafür vorher, was sichtbar sein soll.
 
 ## Orientierung
 

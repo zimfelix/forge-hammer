@@ -1579,7 +1579,7 @@ a:hover, input[type="radio"], .clickable {
 	display: none;
 }
 
-/* Fork: bottom edge resize handle (height) */
+/* bottom edge resize handle (height) */
 .window-resize-s {
 	position: absolute;
 	left: 10px;

@@ -12,7 +12,7 @@ try {
 catch {	
 }
 
-// Fork zimfelix/forge-hammer: dev-only auto reload (inactive in store builds)
+// dev-only auto reload (inactive in store builds)
 try {
 	importScripts('dev/dev-reload-background.js');
 }

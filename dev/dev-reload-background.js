@@ -1,5 +1,5 @@
 /*
- * Dev-only auto reload (Fork zimfelix/forge-hammer).
+ * Dev-only auto reload.
  * Active only for unpacked extensions (no update_url in the manifest).
  * When dev/reload-stamp.txt changes, the extension reloads itself and
  * afterwards reloads the game tab that reported the change.

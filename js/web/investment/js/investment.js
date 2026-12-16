@@ -184,7 +184,7 @@ let Investment = {
 		let lastupdate = (InvestmentSettings && InvestmentSettings.lastupdate !== undefined) ? InvestmentSettings.lastupdate : 0;
 		let removeUnsafeCalc = (InvestmentSettings && InvestmentSettings.removeUnsafeCalc !== undefined) ? InvestmentSettings.removeUnsafeCalc : 0;
 
-		// Fork: totals sit in the tab bar (right of the tabs) to save vertical space
+		// totals sit in the tab bar (right of the tabs) to save vertical space
 		let t = [];
 		t.push(`<div class="invest-totals">`);
 		t.push(`<div id="invest-bar">${FH.t('Boxes.Investment.Short.Invested')} <strong class="invest-storage">0</strong></div>`);
@@ -454,7 +454,7 @@ let Investment = {
 	},
 
 
-	// Fork zimfelix/forge-hammer: status column + filter bar for the contributions table
+	// status column + filter bar for the contributions table
 
 	/**
 	 * Maps the existing colour class of a row to a sortable status.

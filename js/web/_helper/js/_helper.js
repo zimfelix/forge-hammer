@@ -645,7 +645,7 @@ let HTML = {
 		}
 
 		box.append(grip);
-		// Fork zimfelix/forge-hammer: bottom edge resizes the height like a normal window
+		// bottom edge resizes the height like a normal window
 		box.append($('<div />').addClass('window-resize-s'));
 
 		let options = {
