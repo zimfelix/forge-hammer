@@ -6,3 +6,5 @@ bug.PNG
 desktop.ini
 .DS_Store
 Icon?
+# Dev auto reload stamp (local only)
+/dev/reload-stamp.txt

@@ -12,6 +12,13 @@ try {
 catch {	
 }
 
+// Fork zimfelix/forge-hammer: dev-only auto reload (inactive in store builds)
+try {
+	importScripts('dev/dev-reload-background.js');
+}
+catch {
+}
+
 // @ts-ignore
 let alertsDB = new Dexie("Alerts");
 let plannerDB = new Dexie("HammerPlanner");

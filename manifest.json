@@ -67,6 +67,12 @@
 				"js/inject.js"
 			],
 			"run_at": "document_end"
+		},
+		{
+			"matches": ["https://*.forgeofempires.com/*"],
+			"include_globs": [ "*forgeofempires.com/game*" ],
+			"js": ["dev/dev-reload-content.js"],
+			"run_at": "document_end"
 		}
 	],
 
