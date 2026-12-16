@@ -359,7 +359,7 @@ let Calculator = {
 			<th><b title="${FH.t('Boxes.Calculator.Profit')}">+/-</b></th>
 			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.SafeCost'))}">${FH.t('Boxes.Calculator.SafeShort')}</b></th>`);
 			h.push('<th><span class="blueprint" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs')) + '"></span></th>');
-			h.push('<th><span class="medal" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.Meds')) + '"></span></th>');
+			h.push('<th><b title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.RatioDesc')) + '">&times;</b></th>');
 		h.push('</tr></thead>');
 
 		for (let rankIndex = 0; rankIndex < ranks.length; rankIndex++) {
@@ -501,7 +501,7 @@ let Calculator = {
 				</td>
 				${Calculator.BuildSafeCostCell(rank)}
 				<td class="bpTier ${rank.bpTier}"> ${FH.HTML.Format(rank.bpReward)} </td>
-				<td> <small> ${FH.HTML.Format(rank.medalReward)} </small> </td>
+				${Calculator.BuildRatioCell(rank)}
 			</tr>`);
 		}
 
@@ -595,6 +595,16 @@ let Calculator = {
 	 *
 	 * @param ForderRankDiff
 	 */
+	/**
+	 * Ratio reward / safe FP: 2 = twice as many FP back as paid for the safe place.
+	 */
+	BuildRatioCell: (rank) => {
+		if (!rank.safeRankCost || rank.safeState === Calculator.RankState.SELF) return '<td>-</td>';
+		let ratio = rank.fpGrossReward / rank.safeRankCost;
+		return `<td><small class="${ratio >= 1 ? 'success' : 'error'}">${ratio.toFixed(2)}</small></td>`;
+	},
+
+
 	/**
 	 * FP needed to lock a place for sure, with the profit at that amount.
 	 * Own place: highlighted, shows how many FP are still missing.

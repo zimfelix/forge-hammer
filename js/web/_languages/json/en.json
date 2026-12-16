@@ -171,6 +171,7 @@
   "Boxes.Calculator.AvailableFP": "Available FP Packs",
   "Boxes.Calculator.BPs": "BPs",
   "Boxes.Calculator.Commitment": "Cost",
+  "Boxes.Calculator.RatioDesc": "Ratio = reward / safe FP. 2 means twice as many FP back as paid.",
   "Boxes.Calculator.SafeCost": "FP needed to lock the place (nobody can push you out)",
   "Boxes.Calculator.SafeShort": "Safe",
   "Boxes.Calculator.TTSafeCost": "Place locked at: __safe__<br>Difference = __bruttoreward__ - __safe__ = __profit__",
