@@ -174,6 +174,8 @@ let Parts = {
 				title: FH.t('Boxes.OwnpartCalculator.Title'),
 				auto_close: true,
 				dragdrop: true,
+				resize: true,
+				resizeAutoSize: true,
 				minimize: true,
 				settings: Parts.ShowCalculatorSettings,
 			    active_maps:"main",

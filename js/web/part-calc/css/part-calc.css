@@ -599,3 +599,9 @@
 	color: var(--text-highlight);
 	opacity: 1;
 }
+
+/* resizable GB calculator: same font size as the investment box, scroll when smaller */
+#OwnPartBox #OwnPartBoxBody {
+	overflow: auto;
+	font-size: calc(0.9rem - 2px);
+}

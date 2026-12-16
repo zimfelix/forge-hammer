@@ -454,7 +454,7 @@ let HTML = {
 			}
 
 			if (args['resize']) {
-				HTML.Resizeable(args['id'], args['keepRatio']);
+				HTML.Resizeable(args['id'], args['keepRatio'], args['resizeAutoSize']);
 			}
 
 			if (args['minimize']) {
@@ -592,7 +592,8 @@ let HTML = {
 			e = e || window.event;
 			e.preventDefault();
 
-			let cords = mouseActions.calcCoords([(xStartEl - xStartM + e.clientX), yStartEl - yStartM + e.clientY], "Center");
+			let left = HTML.ClampBoxLeft(el, xStartEl - xStartM + e.clientX);
+			let cords = mouseActions.calcCoords([left, yStartEl - yStartM + e.clientY], "Center");
 			//let cords = mouseActions.calcCoords([e.clientX, e.clientY], "Center");
 
 			$(el).css({"--x":cords[0]+"px","--y":cords[1]+"px"})
@@ -619,7 +620,7 @@ let HTML = {
 	 * @param keepRatio
 	 * @constructor
 	 */
-	Resizeable: (id, keepRatio) => {
+	Resizeable: (id, keepRatio, autoSize) => {
 		let box = $('#' + id),
 			grip = $('<div />').addClass('window-grippy'),
 			sizeLS = FH.Storage.getItem(id + 'Size');
@@ -638,16 +639,24 @@ let HTML = {
 				box.width(s[0]).height(s[1]);
 			}
 		}
-		else {
+		// autoSize: keep the content-driven size until the user resizes (content may load late)
+		else if (!autoSize) {
 			setTimeout(()=>{
 				box.width(box.width()).height(box.height());
 			}, 800);
 		}
 
 		box.append(grip);
+		// edges resize like a normal window: bottom = height, left/right = width
+		box.append($('<div />').addClass('window-resize-s'));
+		box.append($('<div />').addClass('window-resize-e'));
+		box.append($('<div />').addClass('window-resize-w'));
 
 		let options = {
 			handles: {
+				s: '.window-resize-s',
+				e: '.window-resize-e',
+				w: '.window-resize-w',
 				ne: '.window-grippy',
 				se: '.window-grippy',
 				sw: '.window-grippy',
@@ -664,14 +673,19 @@ let HTML = {
 					let h= window.innerHeight-t-5;
 					$el.element.height(h);
 				}
-				if (window.innerWidth<l+w) {
-					let w= window.innerWidth-l-5;
+				// wider than the screen: trim; otherwise keep the width and move left
+				if (w > window.innerWidth) {
+					w = window.innerWidth;
 					$el.element.width(w);
 				}
 				
 				let size = w + '|' + h;
 
 				FH.Storage.setItem(id + 'Size', size);
+				HTML.KeepPositionAfterResize($el, id);
+				if (l + $el.element.outerWidth() > window.innerWidth) {
+					HTML.SetBoxPosition($el.element[0], id, HTML.ClampBoxLeft($el.element[0], l), $el.element[0].offsetTop);
+				}
 			}
 		};
 
@@ -693,6 +707,41 @@ let HTML = {
 		else {
 			box.resizable(options);
 		}
+	},
+
+
+	/**
+	 * Resizing from the left edge moves the box: convert jQuery UI's pixel "left"
+	 * back to the --x/--y positioning used by DragBox and save it.
+	 */
+	KeepPositionAfterResize: ($el, id) => {
+		let el = $el.element[0];
+		if ($el.originalPosition.left === $el.position.left || !el.style.getPropertyValue('--x')) return;
+
+		HTML.SetBoxPosition(el, id, el.offsetLeft, el.offsetTop);
+	},
+
+
+	/**
+	 * Keeps a box completely inside the screen horizontally (left edge >= 0, right edge <= screen width).
+	 */
+	ClampBoxLeft: (el, left) => Math.min(Math.max(left, 0), Math.max(window.innerWidth - el.offsetWidth, 0)),
+
+
+	/**
+	 * Sets a box position in pixels via the --x/--y variables used by DragBox and saves it.
+	 */
+	SetBoxPosition: (el, id, left, top) => {
+		if (!el.style.getPropertyValue('--x')) return;
+
+		let cords = mouseActions.calcCoords([left, top], "Center");
+		$(el).css({
+			"--x": cords[0] + "px",
+			"--y": cords[1] + "px",
+			"left": "calc(min(max(50vw + var(--x),0px),100vw - 60px))",
+			"top": "calc(min(max(50vh + var(--y),0px), 100vh - 60px))"
+		});
+		FH.Storage.setItem(id + 'Cords', JSON.stringify(cords));
 	},
 
 
