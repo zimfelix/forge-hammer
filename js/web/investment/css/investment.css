@@ -69,7 +69,7 @@
 	color: var(--white);
 	position: relative;
 }
-#InvestmentBody .gold td:nth-child(2) span::after {
+#InvestmentBody .gold td.gbname-cell .gblevel::after {
 	content: "";
 	display: inline-block;
 	width: 13px;
@@ -356,4 +356,231 @@
 
 #gb-change-bar.has-change .gb-change-total {
 	color: var(--menu-tooltip-inhabitant);
+}
+
+/* filter bar + status column */
+#InvestmentBody #invest-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+}
+
+#InvestmentBody #invest-filter input[type="number"] {
+	width: 60px;
+}
+
+#InvestmentBody #invest-filter input[type="text"] {
+	width: 140px;
+}
+
+#InvestmentBody #invest-filter-count {
+	margin-left: auto;
+}
+
+#InvestmentBody table tbody tr.filtered-out {
+	display: none;
+}
+
+#InvestmentBody table tbody td.gbposition {
+	font-size: 0.85em;
+	opacity: 0.6;
+}
+
+/* colour marks + notes */
+#InvestmentBody table tbody tr.mark-red td { background: rgba(200, 60, 60, 0.28); }
+#InvestmentBody table tbody tr.mark-yellow td { background: rgba(220, 180, 40, 0.28); }
+#InvestmentBody table tbody tr.mark-green td { background: rgba(70, 170, 70, 0.28); }
+#InvestmentBody table tbody tr.mark-blue td { background: rgba(70, 130, 220, 0.28); }
+
+#InvestmentBody .invest-mark {
+	cursor: pointer;
+	opacity: 0.5;
+	padding: 0 4px;
+}
+
+#InvestmentBody .invest-mark:hover { opacity: 1; }
+
+#InvestmentBody .mark-swatch {
+	display: inline-block;
+	width: 18px;
+	height: 18px;
+	margin-right: 4px;
+	border: 1px solid #888;
+	border-radius: 3px;
+	cursor: pointer;
+	text-align: center;
+	line-height: 18px;
+	vertical-align: middle;
+}
+
+#InvestmentBody .mark-swatch.active { outline: 2px solid var(--text-highlight); }
+#InvestmentBody .mark-swatch.mark-red { background: rgb(200, 60, 60); }
+#InvestmentBody .mark-swatch.mark-yellow { background: rgb(220, 180, 40); }
+#InvestmentBody .mark-swatch.mark-green { background: rgb(70, 170, 70); }
+#InvestmentBody .mark-swatch.mark-blue { background: rgb(70, 130, 220); }
+
+#InvestmentBody tr.markview input.mark-note {
+	width: 60%;
+	margin-left: 8px;
+}
+
+/* compact layout */
+#Investment #InvestmentBody {
+	font-size: calc(0.9rem - 2px);
+}
+
+#InvestmentBody .investment-tabs > ul.horizontal {
+	align-items: center;
+}
+
+#InvestmentBody .invest-totals {
+	display: flex;
+	gap: 12px;
+	margin-left: auto;
+	padding-right: 6px;
+	white-space: nowrap;
+	min-width: 0;
+	overflow: hidden;
+}
+
+#InvestmentBody .cell-ellipsis {
+	max-width: 9em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#InvestmentBody .gbname-wrap {
+	display: flex;
+	max-width: 11em;
+	white-space: nowrap;
+}
+
+#InvestmentBody .gbname-wrap .gbname {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+#InvestmentBody .gbname-wrap .gblevel {
+	flex-shrink: 0;
+	margin-left: 3px;
+}
+
+#InvestmentBody table tbody td.progress {
+	white-space: nowrap;
+}
+
+/* Invested | Rest FP: two columns with a divider */
+#InvestmentBody td.gbinvestment,
+#InvestmentBody th.inv-rest-head {
+	border-right: 1px solid var(--border-table-top);
+}
+
+#InvestmentBody td.gbrest {
+	opacity: 0.7;
+}
+
+/* Player cell: name truncates, link icon stays */
+#InvestmentBody .player-ellipsis {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	max-width: 10em;
+	white-space: nowrap;
+}
+
+#InvestmentBody .player-ellipsis img {
+	flex-shrink: 0;
+}
+
+#InvestmentBody .player-ellipsis .player-link {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
+
+#InvestmentBody .player-ellipsis .pname {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+#InvestmentBody .player-ellipsis .picon {
+	flex-shrink: 0;
+	margin-left: 3px;
+}
+
+/* Inactive friend / guild member: "!" instead of the friend/guild marker */
+#InvestmentBody table tbody td.inactive {
+	position: relative;
+	padding-right: 18px;
+}
+
+#InvestmentBody table tbody td.inactive::after {
+	content: "!";
+	position: absolute;
+	right: 8px;
+	top: 50%;
+	transform: translateY(-50%);
+	font-weight: bold;
+}
+
+#InvestmentBody table tbody td.inactive-1::after { color: rgb(230, 190, 50); }
+#InvestmentBody table tbody td.inactive-0::after { color: rgb(220, 70, 70); }
+
+/* page compass: mini map of the in-game list */
+#InvestmentBody #invest-compass {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	padding: 4px 10px 6px;
+}
+
+#InvestmentBody #invest-compass.hide {
+	display: none;
+}
+
+#InvestmentBody #invest-compass .compass-page {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+#InvestmentBody #invest-compass .compass-label {
+	min-width: 14px;
+	opacity: 0.6;
+	font-size: 0.85em;
+}
+
+#InvestmentBody #invest-compass .compass-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	border: 1px solid currentColor;
+	opacity: 0.35;
+}
+
+#InvestmentBody #invest-compass .compass-dot.empty {
+	border-style: dotted;
+	opacity: 0.15;
+}
+
+#InvestmentBody #invest-compass .compass-dot.unsafe {
+	background: var(--text-highlight);
+	border-color: var(--text-highlight);
+	opacity: 1;
+	cursor: pointer;
+}
+
+#InvestmentBody #invest-compass-toggle.btn-active {
+	filter: brightness(1.4);
+	outline: 1px solid var(--text-highlight);
+}
+
+#InvestmentBody table tbody tr.compass-flash td {
+	background: rgba(255, 200, 0, 0.25);
+	transition: background 0.3s;
 }
