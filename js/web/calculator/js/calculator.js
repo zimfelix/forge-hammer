@@ -356,7 +356,8 @@ let Calculator = {
 		h.push(`<thead><tr>
 			<th>#</th>
 			<th><span class="forgepoints" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.Commitment'))}"></span></th>
-			<th><b title="${FH.t('Boxes.Calculator.Profit')}">+/-</b></th>`);
+			<th><b title="${FH.t('Boxes.Calculator.Profit')}">+/-</b></th>
+			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.SafeCost'))}">${FH.t('Boxes.Calculator.SafeShort')}</b></th>`);
 			h.push('<th><span class="blueprint" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs')) + '"></span></th>');
 			h.push('<th><span class="medal" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.Meds')) + '"></span></th>');
 		h.push('</tr></thead>');
@@ -498,6 +499,7 @@ let Calculator = {
 				<td>
 					<strong class="${profitClass} td-tooltip copy-fp" data-copy="${donorProfit}" data-original-title="${FH.HTML.Tooltip(profitTooltip.join('<br>'))}">${profitText}</strong>
 				</td>
+				${Calculator.BuildSafeCostCell(rank)}
 				<td class="bpTier ${rank.bpTier}"> ${FH.HTML.Format(rank.bpReward)} </td>
 				<td> <small> ${FH.HTML.Format(rank.medalReward)} </small> </td>
 			</tr>`);
@@ -593,6 +595,34 @@ let Calculator = {
 	 *
 	 * @param ForderRankDiff
 	 */
+	/**
+	 * FP needed to lock a place for sure, with the profit at that amount.
+	 * Own place: highlighted, shows how many FP are still missing.
+	 */
+	BuildSafeCostCell: (rank) => {
+		if (!rank.safeRankCost) return '<td>-</td>';
+
+		let safe = rank.safeRankCost,
+			profit = rank.fpGrossReward - safe,
+			cls = (profit >= 0 ? 'success' : 'error'),
+			text = FH.HTML.Format(safe),
+			tooltip = FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSafeCost'), { 'safe': safe, 'bruttoreward': rank.fpGrossReward, 'profit': profit });
+
+		if (rank.safeState === Calculator.RankState.SELF) {
+			let missing = Math.max(safe - rank.contribution, 0);
+			cls = 'info';
+			text += (missing > 0 ? ' <small class="error">+' + FH.HTML.Format(missing) + '</small>' : ' <small class="text-success">✓</small>');
+			tooltip = FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSafeCostSelf'), { 'safe': safe, 'paid': rank.contribution, 'missing': missing });
+		}
+		else if (rank.safeState === Calculator.RankState.LEVEL_WARNING) {
+			cls = 'warning';
+			tooltip += '<br>' + FH.t('Boxes.Calculator.LevelWarning');
+		}
+
+		return `<td class="safe-cost"><strong class="${cls} td-tooltip" data-original-title="${FH.HTML.Tooltip(tooltip)}">${text}</strong></td>`;
+	},
+
+
 	FormatForderRankDiff: (ForderRankDiff) => {
 		if (ForderRankDiff < 0) {
 			return ' <small class="text-success">' + FH.HTML.Format(ForderRankDiff) + '</small>';
