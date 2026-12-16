@@ -692,6 +692,12 @@ let Investment = {
 
 		$editor.on('click', e => e.stopPropagation());
 		$editor.on('click', '.mark-swatch', function () {
+			// "×" removes colour and note together and closes the editor
+			if (!$(this).attr('data-color')) {
+				Investment.UpdateMark($row, { color: '', note: '' });
+				$editor.remove();
+				return;
+			}
 			$editor.find('.mark-swatch').removeClass('active');
 			Investment.UpdateMark($row, { color: $(this).addClass('active').attr('data-color') });
 			$editor.find('.mark-note').trigger('focus');
