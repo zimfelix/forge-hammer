@@ -822,6 +822,7 @@
   "Boxes.Investment.Overview.Progress": "Fortschritt",
   "Boxes.Investment.Overview.RemainingFP": "verbleibende FP",
   "Boxes.Investment.Overview.RestFP": "Rest FP",
+  "Boxes.Investment.Overview.RatioDesc": "Faktor = Gewinn / Rest-FP. Lohnt es sich, die Stufe selbst fertig zu machen? Ab 2 grün.",
   "Boxes.Investment.Overview.RestFPDesc": "Wieviele FP noch bis zum leveln?",
   "Boxes.Investment.Overview.SettingsEntryTime": "Eintragsdatum",
   "Boxes.Investment.Overview.SettingsHiddenGB": "zeige ausgeblendete LG",

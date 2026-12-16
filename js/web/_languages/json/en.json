@@ -824,6 +824,7 @@
   "Boxes.Investment.Overview.Progress": "Progress",
   "Boxes.Investment.Overview.RemainingFP": "remaining FPs",
   "Boxes.Investment.Overview.RestFP": "Rest FPs",
+  "Boxes.Investment.Overview.RatioDesc": "Ratio = profit / FP left. Worth finishing the level yourself? Green from 2.",
   "Boxes.Investment.Overview.RestFPDesc": "How many FPs remaining to level up",
   "Boxes.Investment.Overview.SettingsEntryTime": "entry time",
   "Boxes.Investment.Overview.SettingsHiddenGB": "show hidden GB",

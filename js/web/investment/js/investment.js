@@ -238,6 +238,7 @@ let Investment = {
 		h.push('<th class="is-number text-center" data-type="invest-group">&nbsp;</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Overview.Invested') + '</th>' +
 			'<th class="is-number text-center invest-tooltip inv-rest-head" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RestFPDesc')) + '">' + FH.t('Boxes.Investment.Short.Rest') + '</th>' +
+			'<th class="is-number text-center invest-tooltip gbratio" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RatioDesc')) + '">&times;</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.ProfitDesc')) + '" >' + FH.t('Boxes.Investment.Overview.Profit') + '</th>');
 		h.push('<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Status.Desc')) + '">' + FH.t('Boxes.Investment.Status.Title') + '</th>');
 		
@@ -357,6 +358,7 @@ let Investment = {
 			h.push(`<td class="is-number text-center" data-number="${contribution['rank']}"><img class="rank invest-tooltip" src="${FH.extUrl}js/web/x_img/gb_p${rankImageValue}.png" title="${FH.t('Boxes.Investment.Rank')} ${contribution['rank']}" /></td>`);
 			h.push(`<td class="is-number text-center gbinvestment" data-number="${contribution['currentFp']}">${contribution['currentFp']}</td>`);
 			h.push(`<td class="is-number text-center gbrest" data-number="${restFp}">${restFp}</td>`);
+			h.push(Investment.BuildRatioCell(RealProfit, restFp));
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
 			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort}"><span class="${RealProfitClass}">${FH.t(status.label)}</span></td>`);
 			
@@ -461,6 +463,16 @@ let Investment = {
 
 
 	// status column + filter bar for the contributions table
+
+	/**
+	 * Ratio profit / FP left: how much profit one FP spent on finishing the level brings.
+	 */
+	BuildRatioCell: (realProfit, restFp) => {
+		if (restFp <= 0) return `<td class="is-number text-center gbratio" data-number="-999">-</td>`;
+		let ratio = realProfit / restFp;
+		let cls = ratio >= 2 ? ' good' : (ratio < 1 ? ' low' : '');
+		return `<td class="is-number text-center gbratio${cls}" data-number="${ratio.toFixed(3)}">${ratio.toFixed(1)}</td>`;
+	},
 
 	/**
 	 * Maps the existing colour class of a row to a sortable status.

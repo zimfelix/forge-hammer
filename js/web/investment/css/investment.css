@@ -584,3 +584,30 @@
 	background: rgba(255, 200, 0, 0.25);
 	transition: background 0.3s;
 }
+
+/* Ratio profit / FP left: narrow column */
+#InvestmentBody th.gbratio,
+#InvestmentBody td.gbratio {
+	padding-left: 2px;
+	padding-right: 2px;
+	font-size: 0.85em;
+}
+
+#InvestmentBody td.gbratio.good {
+	color: var(--success);
+	font-weight: bold;
+}
+
+#InvestmentBody td.gbratio.low {
+	opacity: 0.5;
+}
+
+/* Progress bar: smaller numbers, room for the "+x" diff */
+#InvestmentBody table tbody td.progress {
+	font-size: 0.85em;
+	padding-right: 24px;
+}
+
+#InvestmentBody table tbody td.progress div.diff {
+	font-size: 0.9em;
+}
