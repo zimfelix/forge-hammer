@@ -694,10 +694,21 @@ let Investment = {
 		$editor.on('click', '.mark-swatch', function () {
 			$editor.find('.mark-swatch').removeClass('active');
 			Investment.UpdateMark($row, { color: $(this).addClass('active').attr('data-color') });
+			$editor.find('.mark-note').trigger('focus');
 		});
 		$editor.on('change', '.mark-note', function () {
 			Investment.UpdateMark($row, { note: $(this).val().trim() });
 		});
+		// Enter saves and closes, Escape closes
+		$editor.on('keydown', '.mark-note', function (e) {
+			if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
+			if (e.key === 'Enter') {
+				Investment.UpdateMark($row, { note: $(this).val().trim() });
+				$editor.remove();
+			}
+			else if (e.key === 'Escape') $editor.remove();
+		});
+		$editor.find('.mark-note').trigger('focus');
 	},
 
 
