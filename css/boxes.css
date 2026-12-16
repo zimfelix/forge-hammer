@@ -1590,7 +1590,22 @@ a:hover, input[type="radio"], .clickable {
 	z-index: 5;
 }
 
-.closed .window-resize-s {
+.window-resize-e,
+.window-resize-w {
+	position: absolute;
+	top: 40px;
+	bottom: 14px;
+	width: 6px;
+	cursor: ew-resize;
+	z-index: 5;
+}
+
+.window-resize-e { right: -6px; }
+.window-resize-w { left: -4px; }
+
+.closed .window-resize-s,
+.closed .window-resize-e,
+.closed .window-resize-w {
 	display: none;
 }
 
