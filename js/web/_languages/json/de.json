@@ -168,6 +168,7 @@
   "Boxes.Calculator.AvailableFP": "Verfügbare Forgepunkte",
   "Boxes.Calculator.BPs": "BPs",
   "Boxes.Calculator.Commitment": "Einsatz",
+  "Boxes.Calculator.RatioDesc": "Faktor = Belohnung / Sicher-FP. 2 heißt: doppelt so viele FP zurück wie eingesetzt.",
   "Boxes.Calculator.SafeCost": "FP, ab denen der Platz sicher ist (niemand kann dich mehr verdrängen)",
   "Boxes.Calculator.SafeShort": "Sicher",
   "Boxes.Calculator.TTSafeCost": "Platz sicher ab: __safe__<br>Differenz = __bruttoreward__ - __safe__ = __profit__",
