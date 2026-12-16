@@ -313,6 +313,8 @@ let Investment = {
 			let player = FH.Players.Dict[contribution.playerId];
 			let isFriend = player?.IsFriend ? ' friend' : '';
 			let isGuildmate = player?.IsGuildMember ? ' inGuild' : '';
+			let inactive = Investment.GetInactivity(player);
+			if (inactive) { isFriend = ''; isGuildmate = ''; }
 			let isGold = GreatBuildings.IsGoldTier(contribution.city_entity_id, (parseInt(contribution.level)||0)) ? ' gold' : '';
 
 			let status = Investment.GetStatus(RealProfitClass);
@@ -323,7 +325,7 @@ let Investment = {
 
 			h.push(`<tr id="invhist${x}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-detail='${JSON.stringify(history)}' class="${hasFpHistoryClass}${newerClass}${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
 				${Investment.BuildPositionCell(positions[contribution.playerId + '_' + contribution.entity_id])}
-				<td class="case-sensitive${isFriend}${isGuildmate}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
+				<td class="case-sensitive${isFriend}${isGuildmate}${inactive ? ' ' + inactive.cssClass + '" title="' + inactive.title : ''}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
 				${Investment.BuildPlayerCell(contribution['playerId'], contribution['playerName'], contribution['Avatar'])}
 				</td>`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
@@ -565,6 +567,22 @@ let Investment = {
 		});
 
 		$('#invest-filter-count').text(`${$rows.not('.filtered-out').length} / ${$rows.length}`);
+	},
+
+
+	/**
+	 * Game's own activity value (only for friends and guild members): 2 = active,
+	 * 1 = less active, 0 = inactive (missing when offline for 8+ days).
+	 * Returns null for active players or when the game provides no value.
+	 */
+	GetInactivity: (player) => {
+		if (!player || !(player.IsFriend || player.IsGuildMember)) return null;
+		let activity = player.Activity;
+		if (activity === undefined || activity === null || activity >= 2) return null;
+		return {
+			cssClass: 'inactive inactive-' + activity,
+			title: FH.t('Boxes.Investment.Activity.' + activity)
+		};
 	},
 
 

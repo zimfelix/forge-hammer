@@ -512,3 +512,21 @@
 	flex-shrink: 0;
 	margin-left: 3px;
 }
+
+/* Inactive friend / guild member: "!" instead of the friend/guild marker */
+#InvestmentBody table tbody td.inactive {
+	position: relative;
+	padding-right: 18px;
+}
+
+#InvestmentBody table tbody td.inactive::after {
+	content: "!";
+	position: absolute;
+	right: 8px;
+	top: 50%;
+	transform: translateY(-50%);
+	font-weight: bold;
+}
+
+#InvestmentBody table tbody td.inactive-1::after { color: rgb(230, 190, 50); }
+#InvestmentBody table tbody td.inactive-0::after { color: rgb(220, 70, 70); }

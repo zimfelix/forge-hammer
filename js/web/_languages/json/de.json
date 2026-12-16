@@ -828,6 +828,8 @@
   "Boxes.Investment.PlayerFoundCount": "__count__ neues Spieler-Ereigniss wurden gefunden",
   "Boxes.Investment.PlayerFoundCounter": "__count__ neue Spieler-Ereignisse wurden gefunden",
   "Boxes.Investment.Rank": "Rang",
+  "Boxes.Investment.Activity.0": "Inaktiv laut Spiel (lange nicht online)",
+  "Boxes.Investment.Activity.1": "Wenig aktiv laut Spiel",
   "Boxes.Investment.Safe": "sicher",
   "Boxes.Investment.Short.Invested": "Investiert:",
   "Boxes.Investment.Short.Profit": "Gewinn:",
