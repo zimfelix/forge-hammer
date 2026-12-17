@@ -14,7 +14,7 @@ let Backup = {
 
 	Keys: [
 		'FriendsCompass', 'FriendsCompassSettings',
-		'InvestmentMarks', 'InvestmentChecks', 'InvestmentSettings', 'InvestmentSort', 'InvestmentFilter',
+		'InvestmentMarks', 'InvestmentChecks', 'InvestmentSettings', 'InvestmentSort', 'InvestmentFilter', 'InvestmentCompass',
 		'PlayerTrace', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig'
 	],
 	// without both of these the site data counts as lost
@@ -25,7 +25,7 @@ let Backup = {
 	Init: () => {
 		window.addEventListener('message', (e) => {
 			if (e.source !== window || !e.data || e.data.source !== 'fh-backup-reply') return;
-			if (e.data.type === 'mirror') Backup.OnMirror(e.data.mirror);
+			if (e.data.type === 'mirror') { Backup.ShowMirror(e.data.mirror); Backup.OnMirror(e.data.mirror); }
 			if (e.data.type === 'downloaded' && e.data.ok) FH.Storage.setItem('BackupLastFile', Backup.Today());
 			if (e.data.type === 'downloaded' && !e.data.ok) console.log('[Backup] daily file failed:', e.data.error);
 		});
@@ -81,6 +81,25 @@ let Backup = {
 	},
 
 
+	/**
+	 * Current friends in a backup (without removed players and open requests, which the compass keeps as well).
+	 */
+	CountFriends: (data) => Object.values(JSON.parse(data.FriendsCompass || '{}').players || {}).filter(p => !p.removed && !p.pending).length,
+
+
+	/**
+	 * State of the mirror in the settings section, so it can be checked without the console.
+	 */
+	ShowMirror: (mirror) => {
+		let $el = $('#backup-mirror');
+		if (!$el.length) return;
+		if (!mirror) return $el.text(FH.t('Boxes.Backup.NoMirror'));
+		let friends = 0;
+		try { friends = Backup.CountFriends(JSON.parse(mirror.json).data); } catch (e) {}
+		$el.text(FH.helper.str.Replacer(FH.t('Boxes.Backup.Mirror'), { date: moment(mirror.time).format('DD.MM.YYYY HH:mm'), friends: friends }));
+	},
+
+
 	DailyFile: () => {
 		if (!Backup.HasEssential() || FH.Storage.getItem('BackupLastFile') === Backup.Today()) return;
 		let b = Backup.Collect();
@@ -128,7 +147,7 @@ let Backup = {
 					return;
 				}
 				let friends = 0;
-				try { friends = Object.keys(JSON.parse(b.data.FriendsCompass || '{}').players || {}).length; } catch (e) {}
+				try { friends = Backup.CountFriends(b.data); } catch (e) {}
 				$status.html(`${FH.helper.str.Replacer(FH.t('Boxes.Backup.Preview'), { world: b.world, date: moment(b.time).format('DD.MM.YYYY HH:mm'), friends: friends })}
 					<button class="btn btn-mid" id="backup-confirm">${FH.t('Boxes.Backup.Confirm')}</button>`);
 				$('#backup-confirm').on('click', () => {
@@ -149,13 +168,14 @@ let Backup = {
 		return `<p class="backup-section"><strong>${FH.t('Boxes.Backup.Title')}</strong><br>
 			<button class="btn btn-mid" id="backup-export">${FH.t('Boxes.Backup.Export')}</button>
 			<button class="btn btn-mid" id="backup-import">${FH.t('Boxes.Backup.Import')}</button><br>
-			<small>${FH.t('Boxes.Backup.Info')}${last ? ' ' + FH.helper.str.Replacer(FH.t('Boxes.Backup.LastFile'), { date: last }) : ''}</small><br>
+			<small><span id="backup-mirror"></span> ${FH.t('Boxes.Backup.Info')}${last ? ' ' + FH.helper.str.Replacer(FH.t('Boxes.Backup.LastFile'), { date: last }) : ''}</small><br>
 			<span id="backup-status"></span></p>`;
 	},
 
 
 	BindSettings: () => {
 		$('#backup-export').on('click', Backup.Export);
+		Backup.Post({ type: 'getMirror' });
 		$('#backup-import').on('click', () => Backup.Import($('#backup-status')));
 	}
 };

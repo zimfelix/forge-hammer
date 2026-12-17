@@ -918,6 +918,8 @@
   "Boxes.Backup.Invalid": "Keine gültige Sicherungsdatei.",
   "Boxes.Backup.Preview": "Sicherung __world__ vom __date__ mit __friends__ Freunden. Überschreibt die aktuellen Daten und lädt das Spiel neu.",
   "Boxes.Backup.Confirm": "Jetzt wiederherstellen",
+  "Boxes.Backup.Mirror": "Spiegel: __date__, __friends__ Freunde.",
+  "Boxes.Backup.NoMirror": "Spiegel: noch leer.",
   "Boxes.FriendsCompass.Filter.Pending": "Anfragen",
   "Boxes.FriendsCompass.LogType.pending": "Freundschaftsanfrage offen",
   "Boxes.FriendsCompass.LogType.accepted": "Anfrage angenommen",

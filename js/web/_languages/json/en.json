@@ -920,6 +920,8 @@
   "Boxes.Backup.Invalid": "Not a valid backup file.",
   "Boxes.Backup.Preview": "Backup __world__ from __date__ with __friends__ friends. Overwrites the current data and reloads the game.",
   "Boxes.Backup.Confirm": "Restore now",
+  "Boxes.Backup.Mirror": "Mirror: __date__, __friends__ friends.",
+  "Boxes.Backup.NoMirror": "Mirror: still empty.",
   "Boxes.FriendsCompass.Filter.Pending": "Requests",
   "Boxes.FriendsCompass.LogType.pending": "friend request open",
   "Boxes.FriendsCompass.LogType.accepted": "request accepted",
