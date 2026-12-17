@@ -29,7 +29,7 @@ Agent ändert Code → dev/reload.sh → dev/reload-stamp.txt ändert sich
   → nach Neustart: Spiel-Tab neu laden
 ```
 
-Der Dev-Reload ist nur in entpackten Extensions aktiv (kein `update_url` im Manifest). Fork-eigene Eingriffe in Upstream-Dateien: ein `importScripts` in `background.js`, ein Content-Script-Eintrag in `manifest.json`.
+Der Dev-Reload ist nur in entpackten Extensions aktiv (kein `update_url` im Manifest). Fork-eigene Eingriffe in Upstream-Dateien: je ein `importScripts` in `background.js` (Dev-Reload, Backup), zwei Content-Script-Einträge und die Permission `downloads` in `manifest.json`.
 
 Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke öffnen); der Agent nennt dafür vorher, was sichtbar sein soll.
 
@@ -45,13 +45,15 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/boxlayout/` | Fork: ⊞ im Box-Kopf (Standard-Position/Größe je Box), offene Boxen nach Spielstart wieder öffnen |
 | `js/web/hotkeys/` | Fork: frei belegbare Hotkeys für alle Boxen (⌥K/W/O/L), Hinweise im Kopf von Kompass und Investitionen |
 | `js/web/playertrace/` | Fork: Aktivitäts-Schätzung für Fremde aus Punkteänderungen und Ereignissen (hüllt `FH.Main.UpdatePlayerDictCore`) |
+| `js/web/backup/` | Fork: Sicherung der Fork-Daten (Liste `Backup.Keys`): Spiegel alle 20 s, Tagesdatei, Sichern/Wiederherstellen im ⚙ des Freunde-Kompass. Automatische Wiederherstellung nur, wenn `FriendsCompass` und `InvestmentMarks` fehlen. Neue Fork-Speicherschlüssel dort eintragen. |
+| `js/fork/` | Fork: Extension-Seite des Backups. `backup-content.js` (Brücke Seite ↔ `chrome.storage.local` per `postMessage`, Quelle `fh-backup`), `backup-background.js` (Tagesdatei per `chrome.downloads` nach `Downloads/ForgeHammer-Backup/<welt>-<datum>.json`) |
 
 ## Stand
 
 | Version | Datum | Status |
 |---|---|---|
 | `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Seitenkompass ◉, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Issue [#54](https://github.com/outoftheline/forge-hammer/issues/54) am 16.12.2026 eingereicht (alle drei Themen, PR-Branches verlinkt); wartet auf Antwort, PRs erst danach. |
-| `main` (ohne Tag) | 17.12.2026 | **Nur persönliche Version, bleibt im Fork:** Investitionen-Box mit Frei, /Tag, Gewinn %, ↩, Spalten Akt. (Spielwert bzw. Schätzung ○) und ✓ (Abhaken, Reset ✓↺), gemerkte Sortierung; Freunde-Kompass (Kategorien Freunde/Boostgruppe/Snipe/Unbekannt, Working, Suche, Sortierung, Snipe-Vorschlag, Gilde, Aktivität, Anfragen live); Box-Standard-Layout und Wiederöffnen nach Start; Hotkeys. |
+| `main` (ohne Tag) | 17.12.2026 | **Nur persönliche Version, bleibt im Fork:** Investitionen-Box mit Frei, /Tag, Gewinn %, ↩, Spalten Akt. (Spielwert bzw. Schätzung ○) und ✓ (Abhaken, Reset ✓↺), gemerkte Sortierung; Freunde-Kompass (Kategorien Freunde/Boostgruppe/Snipe/Unbekannt, Working, Suche, Sortierung, Snipe-Vorschlag, Gilde, Aktivität, Anfragen live); Box-Standard-Layout und Wiederöffnen nach Start; Hotkeys; Backup (Spiegel, Tagesdatei, Sichern/Wiederherstellen). |
 
 **Upstream-Rückmeldung zu #54** (17.12.2026, Maintainer): Die Spalte „Sicher“ im GB-Rechner wird **abgelehnt**, weil sie das Snipen erleichtert; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen. Branch `pr/calculator-safe-cost` wird **nicht eingereicht** (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. Antwort im Issue ist gepostet. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und anhand dieser Antwort prüfen, welche Fork-Funktionen upstream passen. Funktionen, die vor allem dem Snipen dienen (Spalte „Sicher“, Freunde-Kompass), sind nicht dafür vorgesehen.
 
