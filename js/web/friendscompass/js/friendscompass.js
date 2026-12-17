@@ -209,7 +209,7 @@ let FriendsCompass = {
 			let entry = data.players[id];
 			if (!entry || entry.removed) continue;
 			entry.removed = now;
-			data.log.push({ date: now, type: 'removed', id: id, name: entry.name });
+			data.log.push({ date: now, type: entry.pending ? 'declined' : 'removed', id: id, name: entry.name });
 		}
 
 		FriendsCompass.Save(data);
