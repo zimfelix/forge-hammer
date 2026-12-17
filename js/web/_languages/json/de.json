@@ -845,6 +845,8 @@
   "Boxes.Investment.StockDesc": "Frei: FP im Lager, noch nicht investiert",
   "Boxes.Investment.Short.ProfitPercent": "%:",
   "Boxes.Investment.ProfitPercentDesc": "Gewinn %: Gewinn im Verhältnis zu den investierten FP",
+  "Boxes.Investment.Short.Return": "↩:",
+  "Boxes.Investment.ReturnDesc": "Rückfluss: FP, die aus laufenden Investitionen zurückkommen (Inv + Gewinn)",
   "Boxes.Investment.Short.DailyFP": "/Tag:",
   "Boxes.Investment.DailyFPDesc": "FP pro Tag: tägliche FP-Produktion deiner Stadt",
   "Boxes.Investment.Overview.SettingsTopBar": "Obere Zeile",

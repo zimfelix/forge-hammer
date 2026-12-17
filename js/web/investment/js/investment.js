@@ -133,6 +133,7 @@ let Investment = {
 			investsto: Investment.Einsatz,
 			rewardsto: Investment.Ertrag,
 			totalsto: (StrategyPoints.AvailableFP + Investment.Ertrag + Investment.Einsatz),
+			returnsto: (Investment.Ertrag + Investment.Einsatz),
 			medalssto: Investment.Medals
 		}
 
@@ -186,6 +187,7 @@ let Investment = {
 		let showStock = (InvestmentSettings && InvestmentSettings.showStock !== undefined) ? InvestmentSettings.showStock : 1;
 		let showProfitPercent = (InvestmentSettings && InvestmentSettings.showProfitPercent !== undefined) ? InvestmentSettings.showProfitPercent : 1;
 		let showDailyFp = (InvestmentSettings && InvestmentSettings.showDailyFp !== undefined) ? InvestmentSettings.showDailyFp : 1;
+		let showReturn = (InvestmentSettings && InvestmentSettings.showReturn !== undefined) ? InvestmentSettings.showReturn : 1;
 
 		// totals sit in the tab bar (right of the tabs) to save vertical space
 		let t = [];
@@ -201,6 +203,9 @@ let Investment = {
 		t.push(`<div id="reward-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Profit') + (removeUnsafeCalc ? ' (' + FH.t('Boxes.Investment.Safe') + ')' : ''))}">${removeUnsafeCalc ? FH.t('Boxes.Investment.Short.Profit').replace(/:$/, '') + '<span class="safe"> ✓</span>:' : FH.t('Boxes.Investment.Short.Profit')} <strong class="reward-storage">0</strong></div>`);
 		if (showProfitPercent === 1) {
 			t.push(`<div id="profit-percent-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ProfitPercentDesc'))}">${FH.t('Boxes.Investment.Short.ProfitPercent')} <strong class="profit-percent">–</strong></div>`);
+		}
+		if (showReturn === 1) {
+			t.push(`<div id="return-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ReturnDesc'))}">${FH.t('Boxes.Investment.Short.Return')} <strong class="return-storage">0</strong></div>`);
 		}
 		t.push(`<div id="total-fp" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.TotalFP'))}">${FH.t('Boxes.Investment.Short.Total')} <strong class="total-storage-invest">0</strong></div>`);
 		
@@ -785,6 +790,7 @@ let Investment = {
 			showStock = (InvestmentSettings && InvestmentSettings.showStock !== undefined) ? InvestmentSettings.showStock : 1,
 			showProfitPercent = (InvestmentSettings && InvestmentSettings.showProfitPercent !== undefined) ? InvestmentSettings.showProfitPercent : 1,
 			showDailyFp = (InvestmentSettings && InvestmentSettings.showDailyFp !== undefined) ? InvestmentSettings.showDailyFp : 1,
+			showReturn = (InvestmentSettings && InvestmentSettings.showReturn !== undefined) ? InvestmentSettings.showReturn : 1,
 			showinvestmentsautomatically = Settings.GetSetting('ShowInvestments');
 
 		c.push(`<p>${FH.t('Boxes.Investment.Overview.AdditionalColumns')}:</p><input id="showentrydate" name="showentrydate" value="1" type="checkbox" ${(showEntryDate === 1) ? ' checked="checked"':''} /> <label for="showentrydate">${FH.t('Boxes.Investment.Overview.SettingsEntryTime')}</label><br>`);
@@ -796,6 +802,7 @@ let Investment = {
 		c.push(`<hr /><p>${FH.t('Boxes.Investment.Overview.SettingsTopBar')}:</p><input id="showstock" name="showstock" value="1" type="checkbox" ${(showStock === 1) ? ' checked="checked"':''} /> <label for="showstock">${FH.t('Boxes.Investment.StockDesc')}</label><br>`);
 		c.push(`<input id="showprofitpercent" name="showprofitpercent" value="1" type="checkbox" ${(showProfitPercent === 1) ? ' checked="checked"':''} /> <label for="showprofitpercent">${FH.t('Boxes.Investment.ProfitPercentDesc')}</label><br>`);
 		c.push(`<input id="showdailyfp" name="showdailyfp" value="1" type="checkbox" ${(showDailyFp === 1) ? ' checked="checked"':''} /> <label for="showdailyfp">${FH.t('Boxes.Investment.DailyFPDesc')}</label><br>`);
+		c.push(`<input id="showreturn" name="showreturn" value="1" type="checkbox" ${(showReturn === 1) ? ' checked="checked"':''} /> <label for="showreturn">${FH.t('Boxes.Investment.ReturnDesc')}</label><br>`);
 		c.push(`<input id="removeunsafecalc" name="removeunsafecalc" value="1" type="checkbox" ${(removeUnsafeCalc === 1) ? ' checked="checked"':''} /> <label for="removeunsafecalc">${FH.t('Boxes.Investment.Overview.SettingsUnsafeCalc')}</label>`);
 		c.push(`<hr /><input id="showinvestmentsautomatically" name="showinvestmentsautomatically" value="1" type="checkbox" ${(showinvestmentsautomatically === true) ? ' checked="checked"':''} /> <label for="showinvestmentsautomatically">${FH.t('Boxes.Settings.Autostart')}</label>`);
 		c.push(`<p><button id="save-Investment-settings" class="btn saveSettings" onclick="Investment.SettingsSaveValues()">${FH.t('Boxes.Investment.Overview.SettingsSave')}</button></p>`);
@@ -1092,6 +1099,7 @@ let Investment = {
 		value['showStock'] = $("#showstock").is(':checked') ? 1 : 0;
 		value['showProfitPercent'] = $("#showprofitpercent").is(':checked') ? 1 : 0;
 		value['showDailyFp'] = $("#showdailyfp").is(':checked') ? 1 : 0;
+		value['showReturn'] = $("#showreturn").is(':checked') ? 1 : 0;
 
 		if ($("#showentrydate").is(':checked'))
 			value['showEntryDate'] = 1;
@@ -1183,6 +1191,15 @@ let Investment = {
 
 		$('.stock-storage').text(FH.HTML.Format(StrategyPoints.AvailableFP));
 		$('.profit-percent').text(Einsatz > 0 ? FH.HTML.Format(Math.round(Ertrag / Einsatz * 100)) + ' %' : '–');
+
+		let sumReturn = Einsatz + Ertrag;
+		let returnstart = (startvalues.returnsto !== sumReturn) ? startvalues.returnsto : 0;
+
+		$('.return-storage').easy_number_animate({
+			start_value: returnstart,
+			end_value: sumReturn,
+			duration: 750
+		});
 
 		let sumTotal = (StrategyPoints.AvailableFP + Ertrag + Einsatz);
 		let totalstart = (startvalues.totalsto !== sumTotal) ? startvalues.totalsto : 0;
