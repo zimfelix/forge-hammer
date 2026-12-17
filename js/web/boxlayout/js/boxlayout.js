@@ -33,7 +33,7 @@ let BoxLayout = {
 		// which menu button opens which box: learnt from the user's own clicks (a box appearing right after a menu click)
 		document.addEventListener('click', (e) => {
 			let btn = e.target.closest?.('.hud-btn[data-slug]');
-			if (btn) BoxLayout.LastMenuClick = { slug: btn.getAttribute('data-slug'), time: Date.now() };
+			if (btn && e.isTrusted) BoxLayout.LastMenuClick = { slug: btn.getAttribute('data-slug'), time: Date.now() };
 		}, true);
 
 		// remember the open boxes when the game tab goes away, reopen them after the next start
@@ -151,7 +151,9 @@ let BoxLayout = {
 		if (!click || Date.now() - click.time > 2000) return;
 		let boxes = $(node).is('.window-box') ? $(node) : $(node).find('.window-box');
 		boxes.each(function () {
-			if (!this.id || BoxLayout.Skip.includes(this.id)) return;
+			if (!this.id || BoxLayout.Skip.includes(this.id) || !BoxLayout.LastMenuClick) return;
+			// only the first box after a click belongs to it
+			BoxLayout.LastMenuClick = null;
 			let openers = JSON.parse(FH.Storage.getItem(BoxLayout.OpenersKey) || '{}') || {};
 			if (openers[this.id] === click.slug) return;
 			openers[this.id] = click.slug;
@@ -188,9 +190,12 @@ let BoxLayout = {
 			if (!$('.hud-btn[data-slug]').length) return;
 			clearInterval(timer);
 
-			let slugs = $('.hud-btn[data-slug]').map(function () { return $(this).attr('data-slug'); }).get();
-			todo.forEach(b => b.slug = openers[b.id] || slugs.find(s => s.toLowerCase() === b.id.toLowerCase()));
-			todo = todo.filter(b => b.slug);
+			// a slug matching the box id wins over a learnt one (a learnt one can be wrong: a box that just happened to
+			// appear after a click); each button only once, a second click would close the box again (toggle)
+			let slugs = $('.hud-btn[data-slug]').map(function () { return $(this).attr('data-slug'); }).get(),
+				used = {};
+			todo.forEach(b => b.slug = slugs.find(s => s.toLowerCase() === b.id.toLowerCase()) || openers[b.id]);
+			todo = todo.filter(b => b.slug && !used[b.slug] && (used[b.slug] = true));
 			console.log('[BoxLayout] reopen after start:', todo.map(b => b.id + ' via ' + b.slug).join(', '));
 
 			// a moment for the rest of the menu and auto-opened boxes
