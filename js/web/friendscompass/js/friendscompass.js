@@ -760,7 +760,7 @@ let FriendsCompass = {
 			.map(tr => Number(tr.id.replace('fc-row-', '')))
 			.map(id => Object.assign({ id: id }, data.players[id]));
 
-		let lines = list.map(p => `${rank[p.id] ? '#' + rank[p.id] : (p.pending ? 'request' : '-')}\t${p.name}\t${p.score}\t${p.clanName || ''}\t${p.cat || 'open'}\t${invest[p.id] || 0}\t${p.note || ''}`);
+		let lines = list.map(p => `${rank[p.id] ? '#' + rank[p.id] : (p.pending ? 'request' : '-')}\t${p.name}\t${p.score ?? ''}\t${p.clanName || ''}\t${p.cat || 'open'}\t${invest[p.id] || 0}\t${p.note || ''}`);
 		lines.unshift('rank\tname\tscore\tguild\tcategory\trunning_investments\tnote');
 
 		try {
