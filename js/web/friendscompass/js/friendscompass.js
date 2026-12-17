@@ -43,6 +43,21 @@ FH.proxy.addHandler('all', 'all', (data, postData) => {
 	else FriendsCompass.MarkRemoved([id]);
 });
 
+// town hall events: "accepted / declined your friend request" tell who was invited by the user
+FH.proxy.addHandler('OtherPlayerService', 'getEventsPaginated', (data) => {
+	let events = data.responseData?.events;
+	if (Array.isArray(events)) FriendsCompass.Origin.See(events);
+});
+
+// live push while playing: someone just accepted / declined the user's request
+FH.proxy.addWsHandler('OtherPlayerService', 'newEvent', (data) => {
+	let ev = data.responseData;
+	if (ev?.type !== 'friend_accepted' && ev?.type !== 'friend_revoked') return;
+	FriendsCompass.Origin.See([ev]);
+	let id = ev.other_player?.player_id;
+	if (typeof id === 'number') FriendsCompass.LiveAnswer(id, ev.type === 'friend_accepted');
+});
+
 // friend removed in the game
 FH.proxy.addHandler('FriendService', 'deleteFriend', (data, postData) => {
 	let req = (postData || []).find(p => p && p.requestClass === 'FriendService' && p.requestMethod === 'deleteFriend');
@@ -71,6 +86,9 @@ let FriendsCompass = {
 		if (!data || typeof data !== 'object') data = { since: null, selfId: null, players: {}, log: [] };
 		data.players = data.players || {};
 		data.log = data.log || [];
+		// old direction attempt (17.12.2026), replaced by FriendsCompassOrigin
+		delete data.dirs; delete data.eventsFrom; delete data.eventsAt; delete data.dirsFix1;
+		for (let id in data.players) delete data.players[id].invited;
 		// old category 'normal' (chat friends) is now 'friend'
 		for (let id in data.players) {
 			if (data.players[id].cat === 'normal') data.players[id].cat = 'friend';
@@ -114,10 +132,15 @@ let FriendsCompass = {
 			// (in the friends list is_friend is missing, e.g. Darth Marv 17.12.2026)
 			// also: sent requests come with is_friend true but without next_interaction_in, which every real friend has
 			// (social bar 17.12.2026: Eusebeia "ausstehend", was counted as friend; likely also VfL1900-Mitglied earlier)
-			let pending = p.is_friend === undefined || p.accepted === false || (listHasInteraction && p.next_interaction_in === undefined);
+			// social list 17.12.2026: open requests (sent and received alike) carry isInvitedFriend: true, real friends accepted: true
+			// (accepted friends may lack next_interaction_in, e.g. NeverHere, flohri6: that guess only applies without both flags)
+			// lists without both flags (e.g. the social bar at start) must not turn a confirmed friend back into a request
+			let entry = data.players[id],
+				flagged = p.isInvitedFriend !== undefined || p.accepted !== undefined,
+				pending = p.isInvitedFriend === true || p.accepted === false
+					|| (!flagged && !entry?.confirmed && (p.is_friend === undefined || (listHasInteraction && p.next_interaction_in === undefined)));
 
 			seen[id] = true;
-			let entry = data.players[id];
 
 			if (!entry) {
 				entry = data.players[id] = { name: p.name, score: p.score, cat: '', note: '', firstSeen: now };
@@ -138,6 +161,7 @@ let FriendsCompass = {
 				entry.pending = true;
 			}
 
+			if (p.accepted === true) entry.confirmed = true;
 			if (p.name !== undefined) entry.name = p.name;
 			if (p.score !== undefined) entry.score = p.score;
 			if (p.clan_id !== undefined) {
@@ -201,6 +225,25 @@ let FriendsCompass = {
 	},
 
 
+	/**
+	 * Live answer to an open request: accepted turns it into a friend right away, declined removes it.
+	 */
+	LiveAnswer: (id, accepted) => {
+		if (!accepted) return FriendsCompass.MarkRemoved([id]);
+
+		let data = FriendsCompass.Load(),
+			entry = data.players[id];
+		if (!entry || !entry.pending || entry.removed) return;
+
+		delete entry.pending;
+		entry.confirmed = true;
+		entry.lastSeen = Date.now();
+		data.log.push({ date: Date.now(), type: 'accepted', id: id, name: entry.name });
+		FriendsCompass.Save(data);
+		FriendsCompass.RefreshIfOpen();
+	},
+
+
 	MarkRemoved: (ids) => {
 		let data = FriendsCompass.Load(),
 			now = Date.now();
@@ -214,6 +257,81 @@ let FriendsCompass = {
 
 		FriendsCompass.Save(data);
 		FriendsCompass.RefreshIfOpen();
+	},
+
+
+	/**
+	 * Who sent the request, own store (FriendsCompassOrigin): { acc: { id: time }, rev: { id: time }, from, at }.
+	 * acc = "accepted your friend request", rev = "declined your friend request" (town hall events or live push).
+	 * A confirmed friend in acc was asked by the user (→); one without was asked by the other player (←): the user
+	 * accepting leaves no event. Needs the events back to the start of the friendships (true for de1, 17.12.2026).
+	 */
+	Origin: {
+		Key: 'FriendsCompassOrigin',
+
+		Load: () => {
+			let o = JSON.parse(FH.Storage.getItem(FriendsCompass.Origin.Key) || 'null') || {};
+			o.acc = o.acc || {};
+			o.rev = o.rev || {};
+			return o;
+		},
+
+		See: (events) => {
+			if (typeof EventHandler === 'undefined' || !EventHandler.ParseDate) return;
+			let o = FriendsCompass.Origin.Load();
+			for (let ev of events) {
+				let time = +(EventHandler.ParseDate(ev.date) || 0) || null,
+					id = ev.other_player?.player_id;
+				if (!time) continue;
+				if (!o.from || time < o.from) o.from = time;
+				if (typeof id !== 'number') continue;
+				if (ev.type === 'friend_accepted') o.acc[id] = time;
+				else if (ev.type === 'friend_revoked') o.rev[id] = time;
+			}
+			o.at = Date.now();
+			FH.Storage.setItem(FriendsCompass.Origin.Key, JSON.stringify(o));
+			FriendsCompass.RefreshIfOpen();
+		},
+
+		// 'out', 'in' or null (open request, self, or no events seen yet)
+		Get: (o, p) => {
+			if (p.pending || p.self || !o.from) return null;
+			return o.acc[p.id] ? 'out' : 'in';
+		}
+	},
+
+
+	// game rules (InnoGames support): sending requests only below 80 friends, at most 140 friends
+	SendLimit: 80,
+	MaxFriends: 140,
+
+
+	/**
+	 * "Friends 69/80 · send: 11 left · ⧗ 23 · up to 140: 48 left · → 66 ← 3".
+	 * InnoGames support (de, 17.12.2026): sending only below 80 friends; "nur die aktuelle Zahl an Freunden in deiner
+	 * Freundesliste [wird] berücksichtigt, nicht die Zahl der bereits verschickten Einladungen"; at most 140 friends.
+	 */
+	BuildCapacity: (friends, open, members) => {
+		let r = FH.helper.str.Replacer,
+			o = FriendsCompass.Origin.Load(),
+			dir = { out: 0, in: 0 };
+		for (let p of members) {
+			let d = FriendsCompass.Origin.Get(o, p);
+			if (d) dir[d]++;
+		}
+
+		let send = FriendsCompass.SendLimit - friends,
+			free = FriendsCompass.MaxFriends - friends - open,
+			text = [
+				r(FH.t('Boxes.FriendsCompass.Capacity'), { friends: friends, limit: FriendsCompass.SendLimit }),
+				send > 0 ? r(FH.t('Boxes.FriendsCompass.CapacitySend'), { count: send }) : FH.t('Boxes.FriendsCompass.CapacitySendNo'),
+				'⧗ ' + open,
+				r(FH.t('Boxes.FriendsCompass.CapacityFree'), { max: FriendsCompass.MaxFriends, count: Math.max(free, 0) }),
+				o.from ? `→ ${dir.out} ← ${dir.in}` : FH.t('Boxes.FriendsCompass.DirNoEvents')
+			].join(' · '),
+			title = r(FH.t('Boxes.FriendsCompass.CapacityDesc'), { limit: FriendsCompass.SendLimit, max: FriendsCompass.MaxFriends })
+				+ '\n' + (o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { out: dir.out, in: dir.in, date: moment(o.from).format('DD.MM.YY HH:mm') }) : FH.t('Boxes.FriendsCompass.DirNoEvents'));
+		return `<span class="fc-cap${send > 0 && free > 0 ? '' : ' fc-cap-full'}" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
 	},
 
 
@@ -321,6 +439,7 @@ let FriendsCompass = {
 		h.push(`<button id="fc-log-toggle" class="btn btn-mid${FriendsCompass.ShowLog ? ' btn-active' : ''}">${FH.t('Boxes.FriendsCompass.Log')}</button>`);
 		h.push(`<button id="fc-export" class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button>`);
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
+		h.push(FriendsCompass.BuildCapacity(ranked.filter(p => !p.self).length, pendingList.length, members));
 		if (FriendsCompass.GetSetting('showSinceBar')) h.push(`<span class="fc-since">${data.since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(data.since).format('DD.MM.YYYY') : ''}</span>`);
 		h.push(`</div>`);
 
@@ -399,6 +518,7 @@ let FriendsCompass = {
 			${showDate ? th('date', '', FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
 		</tr></thead><tbody>`);
 
+		let origin = FriendsCompass.Origin.Load();
 		for (let p of rows) {
 			let cat = p.cat || '';
 			let date = FriendsCompass.Filter === 'removed' ? p.removed : p.firstSeen;
@@ -406,7 +526,7 @@ let FriendsCompass = {
 
 			h.push(`<tr id="fc-row-${p.id}" data-name="${esc(FriendsCompass.Normalize(p.name))}" class="fc-cat-${cat || 'open'}${p.pending ? ' fc-pending' : ''}">
 				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
-				<td>${FriendsCompass.BuildPlayerCell(p.id, p.name || '')}</td>
+				<td>${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '')}</td>
 				${FriendsCompass.BuildActivityCell(p)}
 				<td class="fc-guild${FriendsCompass.IsOwnGuild(p) ? ' fc-own-guild' : ''}" title="${esc(p.clanName || '')}">${esc(p.clanName || '')}</td>
 				<td class="text-right" title="${FH.HTML.Format(p.score || 0)}">${FriendsCompass.ShortNumber(p.score)}</td>
@@ -434,6 +554,17 @@ let FriendsCompass = {
 			el.focus();
 			el.setSelectionRange(searchFocus, searchFocus);
 		}
+	},
+
+
+	/**
+	 * → sent by the user, ← received, nothing if unknown.
+	 */
+	BuildDir: (o, p) => {
+		let dir = FriendsCompass.Origin.Get(o, p);
+		if (!dir) return '';
+		let title = FH.t('Boxes.FriendsCompass.Dir.' + dir) + (dir === 'out' ? ' · ' + moment(o.acc[p.id]).format('DD.MM.YY HH:mm') : '');
+		return `<span class="fc-dir fc-dir-${dir}" title="${FH.HTML.escapeHtml(title)}">${dir === 'out' ? '→' : '←'}</span>`;
 	},
 
 
