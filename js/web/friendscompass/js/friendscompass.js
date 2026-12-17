@@ -491,15 +491,16 @@ let FriendsCompass = {
 	},
 
 
-	// game rules (InnoGames support): sending requests only below 80 friends, at most 140 friends
-	SendLimit: 80,
+	// own requests (accepted + open) that can be out at once: not known yet, null shows "?". 89 worked on 17.12.2026 (66 + 22 + 1)
+	SendLimit: null,
+	SendProven: 89,
+	// InnoGames support (de, 17.12.2026), not confirmed in the game yet
 	MaxFriends: 140,
 
 
 	/**
-	 * "Friends 69/80 · send: 11 left · ⧗ 23 · up to 140: 48 left · → 66 ← 3".
-	 * InnoGames support (de, 17.12.2026): sending only below 80 friends; "nur die aktuelle Zahl an Freunden in deiner
-	 * Freundesliste [wird] berücksichtigt, nicht die Zahl der bereits verschickten Einladungen"; at most 140 friends.
+	 * "→ 28 + ⧗ 46 = 74/? · ← 4 · Σ 78/140": own requests (accepted + open) / limit, received ones, all together / maximum.
+	 * Without town hall events the direction is unknown: "32 + ⧗ 46 · Σ 78/140 · hint".
 	 */
 	BuildCapacity: (friends, open, members) => {
 		let r = FH.helper.str.Replacer,
@@ -510,17 +511,22 @@ let FriendsCompass = {
 			if (d) dir[d]++;
 		}
 
-		// sending limit still unknown (17.12.2026: 70 friends + 22 open requests, sending still works, so open requests
-		// do not count toward 80 as the support says, or the limit is higher): show only the sum until it is tested
-		let free = FriendsCompass.MaxFriends - friends - open,
-			text = [
-				r(FH.t('Boxes.FriendsCompass.Capacity'), { friends: friends, open: open, sum: friends + open }),
-				r(FH.t('Boxes.FriendsCompass.CapacityFree'), { max: FriendsCompass.MaxFriends, count: Math.max(free, 0) }),
-				o.from ? `→ ${dir.out} ← ${dir.in}` : FH.t('Boxes.FriendsCompass.DirNoEvents')
-			].join(' · '),
-			title = r(FH.t('Boxes.FriendsCompass.CapacityDesc'), { limit: FriendsCompass.SendLimit, max: FriendsCompass.MaxFriends })
-				+ '\n' + (o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { out: dir.out, in: dir.in, date: moment(o.from).format('DD.MM.YY HH:mm') }) : FH.t('Boxes.FriendsCompass.DirNoEvents'));
-		return `<span class="fc-cap${free > 0 ? '' : ' fc-cap-full'}" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
+		let total = friends + open,
+			sent = dir.out + open,
+			max = FriendsCompass.MaxFriends,
+			limit = FriendsCompass.SendLimit,
+			sum = `Σ ${total}/${max}`,
+			text = o.from
+				? `→ ${dir.out} + ⧗ ${open} = ${sent}/${limit || '?'} · ← ${dir.in} · ${sum}`
+				: `${friends} + ⧗ ${open} · ${sum} · ${FH.t('Boxes.FriendsCompass.DirNoEvents')}`,
+			title = [
+				o.from ? r(FH.t('Boxes.FriendsCompass.CapacitySent'), { out: dir.out, open: open, sent: sent }) : '',
+				o.from ? r(FH.t('Boxes.FriendsCompass.CapacityReceived'), { in: dir.in }) : '',
+				r(FH.t('Boxes.FriendsCompass.CapacityTotal'), { friends: friends, open: open, sum: total, max: max, count: Math.max(max - total, 0) }),
+				limit ? '' : r(FH.t('Boxes.FriendsCompass.CapacityLimit'), { count: FriendsCompass.SendProven }),
+				o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { date: moment(o.from).format('DD.MM.YY HH:mm') }) : ''
+			].filter(Boolean).join('\n');
+		return `<span class="fc-cap${total < max && (!limit || sent < limit) ? '' : ' fc-cap-full'}" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
 	},
 
 
