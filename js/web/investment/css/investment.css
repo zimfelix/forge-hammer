@@ -445,6 +445,12 @@
 	overflow: hidden;
 }
 
+/* the arrow glyph sits high in the line, move it to the middle like % and the sum sign */
+#InvestmentBody .return-arrow {
+	display: inline-block;
+	transform: translateY(0.2em);
+}
+
 #InvestmentBody .cell-ellipsis {
 	max-width: 9em;
 	overflow: hidden;

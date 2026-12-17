@@ -205,7 +205,7 @@ let Investment = {
 			t.push(`<div id="profit-percent-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ProfitPercentDesc'))}">${FH.t('Boxes.Investment.Short.ProfitPercent')} <strong class="profit-percent">–</strong></div>`);
 		}
 		if (showReturn === 1) {
-			t.push(`<div id="return-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ReturnDesc'))}">${FH.t('Boxes.Investment.Short.Return')} <strong class="return-storage">0</strong></div>`);
+			t.push(`<div id="return-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ReturnDesc'))}"><span class="return-arrow">${FH.t('Boxes.Investment.Short.Return').replace(/:$/, '')}</span>: <strong class="return-storage">0</strong></div>`);
 		}
 		t.push(`<div id="total-fp" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.TotalFP'))}">${FH.t('Boxes.Investment.Short.Total')} <strong class="total-storage-invest">0</strong></div>`);
 		

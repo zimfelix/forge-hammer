@@ -847,7 +847,7 @@
   "Boxes.Investment.StockDesc": "Free: FP in stock, not yet invested",
   "Boxes.Investment.Short.ProfitPercent": "%:",
   "Boxes.Investment.ProfitPercentDesc": "Profit %: profit relative to the invested FP",
-  "Boxes.Investment.Short.Return": "↩:",
+  "Boxes.Investment.Short.Return": "↩︎:",
   "Boxes.Investment.ReturnDesc": "Return: FP coming back from running investments (invested + profit)",
   "Boxes.Investment.Short.DailyFP": "/d:",
   "Boxes.Investment.DailyFPDesc": "FP per day: daily FP production of your city",
