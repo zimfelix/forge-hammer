@@ -41,7 +41,7 @@ FH.proxy.addHandler('all', 'all', (data, postData) => {
 		id = typeof arg === 'number' ? arg : (typeof arg?.player_id === 'number' ? arg.player_id : null);
 	if (id === null) return;
 
-	if (isAdd) FriendsCompass.AddPending(id);
+	if (isAdd) FriendsCompass.AddPending(id, data.responseData);
 	else FriendsCompass.MarkRemoved([id]);
 });
 
@@ -213,9 +213,10 @@ let FriendsCompass = {
 
 
 	/**
-	 * Own friend request just sent: add the player as open request right away (name / points from what the game sent before).
+	 * Own friend request just sent: add the player as open request right away (name / points / guild from the game's answer,
+	 * else from what the game sent before: players invited from e.g. a message group are not known yet).
 	 */
-	AddPending: (id) => {
+	AddPending: (id, answer = {}) => {
 		let data = FriendsCompass.Load(),
 			now = Date.now(),
 			p = FH.Players.Dict?.[id] || {},
@@ -228,6 +229,9 @@ let FriendsCompass = {
 		if (p.PlayerName) entry.name = p.PlayerName;
 		if (p.Score !== undefined) entry.score = p.Score;
 		if (p.ClanId !== undefined) { entry.clanId = p.ClanId || null; entry.clanName = p.ClanName || ''; }
+		if (answer.name) entry.name = answer.name;
+		if (answer.score !== undefined) entry.score = answer.score;
+		if (answer.clan_id !== undefined) { entry.clanId = answer.clan_id || null; entry.clanName = answer.clan?.name || ''; }
 		entry.lastSeen = now;
 		data.log.push({ date: now, type: 'pending', id: id, name: entry.name || ('#' + id) });
 
