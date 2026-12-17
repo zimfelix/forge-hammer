@@ -320,18 +320,17 @@ let FriendsCompass = {
 			if (d) dir[d]++;
 		}
 
-		let send = FriendsCompass.SendLimit - friends,
-			free = FriendsCompass.MaxFriends - friends - open,
+		// sending limit still unknown (17.12.2026: 70 friends + 22 open requests, sending still works, so open requests
+		// do not count toward 80 as the support says, or the limit is higher): show only the sum until it is tested
+		let free = FriendsCompass.MaxFriends - friends - open,
 			text = [
-				r(FH.t('Boxes.FriendsCompass.Capacity'), { friends: friends, limit: FriendsCompass.SendLimit }),
-				send > 0 ? r(FH.t('Boxes.FriendsCompass.CapacitySend'), { count: send }) : FH.t('Boxes.FriendsCompass.CapacitySendNo'),
-				'⧗ ' + open,
+				r(FH.t('Boxes.FriendsCompass.Capacity'), { friends: friends, open: open, sum: friends + open }),
 				r(FH.t('Boxes.FriendsCompass.CapacityFree'), { max: FriendsCompass.MaxFriends, count: Math.max(free, 0) }),
 				o.from ? `→ ${dir.out} ← ${dir.in}` : FH.t('Boxes.FriendsCompass.DirNoEvents')
 			].join(' · '),
 			title = r(FH.t('Boxes.FriendsCompass.CapacityDesc'), { limit: FriendsCompass.SendLimit, max: FriendsCompass.MaxFriends })
 				+ '\n' + (o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { out: dir.out, in: dir.in, date: moment(o.from).format('DD.MM.YY HH:mm') }) : FH.t('Boxes.FriendsCompass.DirNoEvents'));
-		return `<span class="fc-cap${send > 0 && free > 0 ? '' : ' fc-cap-full'}" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
+		return `<span class="fc-cap${free > 0 ? '' : ' fc-cap-full'}" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
 	},
 
 
