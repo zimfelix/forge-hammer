@@ -1,0 +1,771 @@
+/*
+ * Copyright (C) 2026 Forge Hammer
+ * Licensed under AGPL - See LICENSE.md for full license details.
+ *
+ * Fork module: friends compass. Shows the own friends list as page dots (5 per page, ordered by
+ * score like the in-game social bar) and lets the user sort friends into categories
+ * (friend / group / snipe). Display only: reads the friends list the game sends anyway, nothing is
+ * requested and nothing in the game is triggered.
+ */
+
+// full friends list (friends tab / social list): new and removed friends can be detected
+FH.proxy.addHandler('OtherPlayerService', 'all', (data, postData) => {
+	if (data.requestMethod === 'getFriendsList' && Array.isArray(data.responseData)) {
+		FriendsCompass.UpdateFromList(data.responseData, true);
+	}
+	else if (data.requestMethod === 'getSocialList' && Array.isArray(data.responseData?.friends)) {
+		FriendsCompass.UpdateFromList(data.responseData.friends, true);
+	}
+});
+
+// game start: the social bar list may hold another tab, so only add / update, never remove
+FH.proxy.addHandler('StartupService', 'getData', (data, postData) => {
+	let list = data.responseData?.socialbar_list;
+	if (!Array.isArray(list)) return;
+	FriendsCompass.UpdateFromList(list.filter(p => p.is_friend || p.is_self), false);
+});
+
+// sending / cancelling a friend request: the exact request name is not known yet, so any friend request whose
+// method sounds like "invite / request / add" (or "cancel / withdraw") and carries a player id counts
+FH.proxy.addHandler('all', 'all', (data, postData) => {
+	let cls = data.requestClass || '', method = data.requestMethod || '';
+	if (!/friend/i.test(cls + method)) return;
+	let isAdd = /invit|request|add|send/i.test(method) && !/accept|delete|remove|get|reject|decline|cancel|withdraw|revoke/i.test(method),
+		isCancel = /cancel|withdraw|revoke/i.test(method);
+	if (!isAdd && !isCancel) return;
+
+	let req = (postData || []).find(p => p && p.requestClass === cls && p.requestMethod === method),
+		arg = req?.requestData?.[0],
+		id = typeof arg === 'number' ? arg : (typeof arg?.player_id === 'number' ? arg.player_id : null);
+	if (id === null) return;
+
+	if (isAdd) FriendsCompass.AddPending(id);
+	else FriendsCompass.MarkRemoved([id]);
+});
+
+// friend removed in the game
+FH.proxy.addHandler('FriendService', 'deleteFriend', (data, postData) => {
+	let req = (postData || []).find(p => p && p.requestClass === 'FriendService' && p.requestMethod === 'deleteFriend');
+	let id = req?.requestData?.[0];
+	if (typeof id === 'number') FriendsCompass.MarkRemoved([id]);
+});
+
+
+let FriendsCompass = {
+
+	PageSize: 5,
+	Categories: { friend: 'Friend', group: 'Group', snipe: 'Snipe', unknown: 'Unknown' },
+	LogLimit: 500,
+	Filter: 'all',
+	ShowLog: false,
+	Working: false,
+	Search: '',
+	SortCol: null,
+	SortDir: 1,
+
+	/**
+	 * Stored state: { since, selfId, players: { id: { name, score, cat, note, firstSeen, lastSeen, removed } }, log: [] }
+	 */
+	Load: () => {
+		let data = JSON.parse(FH.Storage.getItem('FriendsCompass') || 'null');
+		if (!data || typeof data !== 'object') data = { since: null, selfId: null, players: {}, log: [] };
+		data.players = data.players || {};
+		data.log = data.log || [];
+		// old category 'normal' (chat friends) is now 'friend'
+		for (let id in data.players) {
+			if (data.players[id].cat === 'normal') data.players[id].cat = 'friend';
+		}
+		return data;
+	},
+
+
+	Save: (data) => {
+		if (data.log.length > FriendsCompass.LogLimit) data.log = data.log.slice(-FriendsCompass.LogLimit);
+		FH.Storage.setItem('FriendsCompass', JSON.stringify(data));
+	},
+
+
+	/**
+	 * @param list players from a game response (player_id, name, score, is_friend, is_self)
+	 * @param complete true if the list is the full friends list (missing friends were removed)
+	 */
+	UpdateFromList: (list, complete) => {
+		let data = FriendsCompass.Load(),
+			now = Date.now(),
+			first = data.since === null,
+			seen = {},
+			// only then can a missing value mean "8+ days offline"
+			listHasActivity = list.some(p => p.activity !== undefined),
+			listHasInteraction = list.some(p => !p.is_self && p.next_interaction_in !== undefined);
+
+		for (let p of list) {
+			let id = p.player_id;
+			if (typeof id !== 'number') continue;
+
+			if (p.is_self) {
+				data.selfId = id;
+				data.selfScore = p.score;
+				data.selfName = p.name;
+				continue;
+			}
+			if (p.is_friend === false) continue;
+
+			// open friend request: kept in the list, but without rank (the game's social bar does not show it)
+			// (in the friends list is_friend is missing, e.g. Darth Marv 17.12.2026)
+			// also: sent requests come with is_friend true but without next_interaction_in, which every real friend has
+			// (social bar 17.12.2026: Eusebeia "ausstehend", was counted as friend; likely also VfL1900-Mitglied earlier)
+			let pending = p.is_friend === undefined || p.accepted === false || (listHasInteraction && p.next_interaction_in === undefined);
+
+			seen[id] = true;
+			let entry = data.players[id];
+
+			if (!entry) {
+				entry = data.players[id] = { name: p.name, score: p.score, cat: '', note: '', firstSeen: now };
+				if (pending) entry.pending = true;
+				if (!first) data.log.push({ date: now, type: pending ? 'pending' : 'new', id: id, name: p.name });
+			}
+			else if (entry.removed) {
+				delete entry.removed;
+				if (pending) entry.pending = true;
+				else delete entry.pending;
+				data.log.push({ date: now, type: pending ? 'pending' : 'back', id: id, name: p.name || entry.name });
+			}
+			else if (entry.pending && !pending) {
+				delete entry.pending;
+				data.log.push({ date: now, type: 'accepted', id: id, name: p.name || entry.name });
+			}
+			else if (!entry.pending && pending) {
+				entry.pending = true;
+			}
+
+			if (p.name !== undefined) entry.name = p.name;
+			if (p.score !== undefined) entry.score = p.score;
+			if (p.clan_id !== undefined) {
+				entry.clanId = p.clan_id || null;
+				entry.clanName = p.clan?.name || '';
+			}
+			if (p.is_guild_member !== undefined) entry.guildMember = !!p.is_guild_member;
+
+			// activity from the game (2 active, 1 less active, 0 inactive); a full list without the value means 8+ days offline
+			let act = p.activity !== undefined ? Number(p.activity) : (complete && !pending && listHasActivity ? 0 : undefined);
+			if (act !== undefined) {
+				if (entry.activity !== act) entry.activitySince = now;
+				entry.activity = act;
+			}
+
+			entry.lastSeen = now;
+		}
+
+		// recording starts with the first full friends list, earlier partial lists add silently
+		if (first && complete) {
+			data.since = now;
+			data.log.push({ date: now, type: 'start', count: Object.keys(seen).length });
+		}
+
+		if (complete && Object.keys(seen).length > 0) {
+			for (let id in data.players) {
+				let entry = data.players[id];
+				if (!entry.removed && !seen[id]) {
+					entry.removed = now;
+					data.log.push({ date: now, type: entry.pending ? 'declined' : 'removed', id: Number(id), name: entry.name });
+				}
+			}
+		}
+
+		FriendsCompass.Save(data);
+		FriendsCompass.RefreshIfOpen();
+	},
+
+
+	/**
+	 * Own friend request just sent: add the player as open request right away (name / points from what the game sent before).
+	 */
+	AddPending: (id) => {
+		let data = FriendsCompass.Load(),
+			now = Date.now(),
+			p = FH.Players.Dict?.[id] || {},
+			entry = data.players[id];
+
+		if (entry && !entry.removed) return;
+		if (!entry) entry = data.players[id] = { cat: '', note: '', firstSeen: now };
+		delete entry.removed;
+		entry.pending = true;
+		if (p.PlayerName) entry.name = p.PlayerName;
+		if (p.Score !== undefined) entry.score = p.Score;
+		if (p.ClanId !== undefined) { entry.clanId = p.ClanId || null; entry.clanName = p.ClanName || ''; }
+		entry.lastSeen = now;
+		data.log.push({ date: now, type: 'pending', id: id, name: entry.name || ('#' + id) });
+
+		FriendsCompass.Save(data);
+		FriendsCompass.RefreshIfOpen();
+	},
+
+
+	MarkRemoved: (ids) => {
+		let data = FriendsCompass.Load(),
+			now = Date.now();
+
+		for (let id of ids) {
+			let entry = data.players[id];
+			if (!entry || entry.removed) continue;
+			entry.removed = now;
+			data.log.push({ date: now, type: 'removed', id: id, name: entry.name });
+		}
+
+		FriendsCompass.Save(data);
+		FriendsCompass.RefreshIfOpen();
+	},
+
+
+	SetCategory: (id, cat) => {
+		let data = FriendsCompass.Load(),
+			entry = data.players[id];
+		if (!entry || entry.cat === cat) return;
+
+		entry.cat = cat;
+		data.log.push({ date: Date.now(), type: 'cat', id: Number(id), name: entry.name, cat: cat });
+		FriendsCompass.Save(data);
+	},
+
+
+	SetNote: (id, note) => {
+		let data = FriendsCompass.Load(),
+			entry = data.players[id];
+		if (!entry) return;
+
+		entry.note = note;
+		FriendsCompass.Save(data);
+	},
+
+
+	/**
+	 * Current friends with rank and page like in the game: ordered by score, the own city counts as well.
+	 */
+	GetRanked: (data) => {
+		let list = Object.keys(data.players)
+			.map(id => Object.assign({ id: Number(id) }, data.players[id]))
+			.filter(p => !p.removed && !p.pending);
+
+		if (data.selfId !== null && data.selfScore !== undefined) {
+			list.push({ id: data.selfId, name: data.selfName, score: data.selfScore, self: true });
+		}
+
+		list.sort((a, b) => (b.score || 0) - (a.score || 0));
+		list.forEach((p, i) => {
+			p.rank = i + 1;
+			p.page = Math.ceil(p.rank / FriendsCompass.PageSize);
+		});
+
+		return list;
+	},
+
+
+	Show: () => {
+		if ($('#FriendsCompass').length === 0) {
+			FH.HTML.Box({
+				id: 'FriendsCompass',
+				title: FH.t('Boxes.FriendsCompass.Title'),
+				auto_close: true,
+				dragdrop: true,
+				minimize: true,
+				resize: true,
+				settings: FriendsCompass.ShowSettings
+			});
+			FH.HTML.AddCssFile('friendscompass');
+		}
+		else {
+			FH.HTML.CloseOpenBox('FriendsCompass');
+			return;
+		}
+
+		FriendsCompass.BuildBody();
+	},
+
+
+	RefreshIfOpen: () => {
+		if ($('#FriendsCompass').length > 0) FriendsCompass.BuildBody();
+	},
+
+
+	BuildBody: async () => {
+		let data = FriendsCompass.Load(),
+			ranked = FriendsCompass.GetRanked(data),
+			invest = await FriendsCompass.GetInvestCounts(),
+			esc = FH.HTML.escapeHtml,
+			h = [];
+
+		let pendingList = Object.keys(data.players)
+			.map(id => Object.assign({ id: Number(id) }, data.players[id]))
+			.filter(p => p.pending && !p.removed)
+			.sort((a, b) => (b.score || 0) - (a.score || 0));
+
+		// open requests count like friends for the categories (expected to be accepted), but have no rank yet
+		let members = ranked.filter(p => !p.self).concat(pendingList);
+		let counts = { all: 0, open: 0, friend: 0, group: 0, snipe: 0, unknown: 0 };
+		for (let p of members) {
+			counts.all++;
+			counts[p.cat || 'open']++;
+		}
+
+		let option = (value, label) => `<option value="${value}"${FriendsCompass.Filter === value ? ' selected' : ''}>${label}</option>`;
+
+		h.push(`<div class="fc-bar dark-bg">`);
+		h.push(`<select id="fc-filter">
+			${option('all', FH.t('Boxes.FriendsCompass.Filter.All') + ` (${counts.all})`)}
+			${option('open', FH.t('Boxes.FriendsCompass.Cat.Open') + ` (${counts.open})`)}
+			${Object.keys(FriendsCompass.Categories).map(c => option(c, FH.t('Boxes.FriendsCompass.Cat.' + FriendsCompass.Categories[c]) + ` (${counts[c]})`)).join('')}
+			${option('pending', FH.t('Boxes.FriendsCompass.Filter.Pending') + ` (${pendingList.length})`)}
+			${option('removed', FH.t('Boxes.FriendsCompass.Filter.Removed'))}
+		</select>`);
+		h.push(`<button id="fc-working" class="btn btn-mid${FriendsCompass.Working ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.WorkingDesc')}">${FH.t('Boxes.FriendsCompass.Working')}</button>`);
+		h.push(`<button id="fc-log-toggle" class="btn btn-mid${FriendsCompass.ShowLog ? ' btn-active' : ''}">${FH.t('Boxes.FriendsCompass.Log')}</button>`);
+		h.push(`<button id="fc-export" class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button>`);
+		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
+		if (FriendsCompass.GetSetting('showSinceBar')) h.push(`<span class="fc-since">${data.since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(data.since).format('DD.MM.YYYY') : ''}</span>`);
+		h.push(`</div>`);
+
+		if (members.length === 0 && FriendsCompass.Filter !== 'removed') {
+			h.push(`<div class="fc-empty">${FH.t('Boxes.FriendsCompass.NoData')}</div>`);
+			$('#FriendsCompassBody').html(h.join(''));
+			return;
+		}
+
+		// compass: one dot per friend, 5 per page like the social bar
+		h.push(`<div id="fc-compass" class="dark-bg">`);
+		let pages = ranked.length ? ranked[ranked.length - 1].page : 0;
+		for (let page = 1; page <= pages; page++) {
+			h.push(`<div class="fc-page"><span class="fc-label">${page}</span>`);
+			for (let p of ranked.filter(x => x.page === page)) {
+				let cls = p.self ? 'self' : (p.cat || 'open');
+				h.push(`<span class="fc-dot ${cls}" data-id="${p.id}" title="#${p.rank} ${esc(p.name || '')}"></span>`);
+			}
+			h.push(`</div>`);
+		}
+		// open requests: not in the social bar yet, own group behind the pages
+		if (pendingList.length) {
+			h.push(`<div class="fc-page fc-page-pending"><span class="fc-label" title="${FH.t('Boxes.FriendsCompass.Filter.Pending')}">⧗</span>`);
+			for (let p of pendingList) {
+				h.push(`<span class="fc-dot ${p.cat || 'open'} pending" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.Filter.Pending')}: ${esc(p.name || '')}"></span>`);
+			}
+			h.push(`</div>`);
+		}
+		h.push(`</div>`);
+
+		if (FriendsCompass.ShowLog) {
+			h.push(FriendsCompass.BuildLog(data));
+		}
+
+		// table
+		let rows = FriendsCompass.Filter === 'removed'
+			? Object.keys(data.players).map(id => Object.assign({ id: Number(id) }, data.players[id])).filter(p => p.removed).sort((a, b) => b.removed - a.removed)
+			: FriendsCompass.Filter === 'pending'
+			? pendingList
+			: members.filter(p => FriendsCompass.Filter === 'all' || (p.cat || 'open') === FriendsCompass.Filter);
+
+		// column sort (click on a header), before working mode so it orders inside the open / sorted blocks
+		if (FriendsCompass.SortCol) {
+			let key = FriendsCompass.SortKey(FriendsCompass.SortCol, invest),
+				dir = FriendsCompass.SortDir;
+			rows = rows.slice().sort((a, b) => {
+				let x = key(a), y = key(b);
+				// empty values (no rank, no note …) always at the end
+				if (x === null || y === null) return (x === null) - (y === null);
+				return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir;
+			});
+		}
+
+		// working mode: players without a category first, sorted ones below (order inside both kept)
+		if (FriendsCompass.Working && FriendsCompass.Filter !== 'removed') {
+			rows = rows.slice().sort((a, b) => (a.cat ? 1 : 0) - (b.cat ? 1 : 0));
+		}
+
+		// the removed list is about the date, so it always shows it
+		let showDate = FriendsCompass.Filter === 'removed' || FriendsCompass.GetSetting('showSinceCol');
+
+		let th = (col, cls, label, noArrow, title) => {
+			let arrow = !noArrow && FriendsCompass.SortCol === col ? (FriendsCompass.SortDir === 1 ? ' ▲' : ' ▼') : '';
+			return `<th class="fc-sortable ${cls}" data-sort="${col}"${title ? ` title="${title}"` : ''}>${label}${arrow}</th>`;
+		};
+
+		h.push(`<table class="foe-table fc-table"><thead><tr>
+			${th('rank', '', '#')}
+			${th('name', '', FH.t('Boxes.FriendsCompass.Player'))}
+			${th('activity', 'text-center', FH.t('Boxes.Investment.Activity.Short'), false, FH.t('Boxes.Investment.Activity.Desc'))}
+			${th('guild', '', FH.t('Boxes.FriendsCompass.Guild'))}
+			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
+			${th('cat', '', FH.t('Boxes.FriendsCompass.Category'))}
+			${th('invest', 'text-center', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t('Boxes.FriendsCompass.InvestDesc'))}
+			${th('note', '', FH.t('Boxes.FriendsCompass.Note'))}
+			${showDate ? th('date', '', FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
+		</tr></thead><tbody>`);
+
+		for (let p of rows) {
+			let cat = p.cat || '';
+			let date = FriendsCompass.Filter === 'removed' ? p.removed : p.firstSeen;
+			let suggest = FriendsCompass.SuggestSnipe(p, invest);
+
+			h.push(`<tr id="fc-row-${p.id}" data-name="${esc(FriendsCompass.Normalize(p.name))}" class="fc-cat-${cat || 'open'}${p.pending ? ' fc-pending' : ''}">
+				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
+				<td>${FriendsCompass.BuildPlayerCell(p.id, p.name || '')}</td>
+				${FriendsCompass.BuildActivityCell(p)}
+				<td class="fc-guild${FriendsCompass.IsOwnGuild(p) ? ' fc-own-guild' : ''}" title="${esc(p.clanName || '')}">${esc(p.clanName || '')}</td>
+				<td class="text-right" title="${FH.HTML.Format(p.score || 0)}">${FriendsCompass.ShortNumber(p.score)}</td>
+				<td class="fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
+				<td class="text-center">${invest[p.id] || ''}</td>
+				<td><input type="text" class="fc-note" data-id="${p.id}" value="${esc(p.note || '')}" /></td>
+				${showDate ? `<td>${date ? moment(date).format('DD.MM.YY') : ''}</td>` : ''}
+			</tr>`);
+		}
+
+		if (rows.length === 0) {
+			h.push(`<tr><td colspan="${showDate ? 9 : 8}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+		}
+		h.push(`</tbody></table>`);
+
+		// keep typing in the search field when new game data rebuilds the box
+		let searchFocus = document.activeElement?.id === 'fc-search' ? document.activeElement.selectionStart : null;
+
+		$('#FriendsCompassBody').html(h.join(''));
+		FriendsCompass.Bind();
+		FriendsCompass.ApplySearch();
+
+		if (searchFocus !== null) {
+			let el = document.getElementById('fc-search');
+			el.focus();
+			el.setSelectionRange(searchFocus, searchFocus);
+		}
+	},
+
+
+	ChipLetters: { friend: 'F', group: 'B', snipe: 'S', unknown: '?' },
+
+
+	/**
+	 * Category as a small coloured rectangle with a letter (the row colour carries the meaning, the letter keeps it readable).
+	 */
+	BuildChip: (cat, id) => {
+		let label = FH.t('Boxes.FriendsCompass.Cat.' + (FriendsCompass.Categories[cat] || 'Open'));
+		return `<span class="fc-chip fc-chip-${cat || 'open'}"${id !== undefined ? ` data-id="${id}"` : ''} data-cat="${cat}" title="${label}">${FriendsCompass.ChipLetters[cat] || ''}</span>`;
+	},
+
+
+	/**
+	 * Small palette under a chip: the four categories and × (no category).
+	 */
+	OpenPicker: ($chip) => {
+		let id = $chip.attr('data-id');
+		$('.fc-picker').remove();
+
+		let $picker = $(`<div class="fc-picker">
+			${Object.keys(FriendsCompass.Categories).map(c => FriendsCompass.BuildChip(c)).join('')}
+			<span class="fc-chip fc-chip-clear" data-cat="" title="${FH.t('Boxes.FriendsCompass.Cat.Open')}">×</span>
+		</div>`);
+
+		let r = $chip[0].getBoundingClientRect();
+		$picker.css({ top: r.bottom + 2, left: r.left });
+		$('body').append($picker);
+
+		$picker.on('click', '.fc-chip', function (e) {
+			e.stopPropagation();
+			FriendsCompass.SetCategory(id, $(this).attr('data-cat'));
+			$picker.remove();
+			FriendsCompass.BuildBody();
+		});
+		$(document).one('click', () => $picker.remove());
+	},
+
+
+	/**
+	 * Player name truncates with "…", the link icon stays visible (like in the investments box).
+	 */
+	BuildPlayerCell: (playerId, playerName) => {
+		let name = FH.HTML.escapeHtml(playerName),
+			nameHtml = `<span class="pname">${name}</span>`,
+			url = FH.Main.GetPlayerLinkURL(playerId),
+			inner = url === '#' ? nameHtml : `<a class="external-link game-cursor player-link" href="${url}" target="_blank">${nameHtml}<span class="picon">${FH.Links.Icon}</span></a>`;
+		return `<div class="fc-player" title="${name}">${inner}</div>`;
+	},
+
+
+	/**
+	 * Activity like in the investments box, plus the date the level was first seen.
+	 * (The game has no online status for friends: its own menu only says "last activity: within the last 2 days".)
+	 */
+	BuildActivityCell: (p) => {
+		if (p.activity === undefined || p.self) return `<td></td>`;
+		let a = Math.max(0, Math.min(2, p.activity)),
+			title = FH.t('Boxes.Investment.Activity.' + a);
+		if (p.activitySince) title += ' · ' + FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.ActivitySince'), { date: moment(p.activitySince).format('DD.MM.YY') });
+		return `<td class="text-center fc-activity" title="${FH.HTML.escapeHtml(title)}"><span class="fc-act fc-act-${a}">${a >= 2 ? '●' : '!'}</span></td>`;
+	},
+
+
+	SettingsDefaults: { showSinceBar: 1, showSinceCol: 1 },
+
+
+	GetSetting: (key) => {
+		let s = JSON.parse(FH.Storage.getItem('FriendsCompassSettings') || '{}') || {};
+		return (s[key] !== undefined ? s[key] : FriendsCompass.SettingsDefaults[key]) === 1;
+	},
+
+
+	ShowSettings: () => {
+		let c = [],
+			box = (key, label) => `<input id="fc-set-${key}" type="checkbox"${FriendsCompass.GetSetting(key) ? ' checked="checked"' : ''} /> <label for="fc-set-${key}">${label}</label><br>`;
+
+		c.push(box('showSinceBar', FH.t('Boxes.FriendsCompass.Settings.SinceBar')));
+		c.push(box('showSinceCol', FH.t('Boxes.FriendsCompass.Settings.SinceCol')));
+		c.push(`<hr /><p class="fc-legend">${FH.t('Boxes.Investment.Activity.Legend')}<br>${FH.t('Boxes.FriendsCompass.ActivityLegendExtra')}</p>`);
+		c.push(`<p><button id="fc-settings-save" class="btn saveSettings">${FH.t('Boxes.Investment.Overview.SettingsSave')}</button></p>`);
+
+		$('#FriendsCompassSettingsBox').html(c.join(''));
+		$('#fc-settings-save').on('click', FriendsCompass.SaveSettings);
+	},
+
+
+	SaveSettings: () => {
+		let value = {};
+		for (let key in FriendsCompass.SettingsDefaults) value[key] = $('#fc-set-' + key).is(':checked') ? 1 : 0;
+		FH.Storage.setItem('FriendsCompassSettings', JSON.stringify(value));
+
+		$('#FriendsCompassSettingsBox').fadeToggle('fast', function () {
+			$(this).remove();
+			FriendsCompass.BuildBody();
+		});
+	},
+
+
+	/**
+	 * Own guild: flag from the game, else same guild id as the own city.
+	 */
+	IsOwnGuild: (p) => p.guildMember === true || (!!p.clanId && p.clanId === FH.Guild.ID),
+
+
+	/**
+	 * Snipe suggestion (only a hint, never set on its own): no category yet, running investments, not in the own guild.
+	 */
+	SuggestSnipe: (p, invest) => !p.cat && (invest[p.id] || 0) > 0 && !FriendsCompass.IsOwnGuild(p),
+
+
+	/**
+	 * Value to sort a table row by; null = empty, always last.
+	 */
+	SortKey: (col, invest) => {
+		let catOrder = { friend: 1, group: 2, snipe: 3, unknown: 4 };
+		let date = FriendsCompass.Filter === 'removed' ? 'removed' : 'firstSeen';
+		return {
+			rank: p => p.rank || null,
+			name: p => FriendsCompass.Normalize(p.name) || null,
+			guild: p => FriendsCompass.Normalize(p.clanName) || null,
+			activity: p => p.activity === undefined ? null : p.activity,
+			score: p => p.score || 0,
+			cat: p => catOrder[p.cat] || 9,
+			invest: p => invest[p.id] || 0,
+			note: p => (p.note || '').toLowerCase() || null,
+			date: p => p[date] || null
+		}[col];
+	},
+
+
+	/**
+	 * Short score with 3 digits: 950, 12,3K, 1,23M, 100M, 4,56B (full number in the tooltip).
+	 */
+	ShortNumber: (n) => {
+		n = Number(n) || 0;
+		if (n === 0) return '-';
+		let units = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+		for (let [size, unit] of units) {
+			if (Math.abs(n) >= size) {
+				let v = Number((n / size).toPrecision(3));
+				// rounding up can reach the next unit (999.6K -> 1000K)
+				if (v >= 1000 && unit !== 'B') return FriendsCompass.ShortNumber(Math.sign(n) * size * 1000);
+				return v.toLocaleString(FH.t('Local'), { maximumFractionDigits: 2 }) + unit;
+			}
+		}
+		return n.toLocaleString(FH.t('Local'));
+	},
+
+
+	/**
+	 * Lower case without accents, so "eli" finds "Éliane".
+	 */
+	Normalize: (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+
+
+	/**
+	 * Live search: hides table rows whose name does not contain the typed part and dims their compass dots.
+	 * Works on the rendered rows only, so typing never rebuilds the box.
+	 */
+	ApplySearch: () => {
+		let q = FriendsCompass.Normalize(FriendsCompass.Search).trim(),
+			hits = 0;
+
+		$('#FriendsCompassBody .fc-table tbody tr[data-name]').each(function () {
+			let match = q === '' || this.getAttribute('data-name').includes(q);
+			this.style.display = match ? '' : 'none';
+			if (match) hits++;
+			$('#fc-compass .fc-dot[data-id="' + this.id.replace('fc-row-', '') + '"]').toggleClass('fc-dim', !match);
+		});
+
+		$('#fc-search').toggleClass('fc-nohit', q !== '' && hits === 0);
+	},
+
+
+	BuildLog: (data) => {
+		let esc = FH.HTML.escapeHtml,
+			h = [`<div id="fc-log" class="dark-bg">`];
+
+		let entries = data.log.slice(-100).reverse();
+		for (let e of entries) {
+			let text;
+			if (e.type === 'start') text = FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.LogStart'), { count: e.count });
+			else if (e.type === 'cat') text = `${esc(e.name || '')} → ${FH.t('Boxes.FriendsCompass.Cat.' + (FriendsCompass.Categories[e.cat === 'normal' ? 'friend' : e.cat] || 'Open'))}`;
+			else text = `${esc(e.name || '')}: ${FH.t('Boxes.FriendsCompass.LogType.' + e.type)}`;
+
+			h.push(`<div class="fc-log-entry fc-log-${e.type}"><span>${moment(e.date).format('DD.MM. HH:mm')}</span> ${text}</div>`);
+		}
+
+		if (entries.length === 0) h.push(`<div>–</div>`);
+		h.push(`</div>`);
+		return h.join('');
+	},
+
+
+	Bind: () => {
+		$('#fc-filter').on('change', function () {
+			FriendsCompass.Filter = $(this).val();
+			FriendsCompass.BuildBody();
+		});
+
+		$('#fc-search').on('input', function () {
+			FriendsCompass.Search = $(this).val();
+			FriendsCompass.ApplySearch();
+		}).on('keydown', function (e) {
+			if (e.key === 'Escape' && $(this).val() !== '') {
+				e.stopPropagation();
+				$(this).val('');
+				FriendsCompass.Search = '';
+				FriendsCompass.ApplySearch();
+			}
+		});
+
+		// header click: sort by this column, numbers start with the highest, text with A; again = reverse, third time = game order
+		$('#FriendsCompassBody .fc-sortable').on('click', function () {
+			let col = $(this).attr('data-sort');
+			if (FriendsCompass.SortCol !== col) {
+				FriendsCompass.SortCol = col;
+				FriendsCompass.SortDir = ['score', 'invest', 'date'].includes(col) ? -1 : 1;
+			}
+			else if (FriendsCompass.SortDir === (['score', 'invest', 'date'].includes(col) ? -1 : 1)) {
+				FriendsCompass.SortDir *= -1;
+			}
+			else {
+				FriendsCompass.SortCol = null;
+				FriendsCompass.SortDir = 1;
+			}
+			FriendsCompass.BuildBody();
+		});
+
+		$('#fc-working').on('click', function () {
+			FriendsCompass.Working = !FriendsCompass.Working;
+			FriendsCompass.BuildBody();
+		});
+
+		$('#fc-log-toggle').on('click', function () {
+			FriendsCompass.ShowLog = !FriendsCompass.ShowLog;
+			FriendsCompass.BuildBody();
+		});
+
+		$('#fc-export').on('click', function () {
+			FriendsCompass.Export($(this));
+		});
+
+		$('#FriendsCompassBody .fc-suggest').on('click', function () {
+			FriendsCompass.SetCategory($(this).attr('data-id'), 'snipe');
+			FriendsCompass.BuildBody();
+		});
+
+		$('#FriendsCompassBody .fc-chip:not(.fc-suggest)').on('click', function (e) {
+			e.stopPropagation();
+			FriendsCompass.OpenPicker($(this));
+		});
+
+		$('#FriendsCompassBody .fc-note').on('change', function () {
+			FriendsCompass.SetNote($(this).attr('data-id'), $(this).val().trim());
+		}).on('keydown', function (e) {
+			// Enter saves and leaves the field, Esc drops the typing and leaves it
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				this.blur();
+			}
+			else if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopPropagation();
+				this.value = this.defaultValue;
+				this.blur();
+			}
+		}).on('blur', function () {
+			this.defaultValue = this.value;
+		});
+
+		// hover a row: its dot and page light up, to find the player in the social bar
+		$('#FriendsCompassBody .fc-table tbody tr[data-name]').on('mouseenter', function () {
+			let $dot = $('#fc-compass .fc-dot[data-id="' + this.id.replace('fc-row-', '') + '"]');
+			$dot.addClass('fc-hover');
+			$dot.closest('.fc-page').addClass('fc-hover');
+		}).on('mouseleave', function () {
+			$('#fc-compass .fc-hover').removeClass('fc-hover');
+		});
+
+		$('#fc-compass .fc-dot').on('click', function () {
+			let $row = $('#fc-row-' + $(this).attr('data-id'));
+			if (!$row.length) return;
+			$row[0].scrollIntoView({ block: 'center' });
+			$row.addClass('fc-flash');
+			setTimeout(() => $row.removeClass('fc-flash'), 1200);
+		});
+	},
+
+
+	/**
+	 * Number of running investments per player (from the investments box data).
+	 */
+	GetInvestCounts: async () => {
+		let counts = {};
+		try {
+			let all = await IndexDB.db.investhistory.toArray();
+			for (let gb of all) counts[gb.playerId] = (counts[gb.playerId] || 0) + 1;
+		} catch (e) {
+			// investments not loaded yet
+		}
+		return counts;
+	},
+
+
+	/**
+	 * Copies the friends without a category as plain text, e.g. to sort them with an AI.
+	 */
+	Export: async ($btn) => {
+		let data = FriendsCompass.Load(),
+			invest = await FriendsCompass.GetInvestCounts(),
+			rank = {};
+		for (let p of FriendsCompass.GetRanked(data)) rank[p.id] = p.rank;
+
+		// exactly the rows shown right now (filter, working order and search applied)
+		let list = $('#FriendsCompassBody .fc-table tbody tr[data-name]').toArray()
+			.filter(tr => tr.style.display !== 'none')
+			.map(tr => Number(tr.id.replace('fc-row-', '')))
+			.map(id => Object.assign({ id: id }, data.players[id]));
+
+		let lines = list.map(p => `${rank[p.id] ? '#' + rank[p.id] : (p.pending ? 'request' : '-')}\t${p.name}\t${p.score}\t${p.clanName || ''}\t${p.cat || 'open'}\t${invest[p.id] || 0}\t${p.note || ''}`);
+		lines.unshift('rank\tname\tscore\tguild\tcategory\trunning_investments\tnote');
+
+		try {
+			await navigator.clipboard.writeText(lines.join('\n'));
+			$btn.text(FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Copied'), { count: list.length }));
+		} catch (e) {
+			$btn.text('✗');
+		}
+		setTimeout(() => $btn.text(FH.t('Boxes.FriendsCompass.Export')), 1500);
+	}
+};

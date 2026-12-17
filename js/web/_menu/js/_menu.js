@@ -55,7 +55,8 @@ _menu = {
 		'unit',
 		'shopAssist',
 		'allies',
-		'notes'
+		'notes',
+		'friendsCompass'
 	],
 	HiddenItems: [],
 
@@ -379,6 +380,7 @@ _menu = {
 		{ id: 'stats', title: FH.t('Menu.Stats.Title'), description: FH.t('Menu.Stats.Desc') },
 		{ id: 'settings', title: FH.t('Menu.Settings.Title'), description: FH.t('Menu.Settings.Desc') },
 		{ id: 'notes', title: FH.t('Menu.Notes.Title'), description: FH.t('Menu.Notes.Desc') },
+		{ id: 'friendsCompass', title: FH.t('Menu.FriendsCompass.Title'), description: FH.t('Menu.FriendsCompass.Desc') },
 		{ id: 'recurringQuests', title: FH.t('Menu.recurringQuests.Title'), description: FH.t('Menu.recurringQuests.Desc') },
 		{ id: 'hiddenRewards', title: FH.t('Menu.HiddenRewards.Title'), description: FH.t('Menu.HiddenRewards.Desc') },
 		{ id: 'cityMap', title: FH.t('Menu.Citymap.Title'), description: FH.t('Menu.Citymap.Desc') },
@@ -667,6 +669,19 @@ _menu = {
 		let btn_sp = $('<span />').on('click', function(){
 			Kits.BuildBox();
 		});
+
+		return btn.append(btn_sp);
+	},
+
+	// fork: friends compass (icon set inline, no change in the shared css)
+	friendsCompass_Btn: () => {
+		let btn = _menu.MakeButton('friendsCompass');
+
+		let btn_sp = $('<span />')
+			.css('background-image', `url('${FH.extUrl}images/menu/comparefriendsthreads.png')`)
+			.on('click', function () {
+				FriendsCompass.Show();
+			});
 
 		return btn.append(btn_sp);
 	},

@@ -1,0 +1,338 @@
+/* Fork module: friends compass */
+#FriendsCompass {
+	width: 640px;
+	height: 520px;
+}
+
+#FriendsCompassBody {
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+	font-size: calc(0.9rem - 2px);
+}
+
+#FriendsCompassBody .fc-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 8px;
+	position: sticky;
+	top: 0;
+	z-index: 2;
+}
+
+#FriendsCompassBody .fc-since {
+	margin-left: auto;
+	opacity: 0.6;
+}
+
+#FriendsCompassBody .btn-active {
+	filter: brightness(1.4);
+	outline: 1px solid var(--text-highlight);
+}
+
+#FriendsCompassBody .fc-empty {
+	padding: 20px;
+	text-align: center;
+}
+
+/* compass: 5 dots per in-game page */
+#FriendsCompassBody #fc-compass {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	padding: 4px 10px 6px;
+}
+
+#FriendsCompassBody .fc-page {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+#FriendsCompassBody .fc-label {
+	min-width: 14px;
+	opacity: 0.6;
+	font-size: 0.85em;
+}
+
+#FriendsCompassBody .fc-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	border: 1px solid currentColor;
+	cursor: pointer;
+	box-sizing: border-box;
+}
+
+#FriendsCompassBody .fc-dot.open {
+	border-color: #8a8a8a;
+	opacity: 0.9;
+}
+
+/* category colors like the marks in the investments box */
+#FriendsCompassBody .fc-dot.snipe {
+	background: rgb(70, 170, 70);
+	border-color: rgb(70, 170, 70);
+}
+
+#FriendsCompassBody .fc-dot.friend {
+	background: rgb(200, 60, 60);
+	border-color: rgb(200, 60, 60);
+}
+
+#FriendsCompassBody .fc-dot.group {
+	background: rgb(70, 130, 220);
+	border-color: rgb(70, 130, 220);
+}
+
+#FriendsCompassBody .fc-dot.self {
+	border-radius: 2px;
+	background: #fff;
+	border-color: #fff;
+	cursor: default;
+}
+
+#FriendsCompassBody #fc-log {
+	max-height: 140px;
+	overflow-y: auto;
+	padding: 4px 10px;
+	border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#FriendsCompassBody .fc-log-entry span {
+	opacity: 0.6;
+	margin-right: 4px;
+}
+
+#FriendsCompassBody .fc-log-new {
+	color: #6db3f2;
+}
+
+#FriendsCompassBody .fc-log-removed {
+	color: #e0745f;
+}
+
+#FriendsCompassBody .fc-table {
+	width: 100%;
+}
+
+#FriendsCompassBody .fc-table td {
+	white-space: nowrap;
+}
+
+#FriendsCompassBody .fc-table .fc-note {
+	width: 100%;
+	min-width: 80px;
+}
+
+#FriendsCompassBody tr.fc-cat-snipe td { background: rgba(70, 170, 70, 0.28); }
+#FriendsCompassBody tr.fc-cat-friend td { background: rgba(200, 60, 60, 0.28); }
+#FriendsCompassBody tr.fc-cat-group td { background: rgba(70, 130, 220, 0.28); }
+
+#FriendsCompassBody tr.fc-pending td {
+	font-style: italic;
+	opacity: 0.75;
+}
+
+#FriendsCompassBody .fc-log-pending,
+#FriendsCompassBody .fc-log-accepted {
+	color: #6db3f2;
+}
+
+#FriendsCompassBody .fc-log-declined {
+	color: #e0745f;
+}
+
+#FriendsCompassBody tr.fc-flash td {
+	background: rgba(255, 200, 0, 0.25);
+	transition: background 0.3s;
+}
+
+/* open friend requests: dashed dot, own group behind the pages */
+#FriendsCompassBody .fc-dot.pending {
+	border-style: dashed;
+	opacity: 0.7;
+}
+
+#FriendsCompassBody .fc-page-pending {
+	padding-left: 6px;
+	border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* unknown: not decided yet, moves down in working mode */
+#FriendsCompassBody .fc-dot.unknown {
+	background: rgb(150, 110, 200);
+	border-color: rgb(150, 110, 200);
+}
+
+#FriendsCompassBody tr.fc-cat-unknown td { background: rgba(150, 110, 200, 0.28); }
+
+/* live search */
+#FriendsCompassBody #fc-search {
+	width: 120px;
+	min-width: 0;
+}
+
+#FriendsCompassBody #fc-search.fc-nohit {
+	outline: 1px solid #e0745f;
+}
+
+#FriendsCompassBody .fc-dot.fc-dim {
+	opacity: 0.15;
+}
+
+/* sortable headers */
+#FriendsCompassBody .fc-sortable {
+	cursor: pointer;
+	user-select: none;
+	white-space: nowrap;
+}
+
+#FriendsCompassBody .fc-sortable:hover {
+	color: var(--text-highlight);
+}
+
+/* hover a table row: its dot and page light up (white ring, the category fill stays) */
+#FriendsCompassBody .fc-dot.fc-hover {
+	transform: scale(1.6);
+	box-shadow: 0 0 0 2px #fff, 0 0 6px 2px rgba(255, 255, 255, 0.7);
+	opacity: 1;
+	position: relative;
+	z-index: 1;
+}
+
+#FriendsCompassBody .fc-page.fc-hover .fc-label {
+	opacity: 1;
+	color: #fff;
+	font-weight: bold;
+}
+
+#FriendsCompassBody .fc-dot {
+	transition: transform 0.1s, box-shadow 0.1s;
+}
+
+/* guild column and snipe suggestion */
+#FriendsCompassBody .fc-table td.fc-guild {
+	max-width: 8em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#FriendsCompassBody .fc-table td.fc-own-guild {
+	font-weight: bold;
+}
+
+/* category chip: coloured rectangle with a letter, click opens the picker */
+#FriendsCompassBody .fc-chip,
+.fc-picker .fc-chip {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 14px;
+	border-radius: 3px;
+	border: 1px solid #8a8a8a;
+	font-size: 10px;
+	font-weight: bold;
+	line-height: 1;
+	color: #fff;
+	text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+	box-sizing: border-box;
+	vertical-align: middle;
+}
+
+.fc-chip.fc-chip-friend { background: rgb(200, 60, 60); border-color: rgb(200, 60, 60); }
+.fc-chip.fc-chip-group { background: rgb(70, 130, 220); border-color: rgb(70, 130, 220); }
+.fc-chip.fc-chip-snipe { background: rgb(70, 170, 70); border-color: rgb(70, 170, 70); }
+.fc-chip.fc-chip-unknown { background: rgb(150, 110, 200); border-color: rgb(150, 110, 200); }
+.fc-chip.fc-chip-clear { color: #ccc; }
+
+#FriendsCompassBody .fc-chip:hover,
+.fc-picker .fc-chip:hover {
+	outline: 1px solid #fff;
+}
+
+/* snipe suggestion: dashed green chip next to the category */
+#FriendsCompassBody .fc-chip.fc-suggest {
+	margin-left: 3px;
+	width: auto;
+	padding: 0 3px;
+	border: 1px dashed rgb(70, 170, 70);
+	color: rgb(120, 210, 120);
+	opacity: 0.9;
+}
+
+.fc-picker {
+	position: fixed;
+	z-index: 10000;
+	display: flex;
+	gap: 4px;
+	padding: 4px;
+	background: var(--window-bg);
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 3px;
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+
+/* player name truncates, link icon stays (like the investments box) */
+#FriendsCompassBody .fc-player {
+	display: flex;
+	align-items: center;
+	max-width: 9em;
+	white-space: nowrap;
+}
+
+#FriendsCompassBody .fc-player .player-link {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
+
+#FriendsCompassBody .fc-player .pname {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+#FriendsCompassBody .fc-player .picon {
+	flex-shrink: 0;
+	margin-left: 3px;
+}
+
+/* compact rows */
+#FriendsCompassBody .fc-table th,
+#FriendsCompassBody .fc-table td {
+	padding: 1px 4px;
+}
+
+#FriendsCompassBody .fc-table .fc-note {
+	height: 18px;
+	padding: 0 3px;
+	font-size: inherit;
+	box-sizing: border-box;
+}
+
+/* activity column (same colours as the investments box) */
+#FriendsCompassBody .fc-table td.fc-activity {
+	padding-left: 1px;
+	padding-right: 1px;
+}
+
+#FriendsCompassBody .fc-act { font-weight: bold; }
+#FriendsCompassBody .fc-act-2 { color: rgb(90, 180, 90); font-size: 0.8em; }
+#FriendsCompassBody .fc-act-1 { color: rgb(230, 190, 50); }
+#FriendsCompassBody .fc-act-0 { color: rgb(220, 70, 70); }
+
+.fc-legend {
+	font-size: 0.9em;
+	line-height: 1.4;
+	opacity: 0.85;
+}
+
+/* rank column: grey and small like the position column in the investments box */
+#FriendsCompassBody .fc-table td.fc-rank {
+	font-size: 0.85em;
+	opacity: 0.6;
+}
