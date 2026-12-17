@@ -159,7 +159,17 @@
 
 #FriendsCompassBody .fc-table .fc-note {
 	width: 100%;
-	min-width: 80px;
+	min-width: 54px;
+}
+
+/* narrow columns: role, guild rank, investments, category (only as wide as the chip) */
+#FriendsCompassBody .fc-table .fc-role,
+#FriendsCompassBody .fc-table .fc-grank,
+#FriendsCompassBody .fc-table .fc-inv,
+#FriendsCompassBody .fc-table .fc-cat-cell {
+	width: 1%;
+	padding-left: 2px;
+	padding-right: 2px;
 }
 
 #FriendsCompassBody tr.fc-cat-snipe td { background: rgba(70, 170, 70, 0.28); }
@@ -384,11 +394,7 @@
 	color: var(--text-success, #7ec27e);
 }
 
-#FriendsCompassBody .fc-leader {
-	margin-right: 2px;
-}
-
-#FriendsCompassBody .fc-grank {
+#FriendsCompassBody .fc-table td.fc-grank {
 	opacity: 0.7;
 	font-size: 0.9em;
 }
@@ -396,4 +402,39 @@
 #FriendsCompassBody .fc-stale {
 	opacity: 0.4;
 	filter: grayscale(1);
+}
+
+/* top 20 guilds of the points ranking: gold name and rank */
+#FriendsCompassBody .fc-table td.fc-top-guild {
+	color: #ffc94a;
+}
+
+#FriendsCompassBody .fc-table td.fc-grank.fc-top-guild {
+	opacity: 1;
+	font-weight: bold;
+}
+
+#FriendsCompassBody .fc-table td.fc-grank.fc-top-guild.fc-stale {
+	opacity: 0.4;
+}
+
+/* centred narrow headers: the sort arrow must not push the label off centre */
+#FriendsCompassBody .fc-table th.text-center {
+	position: relative;
+}
+
+#FriendsCompassBody .fc-table th.text-center .fc-arrow {
+	position: absolute;
+	right: 0;
+	font-size: 0.8em;
+}
+
+/* category header: an empty chip, not clickable */
+#FriendsCompassBody .fc-chip.fc-chip-head {
+	cursor: inherit !important;
+	vertical-align: middle;
+}
+
+#FriendsCompassBody .fc-chip.fc-chip-head:hover {
+	outline: none;
 }
