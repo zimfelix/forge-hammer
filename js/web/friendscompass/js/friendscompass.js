@@ -67,6 +67,13 @@ FH.proxy.addHandler('FriendService', 'deleteFriend', (data, postData) => {
 	if (typeof id === 'number') FriendsCompass.MarkRemoved([id]);
 });
 
+// the user accepted a request in the game: the answer is the new friend (accepted: true, incoming: true, no score)
+FH.proxy.addHandler('FriendService', 'acceptInvitation', (data) => {
+	let p = data.responseData;
+	if (typeof p?.player_id !== 'number' || p.accepted !== true) return;
+	FriendsCompass.UpdateFromList([Object.assign({ score: FH.Players.Dict?.[p.player_id]?.Score }, p)], false);
+});
+
 // guild profile opened in the game (own or other guild): ranking place and member roles of that guild
 FH.proxy.addHandler('ClanService', 'getClanData', (data) => FriendsCompass.Guilds.SeeClan(data.responseData));
 FH.proxy.addHandler('ClanService', 'getOwnClanData', (data) => FriendsCompass.Guilds.SeeClan(data.responseData));
@@ -151,6 +158,15 @@ let FriendsCompass = {
 				pending = p.isInvitedFriend === true || p.accepted === false
 					|| (!flagged && !entry?.confirmed && (p.is_friend === undefined || (listHasInteraction && p.next_interaction_in === undefined)));
 
+			// request received, not answered yet (incoming: true, 18.12.2026): not shown or counted until the user accepts it
+			if (pending && p.incoming === true) {
+				if (entry && !entry.removed) {
+					entry.pending = entry.incoming = true;
+					seen[id] = true;
+				}
+				continue;
+			}
+
 			seen[id] = true;
 
 			if (!entry) {
@@ -173,6 +189,9 @@ let FriendsCompass = {
 			}
 
 			if (p.accepted === true) entry.confirmed = true;
+			// who asked: the game marks received requests, also after they were accepted
+			if (p.incoming === true) entry.incoming = true;
+			else if (flagged) delete entry.incoming;
 			if (p.name !== undefined) entry.name = p.name;
 			if (p.score !== undefined) entry.score = p.score;
 			if (p.clan_id !== undefined) {
@@ -200,6 +219,11 @@ let FriendsCompass = {
 		if (complete && Object.keys(seen).length > 0) {
 			for (let id in data.players) {
 				let entry = data.players[id];
+				// received request that is gone again: was never shown, so no log entry
+				if (entry.pending && entry.incoming && !entry.removed && !seen[id]) {
+					delete data.players[id];
+					continue;
+				}
 				if (!entry.removed && !seen[id]) {
 					entry.removed = now;
 					data.log.push({ date: now, type: entry.pending ? 'declined' : 'removed', id: Number(id), name: entry.name });
@@ -225,6 +249,7 @@ let FriendsCompass = {
 		if (entry && !entry.removed) return;
 		if (!entry) entry = data.players[id] = { cat: '', note: '', firstSeen: now };
 		delete entry.removed;
+		delete entry.incoming;
 		entry.pending = true;
 		if (p.PlayerName) entry.name = p.PlayerName;
 		if (p.Score !== undefined) entry.score = p.Score;
@@ -310,7 +335,10 @@ let FriendsCompass = {
 
 		// 'out', 'in' or null (open request, self, or no events seen yet)
 		Get: (o, p) => {
-			if (p.pending || p.self || !o.from) return null;
+			if (p.pending || p.self) return null;
+			// marked by the game; also right when an old "accepted" event of an earlier friendship exists
+			if (p.incoming) return 'in';
+			if (!o.from) return null;
 			return o.acc[p.id] ? 'out' : 'in';
 		}
 	},
@@ -575,7 +603,7 @@ let FriendsCompass = {
 
 		let pendingList = Object.keys(data.players)
 			.map(id => Object.assign({ id: Number(id) }, data.players[id]))
-			.filter(p => p.pending && !p.removed)
+			.filter(p => p.pending && !p.removed && !p.incoming)
 			.sort((a, b) => (b.score || 0) - (a.score || 0));
 
 		// open requests count like friends for the categories (expected to be accepted), but have no rank yet
