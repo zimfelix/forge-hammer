@@ -901,6 +901,7 @@
   "Boxes.FriendsCompass.PagePosDesc": "Page/position in the social bar",
   "Boxes.FriendsCompass.Settings.SinceBar": "Show “Recording since” at the top",
   "Boxes.FriendsCompass.Settings.SinceCol": "Show column “Since” (first seen)",
+  "Boxes.FriendsCompass.Settings.CrownTopOnly": "Show crown 👑 only for guilds in the top __top__",
   "Menu.Hotkeys.Title": "Hotkeys",
   "Menu.Hotkeys.Desc": "Keyboard shortcuts for the Forge Hammer boxes: collapse/expand all, close all, restore default layout. Freely assignable.",
   "Boxes.Hotkeys.Title": "Hotkeys",

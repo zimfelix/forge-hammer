@@ -899,6 +899,7 @@
   "Boxes.FriendsCompass.PagePosDesc": "Seite/Platz in der Freundesleiste",
   "Boxes.FriendsCompass.Settings.SinceBar": "„Aufzeichnung seit“ oben anzeigen",
   "Boxes.FriendsCompass.Settings.SinceCol": "Spalte „Seit“ (erstmals erfasst) anzeigen",
+  "Boxes.FriendsCompass.Settings.CrownTopOnly": "Krone 👑 nur bei Gilden in den Top __top__ anzeigen",
   "Menu.Hotkeys.Title": "Hotkeys",
   "Menu.Hotkeys.Desc": "Tastenkürzel für die Forge-Hammer-Boxen: alle ein-/ausklappen, alle schließen, Standard-Anordnung wiederherstellen. Frei belegbar.",
   "Boxes.Hotkeys.Title": "Hotkeys",

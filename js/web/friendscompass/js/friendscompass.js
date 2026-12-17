@@ -409,7 +409,11 @@ let FriendsCompass = {
 		IsStale: (time) => !time || Date.now() - time > FriendsCompass.Guilds.StaleDays * 864e5,
 
 		// founder or leader (crown in the game)
-		IsLeader: (perm) => (perm & 3) > 0
+		IsLeader: (perm) => (perm & 3) > 0,
+
+		// crown only in the gold top guilds (setting); an unknown rank counts as not in the top
+		ShowCrown: (perm, clan) => FriendsCompass.Guilds.IsLeader(perm)
+			&& (!FriendsCompass.GetSetting('crownTopOnly') || (clan?.rank > 0 && clan.rank <= FriendsCompass.Guilds.Highlight))
 	},
 
 
@@ -424,11 +428,12 @@ let FriendsCompass = {
 			role = member && member.clanId === p.clanId ? member : null,
 			date = (key, time) => FH.helper.str.Replacer(FH.t(key), { rank: clan?.rank, date: moment(time).format('DD.MM.YY') }),
 			leader = role && FriendsCompass.Guilds.IsLeader(role.perm),
+			crown = role && FriendsCompass.Guilds.ShowCrown(role.perm, clan),
 			top = clan?.rank && clan.rank <= FriendsCompass.Guilds.Highlight ? ' fc-top-guild' : '',
 			roleTip = [leader ? FH.t('Boxes.FriendsCompass.RoleLeader') : '', role?.title ? '„' + role.title + '“' : '', clan?.rolesAt ? date('Boxes.FriendsCompass.RolesAt', clan.rolesAt) : ''].filter(Boolean).join('\n');
 
 		return {
-			role: `<td class="text-center fc-role" title="${esc(roleTip)}">${leader ? `<span class="${FriendsCompass.Guilds.IsStale(clan?.rolesAt) ? 'fc-stale' : ''}">👑</span>` : ''}</td>`,
+			role: `<td class="text-center fc-role" title="${esc(roleTip)}">${crown ? `<span class="${FriendsCompass.Guilds.IsStale(clan?.rolesAt) ? 'fc-stale' : ''}">👑</span>` : ''}</td>`,
 			guild: `<td class="fc-guild${FriendsCompass.IsOwnGuild(p) ? ' fc-own-guild' : ''}${top}" title="${esc(p.clanName || '')}">${esc(p.clanName || '')}</td>`,
 			rank: `<td class="text-center fc-grank${top}${clan?.rank && FriendsCompass.Guilds.IsStale(clan.rankAt) ? ' fc-stale' : ''}" title="${clan?.rank ? esc(date('Boxes.FriendsCompass.GuildRank', clan.rankAt)) : ''}">${clan?.rank || ''}</td>`
 		};
@@ -794,7 +799,7 @@ let FriendsCompass = {
 	},
 
 
-	SettingsDefaults: { showSinceBar: 1, showSinceCol: 1 },
+	SettingsDefaults: { showSinceBar: 1, showSinceCol: 1, crownTopOnly: 1 },
 
 
 	GetSetting: (key) => {
@@ -809,6 +814,7 @@ let FriendsCompass = {
 
 		c.push(box('showSinceBar', FH.t('Boxes.FriendsCompass.Settings.SinceBar')));
 		c.push(box('showSinceCol', FH.t('Boxes.FriendsCompass.Settings.SinceCol')));
+		c.push(box('crownTopOnly', FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Settings.CrownTopOnly'), { top: FriendsCompass.Guilds.Highlight })));
 		c.push(`<hr /><p class="fc-legend">${FH.t('Boxes.Investment.Activity.Legend')}<br>${FH.t('Boxes.FriendsCompass.ActivityLegendExtra')}</p>`);
 		c.push(`<p><button id="fc-settings-save" class="btn saveSettings">${FH.t('Boxes.Investment.Overview.SettingsSave')}</button></p>`);
 
@@ -857,7 +863,7 @@ let FriendsCompass = {
 			name: p => FriendsCompass.Normalize(p.name) || null,
 			guild: p => FriendsCompass.Normalize(p.clanName) || null,
 			grank: p => (p.clanId && guilds.clans[p.clanId]?.rank) || null,
-			role: p => FriendsCompass.Guilds.IsLeader(role(p)?.perm || 0) ? 1 : null,
+			role: p => FriendsCompass.Guilds.ShowCrown(role(p)?.perm || 0, guilds.clans[p.clanId]) ? 1 : null,
 			activity: p => p.activity === undefined ? null : p.activity,
 			score: p => p.score || 0,
 			cat: p => catOrder[p.cat] || 9,
