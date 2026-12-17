@@ -172,15 +172,14 @@ let BoxLayout = {
 
 	/**
 	 * After the start: click the learnt menu button of every box that was open last time (as the user would),
-	 * then collapse it again if it was collapsed. Boxes without a learnt button stay closed.
+	 * then collapse it again if it was collapsed. Without a learnt button (e.g. a box that stayed open since this
+	 * feature exists) the menu button whose slug matches the box id (case ignored) is used, else the box stays closed.
 	 */
 	ReopenLast: () => {
 		let open = JSON.parse(FH.Storage.getItem(BoxLayout.OpenKey) || '[]') || [],
 			openers = JSON.parse(FH.Storage.getItem(BoxLayout.OpenersKey) || '{}') || {},
-			todo = open.filter(b => openers[b.id]);
+			todo = open.filter(b => b.id);
 		if (!todo.length) return;
-
-		console.log('[BoxLayout] reopen after start:', todo.map(b => b.id + ' via ' + openers[b.id]).join(', '));
 
 		// the game (and with it the menu) can take a while to load: wait up to 5 minutes for the menu buttons
 		let tries = 0;
@@ -189,11 +188,16 @@ let BoxLayout = {
 			if (!$('.hud-btn[data-slug]').length) return;
 			clearInterval(timer);
 
+			let slugs = $('.hud-btn[data-slug]').map(function () { return $(this).attr('data-slug'); }).get();
+			todo.forEach(b => b.slug = openers[b.id] || slugs.find(s => s.toLowerCase() === b.id.toLowerCase()));
+			todo = todo.filter(b => b.slug);
+			console.log('[BoxLayout] reopen after start:', todo.map(b => b.id + ' via ' + b.slug).join(', '));
+
 			// a moment for the rest of the menu and auto-opened boxes
 			setTimeout(() => todo.forEach((b, i) => setTimeout(() => {
 				if ($('#' + b.id).length) return; // already open (e.g. autostart)
-				let $btn = $('#' + openers[b.id] + '-Btn');
-				if (!$btn.length) return console.log('[BoxLayout] menu button missing:', openers[b.id]);
+				let $btn = $('#' + b.slug + '-Btn');
+				if (!$btn.length) return console.log('[BoxLayout] menu button missing:', b.slug);
 				($btn.children('span').first().length ? $btn.children('span').first() : $btn).trigger('click');
 				if (b.closed) setTimeout(() => {
 					let $box = $('#' + b.id);
