@@ -1,0 +1,54 @@
+/* Fork module: hotkeys */
+#Hotkeys {
+	width: 340px;
+	height: 230px;
+}
+
+#HotkeysBody {
+	font-size: calc(0.9rem - 2px);
+	padding: 4px;
+}
+
+#HotkeysBody .hk-table {
+	width: 100%;
+}
+
+#HotkeysBody .hk-table td {
+	padding: 2px 4px;
+	white-space: nowrap;
+}
+
+#HotkeysBody .hk-key {
+	min-width: 80px;
+}
+
+#HotkeysBody .hk-key.hk-recording {
+	outline: 1px solid #fff;
+	filter: brightness(1.4);
+}
+
+#HotkeysBody .hk-reset {
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+	opacity: 0.7;
+}
+
+#HotkeysBody .hk-reset:hover {
+	opacity: 1;
+}
+
+#HotkeysBody .hk-hint {
+	margin-top: 6px;
+	opacity: 0.6;
+	white-space: normal;
+}
+
+/* hotkey hints in box headers (right aligned, before the header buttons) */
+.window-head .hk-hints {
+	margin-left: auto;
+	margin-right: 8px;
+	font-size: 0.75rem;
+	font-weight: normal;
+	opacity: 0.55;
+	white-space: nowrap;
+	letter-spacing: 0.5px;
+}

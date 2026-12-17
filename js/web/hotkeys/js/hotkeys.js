@@ -1,0 +1,289 @@
+/*
+ * Copyright (C) 2026 Forge Hammer
+ * Licensed under AGPL - See LICENSE.md for full license details.
+ *
+ * Fork module: configurable hotkeys for the Forge Hammer boxes (collapse / expand all, close all,
+ * restore default layouts). Only acts on the extension's own boxes, never on the game.
+ */
+
+let Hotkeys = {
+
+	StorageKey: 'HotkeysConfig',
+
+	/**
+	 * Actions in display order. Defaults: Alt + a letter (K, W, O, L) the game does not use (its own keys are single letters
+	 * A B C D E G I M N Q R S T U X, digits, Space, Esc, Backspace; X even cancels a production), and no Y/Z,
+	 * which swap places on German keyboards.
+	 */
+	Actions: {
+		toggleMinimize: { def: 'Alt+KeyK', run: () => Hotkeys.ToggleMinimizeAll() },
+		closeAll: { def: 'Alt+KeyW', run: () => Hotkeys.CloseAll() },
+		reopen: { def: 'Alt+KeyO', run: () => Hotkeys.Reopen() },
+		restoreLayouts: { def: 'Alt+KeyL', run: () => Hotkeys.RestoreLayouts() }
+	},
+
+	// boxes the actions leave alone
+	Skip: ['menu_box'],
+
+	Recording: null,
+
+	// boxes with room in the header: show the hotkeys there for practice
+	HintBoxes: ['FriendsCompass', 'Investment'],
+
+
+	Init: () => {
+		// capture phase on window: runs before the game sees the key
+		window.addEventListener('keydown', Hotkeys.OnKey, true);
+
+		new MutationObserver(() => Hotkeys.AddHints()).observe(document.body, { childList: true });
+
+		// a box hidden by "close all" counts as closed: its menu button (which toggles via CloseOpenBox) shows it again
+		let closeOpenBox = FH.HTML.CloseOpenBox;
+		FH.HTML.CloseOpenBox = (cssid) => {
+			let $box = $('#' + cssid);
+			if ($box.hasClass('hk-hidden')) {
+				Hotkeys.Unhide($box);
+				return false;
+			}
+			return closeOpenBox(cssid);
+		};
+	},
+
+
+	GetConfig: () => {
+		let saved = JSON.parse(FH.Storage.getItem(Hotkeys.StorageKey) || '{}') || {},
+			config = {};
+		for (let a in Hotkeys.Actions) config[a] = saved[a] !== undefined ? saved[a] : Hotkeys.Actions[a].def;
+		return config;
+	},
+
+
+	SetKey: (action, combo) => {
+		let saved = JSON.parse(FH.Storage.getItem(Hotkeys.StorageKey) || '{}') || {};
+		saved[action] = combo;
+		FH.Storage.setItem(Hotkeys.StorageKey, JSON.stringify(saved));
+	},
+
+
+	/**
+	 * "Ctrl+Alt+Shift+Meta+KeyM" from a key event; null for a bare modifier key.
+	 */
+	ComboFromEvent: (e) => {
+		if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return null;
+		let parts = [];
+		if (e.ctrlKey) parts.push('Ctrl');
+		if (e.altKey) parts.push('Alt');
+		if (e.shiftKey) parts.push('Shift');
+		if (e.metaKey) parts.push('Meta');
+		parts.push(e.code);
+		return parts.join('+');
+	},
+
+
+	/**
+	 * Readable form: "Alt+KeyM" -> "⌥ M" on a Mac, "Alt + M" elsewhere.
+	 */
+	Label: (combo) => {
+		if (!combo) return '–';
+		let mac = /Mac/.test(navigator.platform),
+			names = mac ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win' };
+		return combo.split('+').map(p => names[p] || p.replace(/^Key/, '').replace(/^Digit/, '')).join(mac ? ' ' : ' + ');
+	},
+
+
+	OnKey: (e) => {
+		// recording a new key in the box
+		if (Hotkeys.Recording) {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			if (e.key === 'Escape') return Hotkeys.StopRecording();
+			if (e.key === 'Backspace' || e.key === 'Delete') return Hotkeys.StopRecording('');
+			let combo = Hotkeys.ComboFromEvent(e);
+			if (combo) Hotkeys.StopRecording(combo);
+			return;
+		}
+
+		// typing in a field: keys belong to the field
+		let t = e.target;
+		if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+
+		let combo = Hotkeys.ComboFromEvent(e);
+		if (!combo) return;
+
+		let config = Hotkeys.GetConfig();
+		for (let a in config) {
+			if (config[a] && config[a] === combo) {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				Hotkeys.Actions[a].run();
+				return;
+			}
+		}
+	},
+
+
+	/**
+	 * Short hotkey list ("⌥K ⌥W ⌥O ⌥L") in the header, right aligned before the header buttons.
+	 */
+	AddHints: (force) => {
+		let config = Hotkeys.GetConfig(),
+			text = Object.keys(Hotkeys.Actions).map(a => config[a] ? Hotkeys.Label(config[a]).replace(/ /g, '') : '').filter(Boolean).join(' ');
+
+		for (let id of Hotkeys.HintBoxes) {
+			let $buttons = $('#' + id + 'Buttons');
+			if (!$buttons.length) continue;
+			let $hint = $('#' + id + 'Header .hk-hints');
+			if ($hint.length && !force) continue;
+			if (!$hint.length) {
+				FH.HTML.AddCssFile('hotkeys');
+				$hint = $('<span class="hk-hints" />').insertBefore($buttons);
+			}
+			$hint.text(text).attr('title', FH.t('Boxes.Hotkeys.Title'));
+		}
+	},
+
+
+	Boxes: () => $('.window-box').filter(function () {
+		return this.id && !Hotkeys.Skip.includes(this.id) && !$(this).hasClass('hk-hidden') && $(this).is(':visible');
+	}),
+
+
+	/**
+	 * Collapses all open boxes; if none is open, expands all collapsed ones.
+	 */
+	ToggleMinimizeAll: () => {
+		let boxes = Hotkeys.Boxes().filter(function () { return $(this).find('.window-minimize').length > 0; }),
+			open = boxes.filter('.open');
+
+		(open.length ? open : boxes.filter('.closed')).each(function () {
+			$(this).find('.window-minimize').first().trigger('click');
+		});
+	},
+
+
+	/**
+	 * "Close all" only hides the boxes, so "reopen" can bring back exactly these (with their content and tab).
+	 * Boxes still hidden from the previous "close all" are now closed for real: reopen always means the last close.
+	 */
+	CloseAll: () => {
+		$('.box-layout-menu, .fc-picker').remove();
+
+		$('.window-box.hk-hidden').each(function () {
+			$(this).removeClass('hk-hidden');
+			$('#' + this.id + 'close').trigger('click');
+		});
+
+		Hotkeys.Boxes().each(function () {
+			if (!$('#' + this.id + 'close').length) return; // boxes without close button stay
+			$(this).find('.settingsbox-wrapper').remove();
+			$(this).addClass('hk-hidden').hide();
+		});
+		FH.Tooltips?.deactivate?.();
+		$('div.tooltip').remove();
+	},
+
+
+	Reopen: () => {
+		$('.window-box.hk-hidden').each(function () {
+			Hotkeys.Unhide($(this));
+		});
+	},
+
+
+	Unhide: ($box) => {
+		$box.removeClass('hk-hidden').fadeIn('fast');
+		FH.HTML.BringToFront?.($box);
+	},
+
+
+	RestoreLayouts: () => {
+		if (typeof BoxLayout === 'undefined') return;
+		let saved = BoxLayout.Load();
+		Hotkeys.Boxes().each(function () {
+			if (saved[this.id]) BoxLayout.Restore(this.id);
+		});
+	},
+
+
+	Show: () => {
+		if ($('#Hotkeys').length > 0) {
+			FH.HTML.CloseOpenBox('Hotkeys');
+			return;
+		}
+
+		FH.HTML.Box({
+			id: 'Hotkeys',
+			title: FH.t('Boxes.Hotkeys.Title'),
+			auto_close: true,
+			dragdrop: true,
+			minimize: true,
+			resize: true
+		});
+		FH.HTML.AddCssFile('hotkeys');
+
+		Hotkeys.BuildBody();
+	},
+
+
+	BuildBody: () => {
+		let config = Hotkeys.GetConfig(),
+			h = [`<table class="foe-table hk-table"><tbody>`];
+
+		for (let a in Hotkeys.Actions) {
+			let custom = config[a] !== Hotkeys.Actions[a].def;
+			h.push(`<tr>
+				<td>${FH.t('Boxes.Hotkeys.Action.' + a)}</td>
+				<td><button class="btn btn-mid hk-key" data-action="${a}" title="${FH.t('Boxes.Hotkeys.ChangeDesc')}">${Hotkeys.Label(config[a])}</button></td>
+				<td>${custom ? `<span class="hk-reset" data-action="${a}" title="${FH.t('Boxes.Hotkeys.ResetDesc')}">↺</span>` : ''}</td>
+			</tr>`);
+		}
+
+		h.push(`</tbody></table>`);
+		h.push(`<div class="hk-hint">${FH.t('Boxes.Hotkeys.Hint')}</div>`);
+
+		$('#HotkeysBody').html(h.join(''));
+
+		$('#HotkeysBody .hk-key').on('click', function () {
+			Hotkeys.StartRecording($(this));
+		});
+		$('#HotkeysBody .hk-reset').on('click', function () {
+			let a = $(this).attr('data-action');
+			Hotkeys.SetKey(a, Hotkeys.Actions[a].def);
+			Hotkeys.BuildBody();
+			Hotkeys.AddHints(true);
+		});
+	},
+
+
+	StartRecording: ($btn) => {
+		Hotkeys.StopRecording();
+		Hotkeys.Recording = $btn.attr('data-action');
+		$btn.addClass('hk-recording').text(FH.t('Boxes.Hotkeys.PressKey'));
+	},
+
+
+	/**
+	 * @param combo new key; '' = no key; undefined = keep the old one
+	 */
+	StopRecording: (combo) => {
+		let action = Hotkeys.Recording;
+		Hotkeys.Recording = null;
+		if (!action) return;
+
+		if (combo !== undefined) {
+			// one key per action: take it away from another action that had it
+			if (combo) {
+				let config = Hotkeys.GetConfig();
+				for (let a in config) {
+					if (a !== action && config[a] === combo) Hotkeys.SetKey(a, '');
+				}
+			}
+			Hotkeys.SetKey(action, combo);
+		}
+		if ($('#Hotkeys').length) Hotkeys.BuildBody();
+		Hotkeys.AddHints(true);
+	}
+};
+
+
+Hotkeys.Init();
