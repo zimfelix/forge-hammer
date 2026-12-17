@@ -519,23 +519,32 @@
 	margin-left: 3px;
 }
 
-/* Inactive friend / guild member: "!" instead of the friend/guild marker */
-#InvestmentBody table tbody td.inactive {
-	position: relative;
-	padding-right: 18px;
+/* Activity column (friends / guild members only): green dot = active, yellow / red "!" = less active / inactive */
+#InvestmentBody th.activity-col,
+#InvestmentBody td.activity-cell {
+	padding-left: 1px;
+	padding-right: 1px;
+	width: 1.6em;
 }
 
-#InvestmentBody table tbody td.inactive::after {
-	content: "!";
-	position: absolute;
-	right: 8px;
-	top: 50%;
-	transform: translateY(-50%);
-	font-weight: bold;
+#InvestmentBody .activity-mark { font-weight: bold; }
+#InvestmentBody .activity-mark.activity-2 { color: rgb(90, 180, 90); font-size: 0.8em; }
+#InvestmentBody .activity-mark.activity-1 { color: rgb(230, 190, 50); }
+#InvestmentBody .activity-mark.activity-0 { color: rgb(220, 70, 70); }
+/* own estimate (not from the game): hollow ring in the same colours */
+#InvestmentBody .activity-mark.activity-est { font-size: 0.9em; font-weight: bold; }
+
+/* Invested: narrow column (short header, full name in the tooltip) */
+#InvestmentBody td.gbinvestment {
+	padding-left: 3px;
+	padding-right: 3px;
 }
 
-#InvestmentBody table tbody td.inactive-1::after { color: rgb(230, 190, 50); }
-#InvestmentBody table tbody td.inactive-0::after { color: rgb(220, 70, 70); }
+.activity-legend {
+	font-size: 0.9em;
+	line-height: 1.4;
+	opacity: 0.85;
+}
 
 /* page compass: mini map of the in-game list */
 #InvestmentBody #invest-compass {
@@ -611,9 +620,58 @@
 /* Progress bar: smaller numbers, room for the "+x" diff */
 #InvestmentBody table tbody td.progress {
 	font-size: 0.85em;
-	padding-right: 24px;
+	padding-right: 14px;
+	padding-left: 3px;
 }
 
 #InvestmentBody table tbody td.progress div.diff {
 	font-size: 0.9em;
+}
+
+/* Invested and Left: same narrow width */
+#InvestmentBody td.gbinvestment,
+#InvestmentBody td.gbrest {
+	width: 3em;
+	padding-left: 3px;
+	padding-right: 3px;
+}
+
+/* check mark column: tick off while working through the list */
+#InvestmentBody th.check-col,
+#InvestmentBody td.check-cell {
+	padding-left: 1px;
+	padding-right: 1px;
+	width: 1.4em;
+}
+
+#InvestmentBody .invest-check {
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	border: 1px solid #9a9a9a;
+	border-radius: 2px;
+	vertical-align: middle;
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+	position: relative;
+}
+
+#InvestmentBody .invest-check.done {
+	background: rgb(90, 180, 90);
+	border-color: rgb(90, 180, 90);
+}
+
+#InvestmentBody .invest-check.done::after {
+	content: "✓";
+	position: absolute;
+	left: 1px;
+	top: -3px;
+	font-size: 11px;
+	font-weight: bold;
+	color: #fff;
+}
+
+/* check reset: armed after the first click */
+#invest-check-reset.armed {
+	background: rgb(170, 50, 50);
+	color: #fff;
 }

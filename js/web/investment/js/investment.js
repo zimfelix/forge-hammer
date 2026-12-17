@@ -236,6 +236,8 @@ let Investment = {
 			'<tr class="sorter-header">' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Position.Desc')) + '">#</th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Player') + '</th>' +
+			'<th class="is-number text-center invest-tooltip activity-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Activity.Desc')) + '">' + FH.t('Boxes.Investment.Activity.Short') + '</th>' +
+			'<th class="is-number text-center invest-tooltip check-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.Desc')) + '">✓</th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>' +
 			'<th class="is-number text-center no-sort" data-type="invest-group"></th>');
 
@@ -254,7 +256,7 @@ let Investment = {
 		}
 
 		h.push('<th class="is-number text-center" data-type="invest-group">&nbsp;</th>' +
-			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Overview.Invested') + '</th>' +
+			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '') + '</th>' +
 			'<th class="is-number text-center invest-tooltip inv-rest-head" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RestFPDesc')) + '">' + FH.t('Boxes.Investment.Short.Rest') + '</th>' +
 			'<th class="is-number text-center invest-tooltip gbratio" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RatioDesc')) + '">&times;</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.ProfitDesc')) + '" >' + FH.t('Boxes.Investment.Overview.Profit') + '</th>');
@@ -333,21 +335,23 @@ let Investment = {
 			let player = FH.Players.Dict[contribution.playerId];
 			let isFriend = player?.IsFriend ? ' friend' : '';
 			let isGuildmate = player?.IsGuildMember ? ' inGuild' : '';
-			let inactive = Investment.GetInactivity(player);
-			if (inactive) { isFriend = ''; isGuildmate = ''; }
+			let activity = Investment.GetActivity(player);
 			let isGold = GreatBuildings.IsGoldTier(contribution.city_entity_id, (parseInt(contribution.level)||0)) ? ' gold' : '';
 
 			let status = Investment.GetStatus(RealProfitClass);
 			let markKey = contribution.playerId + '_' + contribution.entity_id;
 			let mark = marks[markKey] || {};
+			let checks = Investment.GetChecks();
 			let searchBase = FH.HTML.escapeHtml((contribution['playerName'] + ' ' + contribution['gbname']).toLowerCase());
 			let searchText = searchBase + ' ' + FH.HTML.escapeHtml((mark.note || '').toLowerCase());
 
 			h.push(`<tr id="invhist${x}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-detail='${JSON.stringify(history)}' class="${hasFpHistoryClass}${newerClass}${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
 				${Investment.BuildPositionCell(positions[contribution.playerId + '_' + contribution.entity_id])}
-				<td class="case-sensitive${isFriend}${isGuildmate}${inactive ? ' ' + inactive.cssClass + '" title="' + inactive.title : ''}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
+				<td class="case-sensitive${isFriend}${isGuildmate}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
 				${Investment.BuildPlayerCell(contribution['playerId'], contribution['playerName'], contribution['Avatar'])}
-				</td>`);
+				</td>
+				${Investment.BuildActivityCell(activity, contribution['playerId'])}
+				<td class="is-number text-center check-cell" data-number="${checks[markKey] ? 1 : 0}"><span class="invest-check${checks[markKey] ? ' done' : ''}" data-key="${markKey}"></span></td>`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
 			h.push(`<td class="is-number text-center invest-tooltip" data-number="${isHidden}" title="${FH.t('Boxes.Investment.Overview.HideGB')}"><span class="hideicon ishidden-${isHidden?'on':'off'}"></span></td>`);
 			
@@ -378,7 +382,9 @@ let Investment = {
 			h.push(`<td class="is-number text-center gbrest" data-number="${restFp}">${restFp}</td>`);
 			h.push(Investment.BuildRatioCell(RealProfit, restFp));
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
-			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort}"><span class="${RealProfitClass}">${FH.t(status.label)}</span></td>`);
+			// second key: position in the game's list (page/row), so equal states stay in the in-game order
+			let posIndex = positions[contribution.playerId + '_' + contribution.entity_id];
+			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort * 100000 + (posIndex === undefined ? 9999 : posIndex)}"><span class="${RealProfitClass}">${FH.t(status.label)}</span></td>`);
 			
 			if(showMedals) {
 				h.push(`<td class="is-number text-center gbmedals" data-number="${Medals}"><b class="${RealProfitClass === 'error' ? 'success' : RealProfitClass}">${FH.HTML.Format(Medals)}</b></td>`);
@@ -413,12 +419,19 @@ let Investment = {
 		$('#history-wrapper').html(h.join('')).promise().done(function() {
 
 			$('#InvestmentTable').tableSorter();
+			Investment.KeepSort();
 			Investment.ApplyFilter();
 			Investment.RenderCompass();
 
 			$('#history-wrapper').off('click.investmark').on('click.investmark', '.invest-mark', function (e) {
 				e.stopPropagation();
 				Investment.ToggleMarkEditor($(this).closest('tr'));
+			});
+
+			// on the box itself, so the row (detail view) does not react to the tick
+			$('#InvestmentTable .invest-check').on('click', function (e) {
+				e.stopPropagation();
+				Investment.ToggleCheck($(this));
 			});
 
 			$('#InvestmentTable tbody tr').on('click', function () {
@@ -541,6 +554,7 @@ let Investment = {
 				${option('loss', 'Boxes.Investment.Status.Loss')}
 			</select>
 			<button id="invest-compass-toggle" class="btn${FH.Storage.getItem('InvestmentCompass') === '1' ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
+			<button id="invest-check-reset" class="btn" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.ResetDesc'))}">✓↺</button>
 			<select id="invest-filter-mark">
 				${markOption('all', 'Boxes.Investment.Filter.MarkAll')}
 				${markOption('any', 'Boxes.Investment.Filter.MarkAny')}
@@ -567,6 +581,11 @@ let Investment = {
 				text: $('#invest-filter-text').val(),
 			}));
 			Investment.ApplyFilter();
+		});
+
+		$('#invest-check-reset').on('click', () => {
+			FH.Storage.removeItem('InvestmentChecks');
+			$('#InvestmentBody .invest-check.done').removeClass('done').closest('td').attr('data-number', 0);
 		});
 
 		$('#invest-compass-toggle').on('click', () => {
@@ -656,14 +675,28 @@ let Investment = {
 	/**
 	 * Game's own activity value (only for friends and guild members): 2 = active,
 	 * 1 = less active, 0 = inactive (missing when offline for 8+ days).
-	 * Returns null for active players or when the game provides no value.
+	 * Returns null when the game provides no value (players outside friends and guild).
 	 */
-	GetInactivity: (player) => {
+	/**
+	 * Activity cell: game value (● / !) for friends and guild members, else the own estimate (hollow ring, fork module PlayerTrace).
+	 */
+	BuildActivityCell: (activity, playerId) => {
+		if (activity) {
+			return `<td class="is-number text-center activity-cell" data-number="${activity.value}" title="${activity.title}"><span class="activity-mark activity-${activity.value}">${activity.value >= 2 ? '●' : '!'}</span></td>`;
+		}
+		let est = typeof PlayerTrace !== 'undefined' ? PlayerTrace.Estimate(playerId) : null;
+		if (!est) return `<td class="is-number text-center activity-cell" data-number="3"></td>`;
+		return `<td class="is-number text-center activity-cell" data-number="${est.level + 0.5}" title="${FH.HTML.escapeHtml(est.title)}"><span class="activity-mark activity-est activity-${est.level}">○</span></td>`;
+	},
+
+
+	GetActivity: (player) => {
 		if (!player || !(player.IsFriend || player.IsGuildMember)) return null;
 		let activity = player.Activity;
-		if (activity === undefined || activity === null || activity >= 2) return null;
+		if (activity === undefined || activity === null) return null;
+		activity = Math.max(0, Math.min(2, Number(activity)));
 		return {
-			cssClass: 'inactive inactive-' + activity,
+			value: activity,
 			title: FH.t('Boxes.Investment.Activity.' + activity)
 		};
 	},
@@ -681,7 +714,57 @@ let Investment = {
 	},
 
 
+	/**
+	 * Keeps the column sort when the table is rebuilt (e.g. GB overview closed and opened again):
+	 * remembers the clicked header and clicks it again after rendering, in the same direction.
+	 */
+	KeepSort: () => {
+		let $heads = $('#InvestmentTable tr.sorter-header th');
+
+		// the sorter listens on the table (later in the bubbling), so read its classes a moment after the click
+		$heads.on('click', function () {
+			let $th = $(this);
+			if ($th.hasClass('no-sort')) return;
+			setTimeout(() => FH.Storage.setItem('InvestmentSort', JSON.stringify({
+				index: $heads.index($th),
+				text: $th.text().trim(),
+				dir: $th.hasClass('ascending') ? 'ascending' : 'descending'
+			})), 0);
+		});
+
+		let saved = JSON.parse(FH.Storage.getItem('InvestmentSort') || 'null');
+		if (!saved) return;
+		let $th = $heads.eq(saved.index);
+		// columns can move (settings): only re-sort if it is still the same header
+		if (!$th.length || $th.text().trim() !== saved.text) return;
+
+		// the sorter flips the direction based on the current class: set the opposite first
+		let numeric = $th.hasClass('is-number');
+		$th.removeClass('ascending descending');
+		if (numeric && saved.dir === 'ascending') $th.addClass('descending');
+		if (!numeric && saved.dir === 'descending') $th.addClass('ascending');
+		$th.trigger('click');
+	},
+
+
 	MarkColors: ['red', 'yellow', 'green', 'blue'],
+
+
+	/**
+	 * Check marks to work through the list (per player and GB, kept until the reset button above).
+	 */
+	GetChecks: () => JSON.parse(FH.Storage.getItem('InvestmentChecks') || '{}') || {},
+
+
+	ToggleCheck: ($el) => {
+		let key = $el.attr('data-key'),
+			checks = Investment.GetChecks(),
+			done = !checks[key];
+		if (done) checks[key] = 1;
+		else delete checks[key];
+		FH.Storage.setItem('InvestmentChecks', JSON.stringify(checks));
+		$el.toggleClass('done', done).closest('td').attr('data-number', done ? 1 : 0);
+	},
 
 
 	GetMarks: () => JSON.parse(FH.Storage.getItem('InvestmentMarks') || '{}'),
@@ -804,6 +887,7 @@ let Investment = {
 		c.push(`<input id="showdailyfp" name="showdailyfp" value="1" type="checkbox" ${(showDailyFp === 1) ? ' checked="checked"':''} /> <label for="showdailyfp">${FH.t('Boxes.Investment.DailyFPDesc')}</label><br>`);
 		c.push(`<input id="showreturn" name="showreturn" value="1" type="checkbox" ${(showReturn === 1) ? ' checked="checked"':''} /> <label for="showreturn">${FH.t('Boxes.Investment.ReturnDesc')}</label><br>`);
 		c.push(`<input id="removeunsafecalc" name="removeunsafecalc" value="1" type="checkbox" ${(removeUnsafeCalc === 1) ? ' checked="checked"':''} /> <label for="removeunsafecalc">${FH.t('Boxes.Investment.Overview.SettingsUnsafeCalc')}</label>`);
+		c.push(`<hr /><p class="activity-legend">${FH.t('Boxes.Investment.Activity.Legend')}<br>${FH.t('Boxes.PlayerTrace.Legend')}</p>`);
 		c.push(`<hr /><input id="showinvestmentsautomatically" name="showinvestmentsautomatically" value="1" type="checkbox" ${(showinvestmentsautomatically === true) ? ' checked="checked"':''} /> <label for="showinvestmentsautomatically">${FH.t('Boxes.Settings.Autostart')}</label>`);
 		c.push(`<p><button id="save-Investment-settings" class="btn saveSettings" onclick="Investment.SettingsSaveValues()">${FH.t('Boxes.Investment.Overview.SettingsSave')}</button></p>`);
 
