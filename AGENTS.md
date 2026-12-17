@@ -20,7 +20,7 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
 
 Einmalig vom Nutzer eingerichtet: `brave://extensions` → Entwicklermodus → „Entpackte Erweiterung laden“ → Ordner dieses Repositorys. Die Store-Version von Forge Hammer ist dabei deaktiviert.
 
-Nach jeder Code-Änderung führt der Agent `dev/reload.sh` aus. Das Spiel-Tab erkennt die Änderung innerhalb von ca. 1,5 s, die Extension lädt sich neu und lädt danach das Spiel-Tab neu. Der Nutzer muss nichts klicken.
+Der Agent sammelt Code-Änderungen und führt `dev/reload.sh` **gebündelt** aus: erst, wenn ein prüfbarer Stand fertig ist oder der Nutzer darum bittet, und mit kurzer Ankündigung, da das Spiel-Tab dabei neu lädt (Wunsch des Nutzers, 17.12.2026). Das Spiel-Tab erkennt die Änderung innerhalb von ca. 1,5 s, die Extension lädt sich neu und lädt danach das Spiel-Tab neu. Der Nutzer muss nichts klicken.
 
 ```
 Agent ändert Code → dev/reload.sh → dev/reload-stamp.txt ändert sich
@@ -41,12 +41,19 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/indexdb/` | IndexedDB-Schema (Dexie) |
 | `js/web/_languages/` | Übersetzungen |
 | `dev/` | Fork-eigener Dev-Auto-Reload |
+| `js/web/friendscompass/` | Fork: Freunde-Kompass (Freundesliste, Kategorien, offene Anfragen, Aktivität, Verlauf) |
+| `js/web/boxlayout/` | Fork: ⊞ im Box-Kopf (Standard-Position/Größe je Box), offene Boxen nach Spielstart wieder öffnen |
+| `js/web/hotkeys/` | Fork: frei belegbare Hotkeys für alle Boxen (⌥K/W/O/L), Hinweise im Kopf von Kompass und Investitionen |
+| `js/web/playertrace/` | Fork: Aktivitäts-Schätzung für Fremde aus Punkteänderungen und Ereignissen (hüllt `FH.Main.UpdatePlayerDictCore`) |
 
 ## Stand
 
 | Version | Datum | Status |
 |---|---|---|
 | `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Seitenkompass ◉, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Issue [#54](https://github.com/outoftheline/forge-hammer/issues/54) am 16.12.2026 eingereicht (alle drei Themen, PR-Branches verlinkt); wartet auf Antwort, PRs erst danach. |
+| `main` (ohne Tag) | 17.12.2026 | **Nur persönliche Version, bleibt im Fork:** Investitionen-Box mit Frei, /Tag, Gewinn %, ↩, Spalten Akt. (Spielwert bzw. Schätzung ○) und ✓ (Abhaken, Reset ✓↺), gemerkte Sortierung; Freunde-Kompass (Kategorien Freunde/Boostgruppe/Snipe/Unbekannt, Working, Suche, Sortierung, Snipe-Vorschlag, Gilde, Aktivität, Anfragen live); Box-Standard-Layout und Wiederöffnen nach Start; Hotkeys. |
+
+**Upstream-Rückmeldung zu #54** (17.12.2026, Maintainer): Die Spalte „Sicher“ im GB-Rechner wird **abgelehnt**, weil sie das Snipen erleichtert; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen. Branch `pr/calculator-safe-cost` wird **nicht eingereicht** (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. Antwort im Issue ist gepostet. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und anhand dieser Antwort prüfen, welche Fork-Funktionen upstream passen. Funktionen, die vor allem dem Snipen dienen (Spalte „Sicher“, Freunde-Kompass), sind nicht dafür vorgesehen.
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 
