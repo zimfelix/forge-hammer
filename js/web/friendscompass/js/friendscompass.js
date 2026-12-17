@@ -65,6 +65,14 @@ FH.proxy.addHandler('FriendService', 'deleteFriend', (data, postData) => {
 	if (typeof id === 'number') FriendsCompass.MarkRemoved([id]);
 });
 
+// guild profile opened in the game (own or other guild): ranking place and member roles of that guild
+FH.proxy.addHandler('ClanService', 'getClanData', (data) => FriendsCompass.Guilds.SeeClan(data.responseData));
+FH.proxy.addHandler('ClanService', 'getOwnClanData', (data) => FriendsCompass.Guilds.SeeClan(data.responseData));
+
+// guild ranking opened or searched in the game (50 guilds per answer)
+FH.proxy.addHandler('RankingService', 'getRanking', (data) => FriendsCompass.Guilds.SeeRanking(data.responseData));
+FH.proxy.addHandler('RankingService', 'searchRanking', (data) => FriendsCompass.Guilds.SeeRanking(data.responseData));
+
 
 let FriendsCompass = {
 
@@ -73,6 +81,7 @@ let FriendsCompass = {
 	LogLimit: 500,
 	Filter: 'all',
 	ShowLog: false,
+	ShowGuilds: false,
 	Working: false,
 	Search: '',
 	SortCol: null,
@@ -301,6 +310,135 @@ let FriendsCompass = {
 	},
 
 
+	/**
+	 * Guild details, own store (FriendsCompassGuilds):
+	 * { clans: { clanId: { name, rank, rankAt, rolesAt } }, players: { playerId: { clanId, perm, title } } }.
+	 * Filled only from game windows the user opens (guild profile, guild ranking), never requested.
+	 * rank = place in the global guild battlegrounds ranking (the same number the guild profile shows).
+	 * perm = guild rights bitmask (1 founder, 2 leader, 4 inviter, 8 moderator, 16 trusted, 64 battlegrounds officer);
+	 * the game leaves the field out for members without rights.
+	 */
+	Guilds: {
+		Key: 'FriendsCompassGuilds',
+		Category: 'battlegrounds_clan_global',
+		StaleDays: 7,
+
+		Load: () => {
+			let g = JSON.parse(FH.Storage.getItem(FriendsCompass.Guilds.Key) || 'null') || {};
+			g.clans = g.clans || {};
+			g.players = g.players || {};
+			return g;
+		},
+
+		Save: (g) => {
+			FH.Storage.setItem(FriendsCompass.Guilds.Key, JSON.stringify(g));
+			FriendsCompass.RefreshIfOpen();
+		},
+
+		SeeClan: (c) => {
+			if (!c || typeof c.id !== 'number' || !Array.isArray(c.members)) return;
+			let g = FriendsCompass.Guilds.Load(),
+				now = Date.now(),
+				old = g.clans[c.id] || {};
+			g.clans[c.id] = Object.assign(old, { name: c.name || old.name || '', rolesAt: now });
+			if (c.rank > 0) Object.assign(g.clans[c.id], { rank: c.rank, rankAt: now });
+			// members who left: drop the old entries of this guild first
+			for (let id in g.players) if (g.players[id].clanId === c.id) delete g.players[id];
+			for (let m of c.members) {
+				if (typeof m.player_id !== 'number') continue;
+				g.players[m.player_id] = { clanId: c.id, perm: m.permissions || 0, title: m.title || '' };
+			}
+			FriendsCompass.Guilds.Save(g);
+		},
+
+		SeeRanking: (r) => {
+			if (r?.category?.value !== FriendsCompass.Guilds.Category || !Array.isArray(r.rankings)) return;
+			let g = FriendsCompass.Guilds.Load(),
+				now = Date.now();
+			for (let e of r.rankings) {
+				let id = e?.clan?.id;
+				if (typeof id !== 'number' || !(e.rank > 0)) continue;
+				g.clans[id] = Object.assign(g.clans[id] || {}, { name: e.clan.name || g.clans[id]?.name || '', rank: e.rank, rankAt: now });
+			}
+			FriendsCompass.Guilds.Save(g);
+		},
+
+		// roles only matter in the top guilds of the global ranking
+		Top: 30,
+
+		// guilds of friends and open requests in the top guilds whose member roles are not known yet, most players first;
+		// noRank = guilds whose ranking place was never seen
+		Missing: (members) => {
+			let clans = FriendsCompass.Guilds.Load().clans,
+				all = {};
+			for (let p of members) {
+				if (!p.clanId) continue;
+				let c = all[p.clanId] = all[p.clanId] || { id: p.clanId, name: p.clanName || '', players: [] };
+				c.players.push(p.name || '');
+			}
+			let list = Object.values(all);
+			let top = list.filter(c => clans[c.id]?.rank && clans[c.id].rank <= FriendsCompass.Guilds.Top);
+			return {
+				total: top.length,
+				noRank: list.filter(c => !clans[c.id]?.rank).length,
+				missing: top.filter(c => !clans[c.id]?.rolesAt).sort((a, b) => b.players.length - a.players.length || a.name.localeCompare(b.name))
+			};
+		},
+
+		IsStale: (time) => !time || Date.now() - time > FriendsCompass.Guilds.StaleDays * 864e5,
+
+		// founder or leader (crown in the game)
+		IsLeader: (perm) => (perm & 3) > 0
+	},
+
+
+	/**
+	 * Guild cell: 👑 for a leader, guild name, ranking place; grey when older than a week.
+	 */
+	BuildGuildCell: (p, guilds) => {
+		let esc = FH.HTML.escapeHtml,
+			clan = p.clanId ? guilds.clans[p.clanId] : null,
+			member = guilds.players[p.id],
+			role = member && member.clanId === p.clanId ? member : null,
+			tip = [p.clanName || ''],
+			h = '';
+
+		if (role && FriendsCompass.Guilds.IsLeader(role.perm)) {
+			h += `<span class="fc-leader${FriendsCompass.Guilds.IsStale(clan?.rolesAt) ? ' fc-stale' : ''}">👑</span>`;
+			tip.push(FH.t('Boxes.FriendsCompass.RoleLeader'));
+		}
+		if (role?.title) tip.push('„' + role.title + '“');
+		if (clan?.rolesAt) tip.push(FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.RolesAt'), { date: moment(clan.rolesAt).format('DD.MM.YY') }));
+		// rank before the name: long names are cut with "…"
+		if (clan?.rank) {
+			h += `<span class="fc-grank${FriendsCompass.Guilds.IsStale(clan.rankAt) ? ' fc-stale' : ''}">#${clan.rank}</span> `;
+			tip.push(FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.GuildRank'), { rank: clan.rank, date: moment(clan.rankAt).format('DD.MM.YY') }));
+		}
+		h += esc(p.clanName || '');
+		return `<td class="fc-guild${FriendsCompass.IsOwnGuild(p) ? ' fc-own-guild' : ''}" title="${esc(tip.filter(Boolean).join('\n'))}">${h}</td>`;
+	},
+
+
+
+	BuildGuilds: (members) => {
+		let esc = FH.HTML.escapeHtml,
+			m = FriendsCompass.Guilds.Missing(members),
+			h = [`<div id="fc-guilds" class="dark-bg">`];
+
+		h.push(`<div class="fc-guilds-head">${FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.GuildsMissing'), { count: m.missing.length, total: m.total, top: FriendsCompass.Guilds.Top })}</div>`);
+		if (m.noRank) h.push(`<div class="fc-guilds-head">${FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.GuildsNoRank'), { count: m.noRank })}</div>`);
+		if (m.missing.length) {
+			h.push(`<div class="fc-guilds-list">`);
+			for (let c of m.missing) {
+				h.push(`<span class="fc-guild-item" title="${esc(c.players.join(', '))}">${esc(c.name || '#' + c.id)} <b>${c.players.length}</b></span>`);
+			}
+			h.push(`</div>`);
+		}
+		h.push(`</div>`);
+		return h.join('');
+	},
+
+
 	// game rules (InnoGames support): sending requests only below 80 friends, at most 140 friends
 	SendLimit: 80,
 	MaxFriends: 140,
@@ -436,7 +574,8 @@ let FriendsCompass = {
 		</select>`);
 		h.push(`<button id="fc-working" class="btn btn-mid${FriendsCompass.Working ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.WorkingDesc')}">${FH.t('Boxes.FriendsCompass.Working')}</button>`);
 		h.push(`<button id="fc-log-toggle" class="btn btn-mid${FriendsCompass.ShowLog ? ' btn-active' : ''}">${FH.t('Boxes.FriendsCompass.Log')}</button>`);
-		h.push(`<button id="fc-export" class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button>`);
+		h.push(`<button id="fc-guilds-toggle" class="btn btn-mid${FriendsCompass.ShowGuilds ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.GuildsDesc')}">${FH.t('Boxes.FriendsCompass.Guilds')} (${FriendsCompass.Guilds.Missing(members).missing.length})</button>`);
+		h.push(`<button id="fc-export"class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button>`);
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
 		h.push(FriendsCompass.BuildCapacity(ranked.filter(p => !p.self).length, pendingList.length, members));
 		if (FriendsCompass.GetSetting('showSinceBar')) h.push(`<span class="fc-since">${data.since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(data.since).format('DD.MM.YYYY') : ''}</span>`);
@@ -471,6 +610,10 @@ let FriendsCompass = {
 
 		if (FriendsCompass.ShowLog) {
 			h.push(FriendsCompass.BuildLog(data));
+		}
+
+		if (FriendsCompass.ShowGuilds) {
+			h.push(FriendsCompass.BuildGuilds(members));
 		}
 
 		// table
@@ -517,7 +660,8 @@ let FriendsCompass = {
 			${showDate ? th('date', '', FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
 		</tr></thead><tbody>`);
 
-		let origin = FriendsCompass.Origin.Load();
+		let origin = FriendsCompass.Origin.Load(),
+			guilds = FriendsCompass.Guilds.Load();
 		for (let p of rows) {
 			let cat = p.cat || '';
 			let date = FriendsCompass.Filter === 'removed' ? p.removed : p.firstSeen;
@@ -527,7 +671,7 @@ let FriendsCompass = {
 				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
 				<td>${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '')}</td>
 				${FriendsCompass.BuildActivityCell(p)}
-				<td class="fc-guild${FriendsCompass.IsOwnGuild(p) ? ' fc-own-guild' : ''}" title="${esc(p.clanName || '')}">${esc(p.clanName || '')}</td>
+				${FriendsCompass.BuildGuildCell(p, guilds)}
 				<td class="text-right" title="${FH.HTML.Format(p.score || 0)}">${FriendsCompass.ShortNumber(p.score)}</td>
 				<td class="fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center">${invest[p.id] || ''}</td>
@@ -806,6 +950,11 @@ let FriendsCompass = {
 
 		$('#fc-log-toggle').on('click', function () {
 			FriendsCompass.ShowLog = !FriendsCompass.ShowLog;
+			FriendsCompass.BuildBody();
+		});
+
+		$('#fc-guilds-toggle').on('click', function () {
+			FriendsCompass.ShowGuilds = !FriendsCompass.ShowGuilds;
 			FriendsCompass.BuildBody();
 		});
 

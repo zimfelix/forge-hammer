@@ -13,7 +13,7 @@
 let Backup = {
 
 	Keys: [
-		'FriendsCompass', 'FriendsCompassSettings', 'FriendsCompassOrigin',
+		'FriendsCompass', 'FriendsCompassSettings', 'FriendsCompassOrigin', 'FriendsCompassGuilds',
 		'InvestmentMarks', 'InvestmentChecks', 'InvestmentSettings', 'InvestmentSort', 'InvestmentFilter', 'InvestmentCompass',
 		'PlayerTrace', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig'
 	],

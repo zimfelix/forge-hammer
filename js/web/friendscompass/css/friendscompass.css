@@ -114,6 +114,28 @@
 	border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+#FriendsCompassBody #fc-guilds {
+	max-height: 140px;
+	overflow-y: auto;
+	padding: 4px 10px;
+	border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#FriendsCompassBody .fc-guilds-head {
+	opacity: 0.8;
+	margin-bottom: 3px;
+}
+
+#FriendsCompassBody .fc-guild-item {
+	display: inline-block;
+	margin: 0 10px 2px 0;
+	white-space: nowrap;
+}
+
+#FriendsCompassBody .fc-guild-item b {
+	color: #6db3f2;
+}
+
 #FriendsCompassBody .fc-log-entry span {
 	opacity: 0.6;
 	margin-right: 4px;
@@ -360,4 +382,18 @@
 
 #FriendsCompassBody .fc-dir-in {
 	color: var(--text-success, #7ec27e);
+}
+
+#FriendsCompassBody .fc-leader {
+	margin-right: 2px;
+}
+
+#FriendsCompassBody .fc-grank {
+	opacity: 0.7;
+	font-size: 0.9em;
+}
+
+#FriendsCompassBody .fc-stale {
+	opacity: 0.4;
+	filter: grayscale(1);
 }
