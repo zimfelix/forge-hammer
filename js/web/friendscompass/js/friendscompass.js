@@ -33,6 +33,8 @@ FH.proxy.addHandler('all', 'all', (data, postData) => {
 	let isAdd = /invit|request|add|send/i.test(method) && !/accept|delete|remove|get|reject|decline|cancel|withdraw|revoke/i.test(method),
 		isCancel = /cancel|withdraw|revoke/i.test(method);
 	if (!isAdd && !isCancel) return;
+	// a sent request is answered with the invited player; anything else (e.g. an error at the limit) is no open request
+	if (isAdd && data.responseData?.isInvitedFriend !== true) return;
 
 	let req = (postData || []).find(p => p && p.requestClass === cls && p.requestMethod === method),
 		arg = req?.requestData?.[0],
