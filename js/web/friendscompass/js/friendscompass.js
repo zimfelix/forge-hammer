@@ -325,7 +325,7 @@ let FriendsCompass = {
 		Category: 'clan_battle_clan_global',
 		// ranking whose place the guild profile shows too: the battlegrounds one (own guild 164 there, about 300 by points)
 		ProfileCategory: 'battlegrounds_clan_global',
-		StaleDays: 7,
+		StaleDays: 30,
 
 		Load: () => {
 			let g = JSON.parse(FH.Storage.getItem(FriendsCompass.Guilds.Key) || 'null') || {};
@@ -413,7 +413,7 @@ let FriendsCompass = {
 
 	/**
 	 * Role, guild and guild rank cells: 👑 for a leader (own column next to the player), the guild name,
-	 * the guild's ranking place (own column); grey when older than a week.
+	 * the guild's ranking place (own column); grey when older than StaleDays.
 	 */
 	BuildGuildCells: (p, guilds) => {
 		let esc = FH.HTML.escapeHtml,
