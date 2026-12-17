@@ -12,6 +12,13 @@ try {
 catch {	
 }
 
+// fork: daily backup file (see js/fork/)
+try {
+	importScripts('js/fork/backup-background.js');
+}
+catch {
+}
+
 // dev-only auto reload (inactive in store builds)
 try {
 	importScripts('dev/dev-reload-background.js');

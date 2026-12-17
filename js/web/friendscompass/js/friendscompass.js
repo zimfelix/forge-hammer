@@ -518,8 +518,11 @@ let FriendsCompass = {
 		c.push(`<hr /><p class="fc-legend">${FH.t('Boxes.Investment.Activity.Legend')}<br>${FH.t('Boxes.FriendsCompass.ActivityLegendExtra')}</p>`);
 		c.push(`<p><button id="fc-settings-save" class="btn saveSettings">${FH.t('Boxes.Investment.Overview.SettingsSave')}</button></p>`);
 
+		if (typeof Backup !== 'undefined') c.push('<hr />' + Backup.SettingsHtml());
+
 		$('#FriendsCompassSettingsBox').html(c.join(''));
 		$('#fc-settings-save').on('click', FriendsCompass.SaveSettings);
+		if (typeof Backup !== 'undefined') Backup.BindSettings();
 	},
 
 

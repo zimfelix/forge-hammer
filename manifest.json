@@ -10,7 +10,8 @@
 		"storage",
 		"tabs",
 		"notifications",
-		"clipboardWrite"
+		"clipboardWrite",
+		"downloads"
 	],
 
 	"host_permissions": [
@@ -73,6 +74,12 @@
 			"include_globs": [ "*forgeofempires.com/game*" ],
 			"js": ["dev/dev-reload-content.js"],
 			"run_at": "document_end"
+		},
+		{
+			"matches": ["https://*.forgeofempires.com/*"],
+			"include_globs": [ "*forgeofempires.com/game*" ],
+			"js": ["js/fork/backup-content.js"],
+			"run_at": "document_start"
 		}
 	],
 
