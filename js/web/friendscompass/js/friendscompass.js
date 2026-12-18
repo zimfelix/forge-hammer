@@ -660,6 +660,7 @@ let FriendsCompass = {
 		h.push(FriendsCompass.BuildCapacity(ranked.filter(p => !p.self).length, pendingList.length, members));
 		if (FriendsCompass.GetSetting('showSinceBar')) h.push(`<span class="fc-since">${data.since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(data.since).format('DD.MM.YYYY') : ''}</span>`);
 		h.push(`</div></div>`);
+		if (typeof Backup !== 'undefined') h.push(Backup.WarningHtml());
 
 		if (members.length === 0 && FriendsCompass.Filter !== 'removed') {
 			h.push(`<div class="fc-empty">${FH.t('Boxes.FriendsCompass.NoData')}</div>`);

@@ -5,8 +5,9 @@
  * Fork module: backup of the hand-made data (friends compass categories and notes, investment marks and ticks,
  * activity observations, layouts, hotkeys). Three layers:
  *  - mirror: copy in the extension's own storage, restored automatically when the site data is gone
- *  - daily file: Downloads/ForgeHammer-Backup/<world>-<date>.json
+ *  - file: Downloads/ForgeHammer-Backup/<world>-<date>.json, one per day, updated hourly when something changed
  *  - manual: save / restore a file (buttons in the friends compass settings)
+ * If most categories and notes are suddenly gone, mirror and file keep the good state until the user decides.
  * Page side; the extension side is js/fork/backup-content.js and js/fork/backup-background.js.
  */
 
@@ -20,20 +21,32 @@ let Backup = {
 	// without both of these the site data counts as lost
 	Essential: ['FriendsCompass', 'InvestmentMarks'],
 	LastMirror: null,
+	// content of the mirror { data, time }: undefined = not known yet, null = there is none
+	Mirrored: undefined,
+	LastFile: null,
+	FileInterval: 3600000,
 
 
 	Init: () => {
 		window.addEventListener('message', (e) => {
 			if (e.source !== window || !e.data || e.data.source !== 'fh-backup-reply') return;
-			if (e.data.type === 'mirror') { Backup.ShowMirror(e.data.mirror); Backup.OnMirror(e.data.mirror); }
-			if (e.data.type === 'downloaded' && e.data.ok) FH.Storage.setItem('BackupLastFile', Backup.Today());
+			if (e.data.type === 'mirror') {
+				Backup.SetMirrored(e.data.mirror);
+				Backup.ShowMirror(e.data.mirror);
+				Backup.OnMirror(e.data.mirror);
+			}
+			if (e.data.type === 'downloaded' && e.data.ok) FH.Storage.setItem('BackupLastFile', moment().format('YYYY-MM-DD HH:mm'));
+			if (e.data.type === 'downloaded' && !e.data.ok) Backup.LastFile = null;
 			if (e.data.type === 'downloaded' && !e.data.ok) console.log('[Backup] daily file failed:', e.data.error);
 		});
 
 		Backup.Post({ type: 'getMirror' });
 		setInterval(Backup.Mirror, 20000);
 		setTimeout(Backup.DailyFile, 60000);
-		setInterval(Backup.DailyFile, 3600000);
+		setInterval(Backup.DailyFile, 300000);
+
+		$(document).on('click', '#backup-guard-restore', Backup.RestoreFriends);
+		$(document).on('click', '#backup-guard-keep', Backup.KeepCurrent);
 	},
 
 
@@ -56,16 +69,94 @@ let Backup = {
 	HasEssential: () => Backup.Essential.some(k => FH.Storage.getItem(k) !== null),
 
 
+	SetMirrored: (mirror) => {
+		let before = Backup.IsDamaged();
+		try { Backup.Mirrored = mirror ? { data: JSON.parse(mirror.json).data || {}, time: mirror.time } : null; }
+		catch (e) { Backup.Mirrored = null; }
+		if (Backup.IsDamaged() !== before && typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
+	},
+
+
+	/**
+	 * Hand-made entries of the friends compass: players with a category or a note. Removed players stay
+	 * in the data, so this number hardly ever drops while playing.
+	 */
+	CountSorted: (json) => {
+		try { return Object.values(JSON.parse(json || '{}')?.players || {}).filter(p => p.cat || p.note).length; }
+		catch (e) { return 0; }
+	},
+
+
+	/**
+	 * More than half of the hand-made entries are gone compared to the mirror.
+	 */
+	IsDamaged: () => {
+		if (!Backup.Mirrored) return false;
+		let good = Backup.CountSorted(Backup.Mirrored.data.FriendsCompass);
+		return good >= 5 && Backup.CountSorted(FH.Storage.getItem('FriendsCompass')) < good / 2;
+	},
+
+
+	/**
+	 * Saving is allowed once the mirror is known and the current data is not damaged.
+	 */
+	CanSave: () => {
+		if (!Backup.HasEssential()) return false;
+		if (Backup.Mirrored === undefined) {
+			Backup.Post({ type: 'getMirror' });
+			return false;
+		}
+		return !Backup.IsDamaged();
+	},
+
+
+	WarningHtml: () => {
+		if (!Backup.IsDamaged()) return '';
+		return `<div class="fc-backup-warning dark-bg">${FH.helper.str.Replacer(FH.t('Boxes.Backup.Damaged'), {
+			now: Backup.CountSorted(FH.Storage.getItem('FriendsCompass')),
+			good: Backup.CountSorted(Backup.Mirrored.data.FriendsCompass),
+			date: moment(Backup.Mirrored.time).format('DD.MM.YYYY HH:mm')
+		})}
+			<button class="btn btn-mid" id="backup-guard-restore">${FH.t('Boxes.Backup.Confirm')}</button>
+			<button class="btn btn-mid" id="backup-guard-keep">${FH.t('Boxes.Backup.KeepCurrent')}</button></div>`;
+	},
+
+
+	/**
+	 * Only the friends compass comes back, everything else is still fine and may be newer than the mirror.
+	 */
+	RestoreFriends: () => {
+		if (!Backup.Mirrored) return;
+		let data = {};
+		for (let k of Backup.Keys) if (k.startsWith('FriendsCompass')) data[k] = Backup.Mirrored.data[k];
+		Backup.Write(data);
+		location.reload();
+	},
+
+
+	/**
+	 * The user really wanted the smaller state: it becomes the new mirror.
+	 */
+	KeepCurrent: () => {
+		Backup.Mirrored = null;
+		Backup.LastMirror = null;
+		Backup.Mirror();
+		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
+	},
+
+
 	/**
 	 * Copy into the extension storage when something changed (and only if there is something worth keeping,
 	 * so an emptied site never overwrites a good mirror).
 	 */
 	Mirror: () => {
-		if (!Backup.HasEssential()) return;
-		let json = JSON.stringify(Backup.Collect().data);
+		if (!Backup.CanSave()) return;
+		let b = Backup.Collect(),
+			json = JSON.stringify(b.data);
 		if (json === Backup.LastMirror) return;
 		Backup.LastMirror = json;
-		Backup.Post({ type: 'mirror', json: JSON.stringify(Backup.Collect()) });
+		Backup.Mirrored = { data: b.data, time: b.time };
+		Backup.Post({ type: 'mirror', json: JSON.stringify(b) });
 	},
 
 
@@ -100,9 +191,17 @@ let Backup = {
 	},
 
 
+	/**
+	 * One file per day, overwritten at most once an hour and only if something changed.
+	 */
 	DailyFile: () => {
-		if (!Backup.HasEssential() || FH.Storage.getItem('BackupLastFile') === Backup.Today()) return;
-		let b = Backup.Collect();
+		let last = FH.Storage.getItem('BackupLastFile') || '';
+		if (last.startsWith(Backup.Today()) && Date.now() - moment(last).valueOf() < Backup.FileInterval) return;
+		if (!Backup.CanSave()) return;
+		let b = Backup.Collect(),
+			json = JSON.stringify(b.data);
+		if (last.startsWith(Backup.Today()) && json === Backup.LastFile) return;
+		Backup.LastFile = json;
 		Backup.Post({ type: 'download', json: JSON.stringify(b, null, 1), world: b.world, date: Backup.Today() });
 	},
 

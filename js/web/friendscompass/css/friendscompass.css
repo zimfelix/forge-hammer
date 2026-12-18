@@ -71,6 +71,11 @@
 	opacity: 0.65;
 }
 
+#FriendsCompassBody .fc-backup-warning {
+	padding: 6px 8px;
+	border: 1px solid var(--text-danger, #e05050);
+}
+
 #FriendsCompassBody .fc-since {
 	margin-left: auto;
 	opacity: 0.6;
