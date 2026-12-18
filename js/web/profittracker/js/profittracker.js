@@ -4,12 +4,19 @@
  *
  * Fork module: return (%) and net profit per player, derived from the same lists as the investments box.
  * An investment that drops out of the list has been levelled and is booked: reward (Arc bonus included) - own FP.
- * "Safe" ones (own FP >= missing FP) are exact. All others could have been overtaken, so they wait until the game
+ * "Safe" in that box (own FP >= missing FP) ignores FP a player below already has. A place is certain (sure) when the
+ * building was opened and the calculator data shows it, or with half of all FP. All others wait until the game
  * tells the final place (event "building of X reached level Y, you were on place Z") and never count as a guess.
  */
 
 FH.proxy.addHandler('GreatBuildingsService', 'getContributions', (data) => ProfitTracker.Sync(data.responseData, true));
 FH.proxy.addHandler('GreatBuildingsService', 'getOtherPlayerOverview', (data) => ProfitTracker.Sync(data.responseData, false));
+
+// building opened or FP paid: the calculator data has the FP of every place (its entity is set a moment later)
+FH.proxy.addHandler('GreatBuildingsService', 'all', (data) => {
+	if (!['getConstruction', 'getConstructionRanking', 'contributeForgePoints'].includes(data.requestMethod)) return;
+	setTimeout(() => ProfitTracker.SeeGB(FH.Main.CurrentGB), 100);
+});
 
 // final places: live push while playing, or the event list in the town hall
 FH.proxy.addWsHandler('OtherPlayerService', 'newEvent', (data) => ProfitTracker.SeeEvents([data.responseData]));
@@ -25,7 +32,7 @@ let ProfitTracker = {
 
 	/**
 	 * { since, open: { key: entry }, wait: [ entry ], done: [ entry ], places: { event: place }, players: { id: { n, fp, rw } } }
-	 * entry = { k, p, fp, rw, safe, e, n, l }: key player_entity_level, player, own FP, reward with Arc bonus, city entity id,
+	 * entry = { k, p, fp, rw, safe, sure, e, n, l }: key player_entity_level, player, own FP, reward with Arc bonus, city entity id,
 	 * building name, level. wait = levelled, final place unknown. done holds the last bookings only, the sums are complete.
 	 */
 	Load: () => JSON.parse(FH.Storage.getItem(ProfitTracker.Key) || 'null'),
@@ -39,7 +46,7 @@ let ProfitTracker = {
 		try {
 			for (let gb of await IndexDB.db.investhistory.toArray()) {
 				d.open[`${gb.playerId}_${gb.entity_id}_${gb.level || 0}`] = {
-					p: gb.playerId, fp: gb.currentFp, rw: gb.profit || 0, safe: gb.currentFp >= gb.max_progress - gb.current_progress,
+					p: gb.playerId, fp: gb.currentFp, rw: gb.profit || 0, safe: gb.currentFp >= gb.max_progress - gb.current_progress, sure: ProfitTracker.IsSure(gb.currentFp, gb.current_progress, gb.max_progress),
 					e: gb.city_entity_id, n: gb.gbname, l: Number(gb.level) || 0
 				};
 			}
@@ -53,6 +60,12 @@ let ProfitTracker = {
 	Boost: (isGold) => (isGold ? Boosts.Sums.contribution_boost_gold : FH.Main.ArkBonus) || 0,
 
 
+	/**
+	 * Nobody can pass any more, whoever is below: all other FP together (paid and missing) are not more than the own ones.
+	 */
+	IsSure: (fp, current, max) => fp >= max - current && fp * 2 >= max,
+
+
 	Read: (gb) => {
 		let isGold = gb.currentTier ? gb.currentTier.value === 'gold' : GreatBuildings.IsGoldTier(gb.city_entity_id, gb.level),
 			arc = 1 + ProfitTracker.Boost(isGold) / 100;
@@ -61,10 +74,44 @@ let ProfitTracker = {
 			fp: gb.forge_points,
 			rw: FH.Main.round((gb.reward?.strategy_point_amount || 0) * arc),
 			safe: gb.forge_points >= gb.max_progress - (gb.current_progress || 0),
+			sure: ProfitTracker.IsSure(gb.forge_points, gb.current_progress || 0, gb.max_progress),
 			e: gb.city_entity_id,
 			n: gb.name,
 			l: Number(gb.level) || 0
 		};
+	},
+
+
+	/**
+	 * Own place in the opened building, same rule as the "safe" column of the calculator: own FP >= missing FP + FP of the
+	 * next player. Once true it stays true, because others can only use up the missing FP.
+	 */
+	SeeGB: (gb) => {
+		let entity = gb?.Entity, list = gb?.Rankings;
+		if (!entity || !Array.isArray(list) || gb.isPreviousLevel || !entity.player_id || entity.player_id === FH.Player.ID) return;
+
+		let max = entity.state?.forge_points_for_level_up,
+			index = list.findIndex(r => r.player?.player_id === FH.Player.ID),
+			own = list[index]?.forge_points || 0;
+		if (!max || !own) return;
+
+		let rest = max - list.reduce((sum, r) => sum + (r.forge_points || 0), 0),
+			next = list.slice(index + 1).find(r => r.rank !== undefined && r.rank !== -1 && r.forge_points !== undefined)?.forge_points || 0,
+			level = Number(entity.level) || 0,
+			k = `${entity.player_id}_${entity.id}_${level}`,
+			d = ProfitTracker.Load() || ProfitTracker.Empty();
+		d.open[k] = {
+			p: entity.player_id,
+			fp: own,
+			rw: FH.Main.round((list[index].reward?.strategy_point_amount || 0) * (1 + ProfitTracker.Boost(gb.Tier === 'gold') / 100)),
+			safe: own >= rest,
+			sure: own >= rest + next,
+			e: entity.cityentity_id,
+			n: FH.Main.CityEntities?.[entity.cityentity_id]?.name,
+			l: level
+		};
+		ProfitTracker.Save(d);
+		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
 	},
 
 
@@ -85,6 +132,9 @@ let ProfitTracker = {
 			if (!gb.player || gb.player.player_id === FH.Player.ID || !gb.forge_points) continue;
 			now[`${gb.player.player_id}_${gb.entity_id}_${gb.level || 0}`] = ProfitTracker.Read(gb);
 		}
+
+		// the list does not know the other places: keep what the opened building has shown
+		for (let k in now) if (d.open[k]?.sure) now[k].sure = true;
 
 		// booked, but still running after all: take the booking back
 		d.wait = (d.wait || []).filter(b => !now[b.k]);
@@ -122,11 +172,19 @@ let ProfitTracker = {
 
 
 	/**
-	 * Books everything that is certain: safe ones at once, the others as soon as the final place is known.
+	 * Books everything that is certain: sure ones at once, the others as soon as the final place is known.
 	 */
 	Settle: (d) => {
+		// first version (18.12.2026) booked "safe" ones without knowing the final place
+		d.done = d.done.filter(o => {
+			if (!o.safe || o.sure !== undefined) return true;
+			ProfitTracker.Add(d, o, -1);
+			d.wait.push(Object.assign(o, { sure: false }));
+			return false;
+		});
+
 		d.wait = (d.wait || []).filter(o => {
-			if (!o.safe) {
+			if (!o.sure) {
 				let place = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)];
 				if (!place || !GreatBuildings.Levels[o.e]?.FPCosts[o.l]) return true;
 				o.rw = GreatBuildings.GetLevelMaezen(o.e, o.l, ProfitTracker.Boost(GreatBuildings.IsGoldTier(o.e, o.l)))[place - 1] || 0;
@@ -187,16 +245,17 @@ let ProfitTracker = {
 
 
 	/**
-	 * Profit per invested FP in percent (like "%" in the investments box), booked and safe running ones together.
+	 * Profit per invested FP in percent: booked ones, as long as there are none the expected value of the running ones.
 	 */
 	Return: (s) => {
-		let fp = s ? s.fp + s.safeFp : 0;
-		return fp ? (s.profit + s.openProfit) / fp * 100 : null;
+		if (!s) return null;
+		if (s.fp) return s.profit / s.fp * 100;
+		return s.safeFp ? s.openProfit / s.safeFp * 100 : null;
 	},
 
 
 	/**
-	 * Cells "return %" and "profit ⧗safe running" for the friends compass.
+	 * Cells "return %" and "profit ⧗expected" for the friends compass.
 	 */
 	Cells: (s) => {
 		if (!s) return '<td></td><td></td>';
@@ -208,7 +267,7 @@ let ProfitTracker = {
 			})),
 			hasSafe = s.openN > s.unsafeN,
 			percent = ProfitTracker.Return(s);
-		return `<td class="text-right fc-profit" title="${title}">${percent === null ? '' : signed(Math.round(percent)) + '%'}</td>
+		return `<td class="text-right fc-profit" title="${title}">${percent === null ? '' : s.fp ? signed(Math.round(percent)) + '%' : `<small>⧗${signed(Math.round(percent))}%</small>`}</td>
 			<td class="text-right fc-profit" title="${title}">${s.n ? `<b class="${s.profit < 0 ? 'error' : 'success'}">${signed(s.profit)}</b>` : ''}${hasSafe ? ` <small>⧗${signed(s.openProfit)}</small>` : ''}</td>`;
 	}
 };
