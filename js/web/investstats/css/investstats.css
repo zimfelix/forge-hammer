@@ -51,66 +51,139 @@
 	text-align: left;
 }
 
-/* charts */
-#invest-stats .is-chips {
+/* flat switches, only the active one stands out */
+#invest-stats .is-bar .btn {
+	padding: 1px 7px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	box-shadow: none;
+	color: var(--text-bright);
+	text-shadow: none;
+	opacity: 0.6;
+}
+
+#invest-stats .is-bar .btn::before,
+#invest-stats .is-bar .btn::after {
+	display: none;
+}
+
+#invest-stats .is-bar .btn:hover {
+	opacity: 1;
+}
+
+#invest-stats .is-bar .btn.btn-active {
+	background: rgba(255, 255, 255, 0.13);
+	opacity: 1;
+}
+
+/* figures above the chart: total, legend and switch in one */
+#invest-stats .is-figures {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+	gap: 2px 6px;
+	padding: 4px 8px 2px;
+}
+
+#invest-stats .is-figure {
+	display: flex;
+	flex-direction: column;
+	padding: 1px 8px 3px;
+	border-bottom: 2px solid rgba(255, 255, 255, 0.08);
+	line-height: 1.25;
+	text-align: left;
+	white-space: nowrap;
+	user-select: none;
+	opacity: 0.55;
+}
+
+#invest-stats .is-figure:hover {
+	background: rgba(255, 255, 255, 0.05);
+	opacity: 0.85;
+}
+
+#invest-stats .is-figure.on {
+	border-bottom-color: var(--line);
+	opacity: 1;
+}
+
+#invest-stats .is-figure small {
+	font-size: 10px;
+	opacity: 0.75;
+}
+
+#invest-stats .is-figure b {
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* compared groups */
+#invest-stats .is-legend {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 3px;
-	padding: 3px 8px 2px;
+	gap: 1px 14px;
+	padding: 4px 16px 0;
 	font-size: 11px;
 }
 
-#invest-stats .is-chip {
-	padding: 0 5px;
-	border: 1px solid var(--text-medium);
-	border-radius: 9px;
-	opacity: 0.55;
+#invest-stats .is-line {
 	white-space: nowrap;
 	user-select: none;
+	opacity: 0.4;
 }
 
-#invest-stats .is-chip.on {
+#invest-stats .is-line.on {
 	opacity: 1;
-	background: var(--black-30);
+}
+
+#invest-stats .is-line i {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 5px;
+	border-radius: 50%;
 }
 
 /* long names of GBs and players */
-#invest-stats .is-chip span {
+#invest-stats .is-line span {
 	display: inline-block;
-	max-width: 60px;
+	max-width: 80px;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	vertical-align: bottom;
 }
 
-#invest-stats .is-chip i {
-	display: inline-block;
-	width: 11px;
-	margin-right: 4px;
-	border-top: 3px solid currentColor;
-	vertical-align: middle;
-}
-
-#invest-stats .is-chip i.dashed {
-	border-top-style: dashed;
+#invest-chart {
+	display: grid;
+	gap: 0 6px;
+	padding: 3px 8px 0;
 }
 
 #invest-stats .is-panel {
 	position: relative;
-	padding: 0 8px;
+	min-width: 0;
 }
 
-/* unit in the free line above the plot */
+/* names of the values in the free line above the plot */
 #invest-stats .is-panel > span {
 	position: absolute;
 	top: 0;
-	left: 72px;
+	left: 4px;
 	font-size: 10px;
 	line-height: 13px;
-	opacity: 0.8;
+	white-space: nowrap;
+	color: var(--text-bright);
+}
+
+#invest-stats .is-panel > span i {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin: 0 4px 1px 2px;
+	border-radius: 50%;
 }
 
 #invest-stats .is-panel > div {
 	position: relative;
-	height: 95px;
+	height: 105px;
 }

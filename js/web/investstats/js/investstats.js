@@ -23,6 +23,8 @@ let InvestStats = {
 	 */
 	Load: () => {
 		let s = Object.assign({ days: 0, size: 2, view: 'table', group: 'size', sort: 'profit', dir: -1 }, JSON.parse(FH.Storage.getItem(InvestStats.Key) || '{}'));
+		// choice of the old chart design: start once with the new overview
+		if (s.chart?.design !== InvestChart.Defaults.design) s.chart = { arc: s.chart?.arc ?? true };
 		s.chart = Object.assign({}, InvestChart.Defaults, s.chart);
 		return s;
 	},
