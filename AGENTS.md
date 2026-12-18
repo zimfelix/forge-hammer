@@ -55,6 +55,8 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 ## Stand
 
+**Einziges nächstes Ziel (Stand 18.12.2026):** Maximum der Freundesliste finden, also die Sendegrenze für Freundschaftsanfragen (siehe „Offene Tests“). Alles Weitere erst danach.
+
 | Version | Datum | Status |
 |---|---|---|
 | `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Seitenkompass ◉, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Issue [#54](https://github.com/outoftheline/forge-hammer/issues/54) am 16.12.2026 eingereicht (alle drei Themen, PR-Branches verlinkt); wartet auf Antwort, PRs erst danach. |
@@ -83,6 +85,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 - Stündliche Tagesdatei: 01:51 → 02:51 aktualisiert, enthält `ProfitTracker`, Kopie in `~/Documents/ForgeHammer-Backup/` identisch.
 - Laufende Investments (⧗ und %): Anzeige bei einem Spieler mit 6 LGs gegen die Backup-Datei nachgerechnet, stimmt; nur „sichere“ zählen mit.
+- Verbuchen nach dem Aufstieg: Galataturm 37→38, Platz 3, 30 FP Einsatz, 49 FP Belohnung inkl. Arche-Bonus (19 %), Gewinn +19; vom Nutzer im Spiel bestätigt.
 - Schutz der Tracker-Summen (`55d14acab`): Kompass lädt normal, kein Fehlalarm. Die Warnung und das Wiederherstellen sind nur simuliert getestet (greift erst ab 5 verbuchten Investments).
 
 **Offene Tests:**
