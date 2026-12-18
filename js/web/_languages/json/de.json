@@ -898,6 +898,8 @@
   "Boxes.FriendsCompass.Search": "Suche…",
   "Boxes.FriendsCompass.Guild": "Gilde",
   "Boxes.FriendsCompass.SuggestDesc": "Vorschlag: laufende Investments und nicht in deiner Gilde. Klick setzt Snipe.",
+  "Boxes.AutoFold.Desc": "Klappt auf, wenn du Legendäre Bauwerke ansiehst, und danach wieder zu.",
+  "Boxes.AutoFold.Title": "Automatisch auf- und zuklappen",
   "Boxes.BoxLayout.Button": "Standard-Anordnung dieser Box",
   "Boxes.BoxLayout.Save": "Position und Größe als Standard speichern",
   "Boxes.BoxLayout.Restore": "Standard wiederherstellen",

@@ -900,6 +900,8 @@
   "Boxes.FriendsCompass.Search": "Search…",
   "Boxes.FriendsCompass.Guild": "Guild",
   "Boxes.FriendsCompass.SuggestDesc": "Suggestion: running investments and not in your guild. Click sets snipe.",
+  "Boxes.AutoFold.Desc": "Unfolds while you look at Great Buildings and folds afterwards.",
+  "Boxes.AutoFold.Title": "Fold and unfold automatically",
   "Boxes.BoxLayout.Button": "Default layout of this box",
   "Boxes.BoxLayout.Save": "Save position and size as default",
   "Boxes.BoxLayout.Restore": "Restore default",

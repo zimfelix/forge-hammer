@@ -19,7 +19,7 @@ let Backup = {
 	Keys: [
 		'FriendsCompass', 'FriendsCompassSettings', 'FriendsCompassOrigin', 'FriendsCompassGuilds',
 		'InvestmentMarks', 'InvestmentChecks', 'InvestmentSettings', 'InvestmentSort', 'InvestmentFilter', 'InvestmentLook',
-		'PlayerTrace', 'ProfitTracker', 'Recurring', 'QuestGuide', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig',
+		'PlayerTrace', 'ProfitTracker', 'Recurring', 'QuestGuide', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig', 'AutoFold',
 		'MenuSort', 'MenuHiddenItems', 'MenuLength', 'MenuBtnSize', 'SelectedMenu', 'user-language'
 	],
 	// last position and size of every box: <box id>Cords, <box id>Size
