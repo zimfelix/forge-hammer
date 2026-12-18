@@ -4,7 +4,7 @@
  *
  * Fork module: tab "statistics" of the investments box, answers which stakes pay off. Source are the bookings of the
  * profit tracker (latest ones) and of the tracking database (all of them). Only finished investments count,
- * running ones are shown in a line of their own. Nothing is requested.
+ * running ones are shown in a line of their own. Nothing is requested. The charts are in the investchart module.
  */
 
 let InvestStats = {
@@ -19,9 +19,13 @@ let InvestStats = {
 
 
 	/**
-	 * { days, group, sort, dir }: dir 1 = ascending, -1 = descending
+	 * { days, size, view, group, sort, dir, chart }: size = index in Sizes, -1 = all; dir 1 = ascending, -1 = descending
 	 */
-	Load: () => Object.assign({ days: 0, group: 'size', sort: 'profit', dir: -1 }, JSON.parse(FH.Storage.getItem(InvestStats.Key) || '{}')),
+	Load: () => {
+		let s = Object.assign({ days: 0, size: 2, view: 'table', group: 'size', sort: 'profit', dir: -1 }, JSON.parse(FH.Storage.getItem(InvestStats.Key) || '{}'));
+		s.chart = Object.assign({}, InvestChart.Defaults, s.chart);
+		return s;
+	},
 
 
 	Set: (change) => {
@@ -68,21 +72,36 @@ let InvestStats = {
 	GBName: (o) => FH.Main.CityEntities?.[o.e]?.name || o.n || o.e,
 
 
+	SizeOf: (fp) => InvestStats.Sizes.findIndex(s => fp <= s.max),
+
+
+	/**
+	 * Bookings of the chosen period and, unless allSizes, of the chosen stake size.
+	 */
+	Filter: (list, s, allSizes) => {
+		let from = s.days ? Date.now() - s.days * InvestStats.Day : 0;
+		return list.filter(o => (o.date || 0) >= from && (allSizes || s.size < 0 || InvestStats.SizeOf(o.fp) === s.size));
+	},
+
+
+	GroupOf: (o, group) => {
+		let size = InvestStats.SizeOf(o.fp);
+		if (group === 'size') return { key: size, name: InvestStats.Sizes[size].name, size: size };
+		return group === 'gb' ? { key: o.e, name: InvestStats.GBName(o) } : { key: o.p, name: InvestStats.PlayerName(o.p) };
+	},
+
+
 	/**
 	 * Rows of the table. order = natural order for the sizes, name otherwise.
 	 */
 	Rows: (list, group) => {
 		let groups = {};
 		for (let o of list) {
-			let size = InvestStats.Sizes.findIndex(s => o.fp <= s.max),
-				key = group === 'size' ? size : group === 'gb' ? o.e : o.p;
-			groups[key] = groups[key] || {
-				name: group === 'size' ? InvestStats.Sizes[size].name : group === 'gb' ? InvestStats.GBName(o) : InvestStats.PlayerName(o.p),
-				size: size, list: []
-			};
-			groups[key].list.push(o);
+			let g = InvestStats.GroupOf(o, group);
+			groups[g.key] = groups[g.key] || Object.assign(g, { list: [] });
+			groups[g.key].list.push(o);
 		}
-		return Object.values(groups).map(g => Object.assign({ name: g.name, order: group === 'size' ? g.size : g.name }, InvestStats.Sum(g.list)));
+		return Object.values(groups).map(g => Object.assign({ name: g.name, size: g.size, order: group === 'size' ? g.size : g.name }, InvestStats.Sum(g.list)));
 	},
 
 
@@ -105,14 +124,16 @@ let InvestStats = {
 		// right after the start the database is not open yet
 		if (typeof Tracking !== 'undefined' && !Tracking.db) setTimeout(InvestStats.Refresh, 3000);
 
-		let s = InvestStats.Load(),
-			from = s.days ? Date.now() - s.days * InvestStats.Day : 0;
-		$('#invest-stats').html(InvestStats.Html(d, all.filter(o => (o.date || 0) >= from), s));
+		let s = InvestStats.Load();
+		InvestChart.Destroy();
+		$('#invest-stats').html(InvestStats.Html(d, all, s));
+		if (s.view === 'chart') InvestChart.Draw(all, d, s, id);
 	},
 
 
-	Html: (d, list, s) => {
-		let t = key => FH.t('Boxes.InvestStats.' + key),
+	Html: (d, all, s) => {
+		let list = InvestStats.Filter(all, s),
+			t = key => FH.t('Boxes.InvestStats.' + key),
 			tip = key => FH.HTML.Tooltip(t(key)),
 			esc = FH.HTML.escapeHtml,
 			num = InvestStats.Num, signed = InvestStats.Signed, color = InvestStats.Color,
@@ -123,24 +144,35 @@ let InvestStats = {
 			wait = d.wait || [],
 			h = [];
 
-		let buttons = (attr, values, active, label) => `<span class="btn-group">${values.map(v =>
+		let buttons = (attr, values, active, label, title) => `<span class="btn-group"${title ? ` title="${FH.HTML.Tooltip(title)}"` : ''}>${values.map(v =>
 			`<button class="btn btn-slim${v === active ? ' btn-active' : ''}" data-${attr}="${v}">${label(v)}</button>`).join('')}</span>`;
 
+		// everything in one row: the box is often only 800 x 280
 		h.push(`<div class="is-bar dark-bg">`);
-		h.push(buttons('days', InvestStats.Periods, s.days, v => v ? fill('Days', { n: v }) : t('All')));
-		h.push(buttons('group', InvestStats.Groups, s.group, v => t('Group.' + v)));
-		h.push(`<small>${fill('Since', { date: moment(d.since).format('DD.MM.YYYY') })}</small>`);
+		h.push(buttons('days', InvestStats.Periods, s.days, v => v ? fill('Days', { n: v }) : t('All'), fill('Since', { date: moment(d.since).format('DD.MM.YYYY') })));
+		h.push(buttons('size', [-1].concat(InvestStats.Sizes.map((x, i) => i)), s.size, v => v < 0 ? t('AllSizes') : InvestStats.Sizes[v].name.replace(' FP', ''), t('SizeDesc')));
+		h.push(buttons('view', ['table', 'chart'], s.view, v => t('View.' + v)));
+		h.push(s.view === 'chart' ? InvestChart.Controls(s.chart) : buttons('group', InvestStats.Groups, s.group, v => t('Group.' + v)));
 		h.push(`</div>`);
 
+		if (s.view === 'chart') {
+			h.push(InvestChart.Html(s.chart, sum, open));
+			return h.join('');
+		}
+
+		let openTitle = fill('Open', { n: num(open.length), fp: num(InvestStats.Sum(open).fp), sureN: num(sure.n), sureFp: num(sure.fp), profit: signed(sure.profit) })
+			+ (wait.length ? ' · ' + fill('Wait', { n: num(wait.length), fp: num(InvestStats.Sum(wait).fp) }) : '') + '. ' + t('OpenDesc');
 		h.push(`<div class="is-head">
 			<span>${t('Stake')} <strong>${num(sum.fp)}</strong></span>
 			<span title="${tip('RewardDesc')}">${t('Reward')} <strong>${num(sum.rw)}</strong></span>
 			<span>${t('Profit')} <strong class="${color(sum.profit)}">${signed(sum.profit)}</strong></span>
 			<span title="${tip('ReturnDesc')}">${t('Return')} <strong class="${color(sum.profit)}">${sum.fp ? signed(sum.percent) + '%' : '–'}</strong></span>
+			<span class="is-open" title="${FH.HTML.Tooltip(openTitle)}">${t('Running')} <strong>${num(InvestStats.Sum(open).fp)}</strong> ⧗ <strong>${signed(sure.profit)}</strong></span>
 		</div>`);
-		h.push(`<div class="is-open" title="${tip('OpenDesc')}">${fill('Open', { n: num(open.length), fp: num(InvestStats.Sum(open).fp), sureN: num(sure.n), sureFp: num(sure.fp), profit: signed(sure.profit) })}${wait.length ? ' · ' + fill('Wait', { n: num(wait.length), fp: num(InvestStats.Sum(wait).fp) }) : ''}</div>`);
 
-		if (!list.length) {
+		// the table by size compares all sizes, the chosen one is marked
+		let rows = InvestStats.Rows(s.group === 'size' ? InvestStats.Filter(all, s, true) : list, s.group);
+		if (!rows.length) {
 			h.push(`<p class="text-center">${t('Empty')}</p>`);
 			return h.join('');
 		}
@@ -151,8 +183,8 @@ let InvestStats = {
 			h.push(`<th class="clickable${key === 'order' ? '' : ' text-right'}" data-sort="${key}">${label}${s.sort === key ? (s.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`);
 		}
 		h.push(`</tr></thead><tbody>`);
-		for (let r of InvestStats.Sort(InvestStats.Rows(list, s.group), s.sort, s.dir)) {
-			h.push(`<tr><td>${esc(r.name)}</td>
+		for (let r of InvestStats.Sort(rows, s.sort, s.dir)) {
+			h.push(`<tr${s.group === 'size' && r.size === s.size ? ' class="mark-row"' : ''}><td>${esc(r.name)}</td>
 				<td class="text-right">${num(r.n)}</td>
 				<td class="text-right">${num(r.fp)}</td>
 				<td class="text-right">${num(r.rw)}</td>
@@ -188,11 +220,14 @@ let InvestStats = {
 		FH.HTML.AddCssFile('investstats');
 		$('#invest-stats')
 			.on('click', '[data-days]', function () { InvestStats.Set({ days: Number(this.dataset.days) }); })
+			.on('click', '[data-size]', function () { InvestStats.Set({ size: Number(this.dataset.size) }); })
+			.on('click', '[data-view]', function () { InvestStats.Set({ view: this.dataset.view }); })
 			.on('click', '[data-group]', function () { InvestStats.Set({ group: this.dataset.group }); })
 			.on('click', '[data-sort]', function () {
 				let key = this.dataset.sort, s = InvestStats.Load();
 				InvestStats.Set({ sort: key, dir: s.sort === key ? -s.dir : key === 'order' ? 1 : -1 });
 			});
+		InvestChart.Bind($('#invest-stats'));
 		InvestStats.Refresh();
 	}
 };

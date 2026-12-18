@@ -3,22 +3,23 @@
  * Licensed under AGPL - See LICENSE.md for full license details.
  */
 
+/* three tabs must stay in one line in a narrow box */
+#InvestmentBody .investment-tabs > ul > li {
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+
 #invest-stats .is-bar,
 #invest-stats .is-head {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 4px 14px;
-	padding: 5px 8px;
+	gap: 3px 10px;
+	padding: 3px 8px;
 }
 
-#invest-stats .is-bar small {
+#invest-stats .is-head .is-open {
 	margin-left: auto;
-	opacity: 0.8;
-}
-
-#invest-stats .is-open {
-	padding: 0 8px 6px;
 	opacity: 0.85;
 }
 
@@ -48,4 +49,68 @@
 #invest-stats .is-table td:first-child {
 	padding-left: 8px;
 	text-align: left;
+}
+
+/* charts */
+#invest-stats .is-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	padding: 3px 8px 2px;
+	font-size: 11px;
+}
+
+#invest-stats .is-chip {
+	padding: 0 5px;
+	border: 1px solid var(--text-medium);
+	border-radius: 9px;
+	opacity: 0.55;
+	white-space: nowrap;
+	user-select: none;
+}
+
+#invest-stats .is-chip.on {
+	opacity: 1;
+	background: var(--black-30);
+}
+
+/* long names of GBs and players */
+#invest-stats .is-chip span {
+	display: inline-block;
+	max-width: 60px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+}
+
+#invest-stats .is-chip i {
+	display: inline-block;
+	width: 11px;
+	margin-right: 4px;
+	border-top: 3px solid currentColor;
+	vertical-align: middle;
+}
+
+#invest-stats .is-chip i.dashed {
+	border-top-style: dashed;
+}
+
+#invest-stats .is-panel {
+	position: relative;
+	padding: 0 8px;
+}
+
+/* unit in the free line above the plot */
+#invest-stats .is-panel > span {
+	position: absolute;
+	top: 0;
+	left: 72px;
+	font-size: 10px;
+	line-height: 13px;
+	opacity: 0.8;
+}
+
+#invest-stats .is-panel > div {
+	position: relative;
+	height: 95px;
 }
