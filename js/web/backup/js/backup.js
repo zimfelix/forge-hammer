@@ -3,12 +3,14 @@
  * Licensed under AGPL - See LICENSE.md for full license details.
  *
  * Fork module: backup of the hand-made data (friends compass categories and notes, investment marks and ticks,
- * activity observations, layouts, hotkeys). Three layers:
+ * activity observations, layouts, hotkeys) and of the arrangement of the interface (menu, language, box positions
+ * and sizes). Three layers:
  *  - mirror: copy in the extension's own storage, restored automatically when the site data is gone
  *  - file: Downloads/ForgeHammer-Backup/<world>-<date>.json, one per day, updated hourly when something changed
  *  - manual: save / restore a file (buttons in the friends compass settings)
  * If most categories and notes or most booked investments of the profit tracker are suddenly gone, mirror and file
- * keep the good state until the user decides.
+ * keep the good state until the user decides. After a fresh start (reinstalled, site data gone) the daily file gets
+ * a new name, so it never replaces the file of the earlier data.
  * Page side; the extension side is js/fork/backup-content.js and js/fork/backup-background.js.
  */
 
@@ -17,8 +19,12 @@ let Backup = {
 	Keys: [
 		'FriendsCompass', 'FriendsCompassSettings', 'FriendsCompassOrigin', 'FriendsCompassGuilds',
 		'InvestmentMarks', 'InvestmentChecks', 'InvestmentSettings', 'InvestmentSort', 'InvestmentFilter', 'InvestmentCompass',
-		'PlayerTrace', 'ProfitTracker', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig'
+		'PlayerTrace', 'ProfitTracker', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig',
+		'MenuSort', 'MenuHiddenItems', 'MenuLength', 'MenuBtnSize', 'SelectedMenu', 'user-language'
 	],
+	// last position and size of every box: <box id>Cords, <box id>Size
+	BoxKeys: /^[\w-]+(Cords|Size)$/,
+	StoragePrefix: 'Hammer.',
 	// without both of these the site data counts as lost
 	Essential: ['FriendsCompass', 'InvestmentMarks'],
 	LastMirror: null,
@@ -57,9 +63,25 @@ let Backup = {
 	Today: () => moment().format('YYYY-MM-DD'),
 
 
+	IsBackupKey: (key) => Backup.Keys.includes(key) || Backup.BoxKeys.test(key),
+
+
+	/**
+	 * Fixed keys plus the box positions and sizes that exist right now (sorted, so the order never looks like a change).
+	 */
+	AllKeys: () => {
+		let boxes = Object.keys(localStorage)
+			.filter(k => k.startsWith(Backup.StoragePrefix))
+			.map(k => k.slice(Backup.StoragePrefix.length))
+			.filter(k => Backup.BoxKeys.test(k) && !Backup.Keys.includes(k))
+			.sort();
+		return Backup.Keys.concat(boxes);
+	},
+
+
 	Collect: () => {
 		let data = {};
-		for (let k of Backup.Keys) {
+		for (let k of Backup.AllKeys()) {
 			let v = FH.Storage.getItem(k);
 			if (v !== null) data[k] = v;
 		}
@@ -228,13 +250,27 @@ let Backup = {
 			json = JSON.stringify(b.data);
 		if (last.startsWith(Backup.Today()) && json === Backup.LastFile) return;
 		Backup.LastFile = json;
-		Backup.Post({ type: 'download', json: JSON.stringify(b, null, 1), world: b.world, date: Backup.Today() });
+		Backup.Post({ type: 'download', json: JSON.stringify(b, null, 1), world: b.world, date: Backup.FileDate(last) });
+	},
+
+
+	/**
+	 * Date part of the file name. Without any earlier file in this site data the day may already have a file of the
+	 * lost data: the time is added for the rest of the day, so that file is not overwritten.
+	 */
+	FileDate: (last) => {
+		let name = FH.Storage.getItem('BackupFileName') || '';
+		if (!last && !name.startsWith(Backup.Today())) {
+			name = moment().format('YYYY-MM-DD-HHmm');
+			FH.Storage.setItem('BackupFileName', name);
+		}
+		return name.startsWith(Backup.Today()) ? name : Backup.Today();
 	},
 
 
 	Write: (data) => {
-		for (let k of Backup.Keys) {
-			if (typeof data[k] === 'string') FH.Storage.setItem(k, data[k]);
+		for (let k of Object.keys(data)) {
+			if (Backup.IsBackupKey(k) && typeof data[k] === 'string') FH.Storage.setItem(k, data[k]);
 		}
 	},
 

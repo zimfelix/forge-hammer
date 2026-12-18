@@ -947,7 +947,7 @@
   "Boxes.Backup.Title": "Back up data",
   "Boxes.Backup.Export": "Save (file)",
   "Boxes.Backup.Import": "Restore…",
-  "Boxes.Backup.Info": "Categories, notes, marks, ticks, layouts. Automatic: mirror inside the extension (restores itself when the site data is missing) and one file per day in Downloads/ForgeHammer-Backup, updated hourly when something changed.",
+  "Boxes.Backup.Info": "Categories, notes, marks, ticks, layouts, menu (order, hidden buttons), language, window positions. Automatic: mirror inside the extension (restores itself when the site data is missing) and one file per day in Downloads/ForgeHammer-Backup, updated hourly when something changed.",
   "Boxes.Backup.LastFile": "Last file: __date__.",
   "Boxes.Backup.Invalid": "Not a valid backup file.",
   "Boxes.Backup.Preview": "Backup __world__ from __date__ with __friends__ friends. Overwrites the current data and reloads the game.",
