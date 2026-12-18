@@ -498,10 +498,10 @@ let FriendsCompass = {
 
 
 	/**
-	 * "→ 28 + ⧗ 46 = 74/? · ← 4 · Σ 78/140": own requests (accepted + open) / limit, received ones, all together / maximum.
-	 * While the direction of a friend is unknown: "32 + ⧗ 46 · Σ 78/140 · hint".
+	 * "→ 28 + ⧗46 = 74/? · ← 4 · Σ 78/140": own requests (accepted + open) / limit, received ones, all together / maximum.
+	 * While the direction of a friend is unknown: "32 + ⧗46 · Σ 78/140 · hint".
 	 */
-	BuildCapacity: (friends, open, members) => {
+	BuildCapacity: (friends, open, members, since) => {
 		let r = FH.helper.str.Replacer,
 			o = FriendsCompass.Origin.Load(),
 			dir = { out: 0, in: 0 },
@@ -516,16 +516,18 @@ let FriendsCompass = {
 			sent = dir.out + open,
 			max = FriendsCompass.MaxFriends,
 			limit = FriendsCompass.SendLimit,
+			dot = '<i>·</i>',
 			sum = `Σ ${total}/${max}`,
 			text = known
-				? `→ ${dir.out} + ⧗ ${open} = ${sent}/${limit || '?'} · ← ${dir.in} · ${sum}`
-				: `${friends} + ⧗ ${open} · ${sum} · ${FH.t('Boxes.FriendsCompass.DirNoEvents')}`,
+				? [`→ ${dir.out} + ⧗${open} = ${sent}/${limit || '?'}`, `← ${dir.in}`, sum].join(dot)
+				: [`${friends} + ⧗${open}`, sum, FH.t('Boxes.FriendsCompass.DirNoEvents')].join(dot),
 			title = [
 				known ? r(FH.t('Boxes.FriendsCompass.CapacitySent'), { out: dir.out, open: open, sent: sent }) : '',
 				known ? r(FH.t('Boxes.FriendsCompass.CapacityReceived'), { in: dir.in }) : '',
 				r(FH.t('Boxes.FriendsCompass.CapacityTotal'), { friends: friends, open: open, sum: total, max: max, count: Math.max(max - total, 0) }),
 				limit ? '' : r(FH.t('Boxes.FriendsCompass.CapacityLimit'), { count: FriendsCompass.SendProven }),
-				o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { date: moment(o.from).format('DD.MM.YY HH:mm') }) : ''
+				o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { date: moment(o.from).format('DD.MM.YY HH:mm') }) : '',
+				since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(since).format('DD.MM.YYYY') : ''
 			].filter(Boolean).join('\n');
 		return `<span class="fc-cap${total < max && (!limit || sent < limit) ? '' : ' fc-cap-full'}" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
 	},
@@ -662,8 +664,7 @@ let FriendsCompass = {
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
 		h.push(`<div class="fc-summary">`);
 		h.push(FriendsCompass.BuildCatStats(members));
-		h.push(FriendsCompass.BuildCapacity(ranked.filter(p => !p.self).length, pendingList.length, members));
-		if (FriendsCompass.GetSetting('showSinceBar')) h.push(`<span class="fc-since">${data.since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(data.since).format('DD.MM.YYYY') : ''}</span>`);
+		h.push(FriendsCompass.BuildCapacity(ranked.filter(p => !p.self).length, pendingList.length, members, data.since));
 		h.push(`</div></div>`);
 		if (typeof Backup !== 'undefined') h.push(Backup.WarningHtml());
 
@@ -731,6 +732,8 @@ let FriendsCompass = {
 		// the removed list is about the date, so it always shows it
 		let showDate = FriendsCompass.Filter === 'removed' || FriendsCompass.GetSetting('showSinceCol');
 
+		let dateCls = 'fc-date' + (FriendsCompass.Filter === 'removed' ? ' fc-date-keep' : '');
+
 		let th = (col, cls, label, noArrow, title) => {
 			let arrow = !noArrow && sortCol === col ? `<span class="fc-arrow">${sortDir === 1 ? ' ▲' : ' ▼'}</span>` : '';
 			return `<th class="fc-sortable ${cls}" data-sort="${col}"${title ? ` title="${title}"` : ''}>${label}${arrow}</th>`;
@@ -738,16 +741,16 @@ let FriendsCompass = {
 
 		h.push(`<table class="foe-table fc-table"><thead><tr>
 			${th('rank', '', '#')}
-			${th('name', '', FH.t('Boxes.FriendsCompass.Player'))}
+			${th('name', 'fc-name', FH.t('Boxes.FriendsCompass.Player'))}
 			${th('activity', 'text-center', FH.t('Boxes.Investment.Activity.Short'), false, FH.t('Boxes.Investment.Activity.Desc'))}
-			${th('role', 'text-center', '👑', false, FH.t('Boxes.FriendsCompass.RoleDesc'))}
-			${th('grank', 'text-center', FH.t('Boxes.FriendsCompass.GuildRankShort'), false, FH.t('Boxes.FriendsCompass.GuildRankDesc'))}
-			${th('guild', '', FH.t('Boxes.FriendsCompass.Guild'))}
+			${th('role', 'text-center fc-role', '👑', false, FH.t('Boxes.FriendsCompass.RoleDesc'))}
+			${th('grank', 'text-center fc-grank', FH.t('Boxes.FriendsCompass.GuildRankShort'), false, FH.t('Boxes.FriendsCompass.GuildRankDesc'))}
+			${th('guild', 'fc-guild', FH.t('Boxes.FriendsCompass.Guild'))}
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
-			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'text-right', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
-			${showDate ? th('date', '', FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
+			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
+			${showDate ? th('date', dateCls, FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
 		</tr></thead><tbody>`);
 
 		let origin = FriendsCompass.Origin.Load(),
@@ -760,16 +763,16 @@ let FriendsCompass = {
 
 			h.push(`<tr id="fc-row-${p.id}" data-name="${esc(FriendsCompass.Normalize(p.name))}" class="fc-cat-${cat || 'open'}${p.pending ? ' fc-pending' : ''}">
 				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
-				<td>${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '', p.note)}</td>
+				<td class="fc-name">${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '', p.note)}</td>
 				${FriendsCompass.BuildActivityCell(p)}
 				${gc.role}
 				${gc.rank}
 				${gc.guild}
-				<td class="text-right" title="${FH.HTML.Format(p.score || 0)}">${FriendsCompass.ShortNumber(p.score)}</td>
+				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.ShortNumber(p.score)}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id]) : invest[p.id]) || ''}</td>
 				${profits ? ProfitTracker.Cells(profits[p.id]) : ''}
-				${showDate ? `<td class="fc-date"><small>${date ? moment(date).format('DD.MM.YY') : ''}</small></td>` : ''}
+				${showDate ? `<td class="${dateCls}" title="${date ? moment(date).format('DD.MM.YYYY HH:mm') : ''}"><small>${date ? moment(date).format(moment(date).isSame(moment(), 'year') ? 'DD.MM.' : 'DD.MM.YY') : ''}</small></td>` : ''}
 			</tr>`);
 		}
 
@@ -782,6 +785,7 @@ let FriendsCompass = {
 		let searchFocus = document.activeElement?.id === 'fc-search' ? document.activeElement.selectionStart : null;
 
 		$('#FriendsCompassBody').html(h.join(''));
+		FriendsCompass.FixHead();
 		FriendsCompass.Bind();
 		FriendsCompass.ApplySearch();
 
@@ -790,6 +794,20 @@ let FriendsCompass = {
 			el.focus();
 			el.setSelectionRange(searchFocus, searchFocus);
 		}
+	},
+
+
+	/**
+	 * The column heads stick right below the top bar, whose height changes when it wraps.
+	 */
+	FixHead: () => {
+		FriendsCompass.BarObserver?.disconnect();
+		let body = document.getElementById('FriendsCompassBody'),
+			bar = body?.querySelector('.fc-bar');
+		if (!bar) return;
+		// 1px overlap, else rows shine through at fractional heights
+		FriendsCompass.BarObserver = new ResizeObserver(() => body.style.setProperty('--fc-bar', (bar.offsetHeight - 1) + 'px'));
+		FriendsCompass.BarObserver.observe(bar);
 	},
 
 
@@ -868,7 +886,7 @@ let FriendsCompass = {
 	},
 
 
-	SettingsDefaults: { showSinceBar: 1, showSinceCol: 1, crownTopOnly: 1 },
+	SettingsDefaults: { showSinceCol: 1, crownTopOnly: 1 },
 
 
 	GetSetting: (key) => {
@@ -881,7 +899,6 @@ let FriendsCompass = {
 		let c = [],
 			box = (key, label) => `<input id="fc-set-${key}" type="checkbox"${FriendsCompass.GetSetting(key) ? ' checked="checked"' : ''} /> <label for="fc-set-${key}">${label}</label><br>`;
 
-		c.push(box('showSinceBar', FH.t('Boxes.FriendsCompass.Settings.SinceBar')));
 		c.push(box('showSinceCol', FH.t('Boxes.FriendsCompass.Settings.SinceCol')));
 		c.push(box('crownTopOnly', FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Settings.CrownTopOnly'), { top: FriendsCompass.Guilds.Highlight })));
 		c.push(`<hr /><p><button id="fc-export" class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button></p>`);

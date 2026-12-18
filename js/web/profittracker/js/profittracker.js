@@ -318,16 +318,24 @@ let ProfitTracker = {
 	 */
 	Cells: (s) => {
 		if (!s) return '<td></td><td></td><td></td>';
-		let num = n => FH.HTML.Format(n),
+		let num = n => n === 0 ? '0' : FH.HTML.Format(n),
 			signed = n => (n > 0 ? '+' : '') + num(n),
-			title = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.Tooltip'), {
-				n: s.n, fp: num(s.fp), profit: signed(s.profit), waitN: s.waitN, waitFp: num(s.waitFp),
-				openN: s.openN, openFp: num(s.openFp), openProfit: signed(s.openProfit), unsafeN: s.unsafeN
-			})),
+			line = (key, values) => FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.Tip.' + key), values),
+			title = FH.HTML.escapeHtml([
+				s.n ? line('Done', { n: s.n, fp: num(s.fp), profit: signed(s.profit) }) : '',
+				s.openN ? line('Open', { n: s.openN, fp: num(s.openFp), profit: signed(s.openProfit) }) + (s.unsafeN ? line('Unsafe', { n: s.unsafeN }) : '') : '',
+				s.waitN ? line('Wait', { n: s.waitN, fp: num(s.waitFp) }) : ''
+			].filter(Boolean).join('\n')),
 			hasSafe = s.openN > s.unsafeN,
-			percent = ProfitTracker.Return(s);
-		return `<td class="text-right fc-profit" title="${title}"><small>${num(ProfitTracker.Stake(s))}</small></td>
-			<td class="text-right fc-profit" title="${title}">${percent === null ? '' : s.fp ? signed(Math.round(percent)) + '%' : `<small>⧗${signed(Math.round(percent))}%</small>`}</td>
-			<td class="text-right fc-profit" title="${title}">${s.n ? `<b class="${s.profit < 0 ? 'error' : 'success'}">${signed(s.profit)}</b>` : ''}${hasSafe ? ` <small>⧗${signed(s.openProfit)}</small>` : ''}</td>`;
+			percent = ProfitTracker.Return(s),
+			// 1 FP stakes reach returns like 231200%: 231K%
+			short = n => Math.abs(n) >= 10000 ? signed(Math.round(n / 1000)) + 'K' : signed(Math.round(n)),
+			sum = n => Math.abs(n) >= 10000 ? short(n) : signed(n),
+			cell = (text, cls = 'text-right') => `<td class="${cls} fc-profit" title="${title}"><small>${text}</small></td>`;
+		// same look everywhere, only the running ones have the ⧗
+		return cell(num(ProfitTracker.Stake(s)))
+			+ cell(percent === null ? '' : (s.fp ? '' : '⧗') + short(percent) + '%')
+			// two slots, so the booked values and the running ones line up below each other
+			+ cell(`<span class="fc-booked">${s.n ? sum(s.profit) : ''}</span><span class="fc-running">${hasSafe ? '⧗' + sum(s.openProfit) : ''}</span>`, 'fc-gain');
 	}
 };
