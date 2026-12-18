@@ -524,7 +524,7 @@ let Investment = {
 
 
 	// protection against closing the list by accident: opened again within this time it still shows the same changes
-	LookGap: 10 * 60 * 1000,
+	LookGap: 5 * 60 * 1000,
 	OnlyChanged: false,
 	LookCount: 0,
 	// page compass: on after every start, switching it off only lasts until then

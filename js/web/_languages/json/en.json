@@ -984,7 +984,7 @@
   "Boxes.Investment.Look.Desc": "Show only GBs that changed since your last look (__date__, __ago__ ago), biggest change first.",
   "Boxes.Investment.Look.Diff": "Since __date__: +__all__ FP, __own__ of them yours",
   "Boxes.Investment.Look.Since": "since __time__",
-  "Boxes.Investment.Look.Note": "Protection against closing by accident: if you open the list again within 10 minutes, everything orange stays. Only after that a new look starts.",
+  "Boxes.Investment.Look.Note": "Protection against closing by accident: if you open the list again within 5 minutes, everything orange stays. Only after that a new look starts.",
   "Boxes.Investment.Look.Gone": "No longer in the list since __date__ (levelled up):",
   "Boxes.Investment.Filter.All": "All states",
   "Boxes.Investment.Filter.FP": "Invested:",
