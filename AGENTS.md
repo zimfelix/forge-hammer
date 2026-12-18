@@ -79,6 +79,12 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 **Im Spiel bestätigt (18.12.2026), jeweils ohne Neustart:** Annahme der eigenen Anfrage (⧗ −1, → +1, Summe gleich); neue Anfrage sofort mit Name, Punkten und Gilde; eigene Anfrage zurückziehen; erhaltene Anfrage annehmen (←); Kapazitätszeile.
 
+**Backup und Profit-Tracker, bestätigt (18.12.2026):**
+
+- Stündliche Tagesdatei: 01:51 → 02:51 aktualisiert, enthält `ProfitTracker`, Kopie in `~/Documents/ForgeHammer-Backup/` identisch.
+- Laufende Investments (⧗ und %): Anzeige bei einem Spieler mit 6 LGs gegen die Backup-Datei nachgerechnet, stimmt; nur „sichere“ zählen mit.
+- Schutz der Tracker-Summen (`55d14acab`): Kompass lädt normal, kein Fehlalarm. Die Warnung und das Wiederherstellen sind nur simuliert getestet (greift erst ab 5 verbuchten Investments).
+
 **Offene Tests:**
 
 - **Sendegrenze** (aktiv): weiter senden bis zur ersten Ablehnung mit anderer Meldung (Screenshot, Kompass-Zeile, Diagnose kopieren) oder bis über 100 gesendete.
