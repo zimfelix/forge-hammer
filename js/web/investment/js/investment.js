@@ -527,8 +527,8 @@ let Investment = {
 	LookGap: 5 * 60 * 1000,
 	OnlyChanged: false,
 	LookCount: 0,
-	// page compass: on after every start, switching it off only lasts until then
-	ShowCompass: true,
+	// page compass: off after every start, switching it on only lasts until then
+	ShowCompass: false,
 
 
 	/**
@@ -545,6 +545,7 @@ let Investment = {
 			cur[c.player.player_id + '_' + c.entity_id] = { level: c.level, p: c.current_progress, own: c.forge_points, player: c.player.name, gb: c.name };
 		}
 
+		Investment.AddNews(look, cur, now);
 		let moved = !look || now - look.start >= Investment.LookGap;
 		if (!look) {
 			// first time: what the box knew until now
@@ -561,6 +562,69 @@ let Investment = {
 		look.curAt = now;
 		FH.Storage.setItem('InvestmentLook', JSON.stringify(look));
 		return moved;
+	},
+
+
+	/**
+	 * GBs that left the list or reached the next level since the list was seen last. They stay as news until the player
+	 * checks them off: { player_entity_level: { player, gb, level, own, t } }, t = when it was noticed.
+	 */
+	AddNews: (look, cur, now) => {
+		if (!look?.cur) return;
+		// an empty answer while a lot is running is more likely an error than everything levelled at once
+		if (!Object.keys(cur).length && Object.keys(look.cur).length >= 5) return;
+
+		let saved = FH.Storage.getItem('InvestmentNews'),
+			news = JSON.parse(saved || '{}') || {},
+			// first time: also those the list has shown as gone so far
+			before = saved ? [look.cur] : [look.base, look.cur];
+		for (let list of before) {
+			for (let k in list) {
+				let old = list[k];
+				if (cur[k]?.level === old.level) continue;
+				news[k + '_' + (old.level || 0)] ||= { player: old.player, gb: old.gb, level: Number(old.level) || 0, own: old.own, t: now };
+			}
+		}
+		// still running after all
+		for (let k in cur) delete news[k + '_' + (cur[k].level || 0)];
+		FH.Storage.setItem('InvestmentNews', JSON.stringify(Object.fromEntries(Object.entries(news).slice(-200))));
+	},
+
+
+	/**
+	 * One line per finished GB above the table, newest first. With the result as soon as the profit tracker has booked it.
+	 */
+	ShowNews: () => {
+		$('#invest-news').remove();
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
+			booked = Object.fromEntries((typeof ProfitTracker !== 'undefined' && ProfitTracker.Load()?.done || []).map(o => [o.k, o])),
+			list = Object.entries(news).map(([k, n]) => ({ k: k, n: n, b: booked[k], t: booked[k]?.d || n.t })).sort((a, b) => b.t - a.t),
+			esc = FH.HTML.escapeHtml,
+			t = key => FH.t('Boxes.Investment.News.' + key);
+		if (!list.length) return;
+
+		let rows = list.map(({ k, n, b, t: time }) => {
+			let own = b ? b.fp : n.own,
+				profit = b ? b.rw - b.fp : 0,
+				result = b ? `${FH.HTML.Format(own)} → ${FH.HTML.Format(b.rw)} FP <b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>`
+					: `<span title="${esc(t('OpenDesc'))}">${FH.HTML.Format(own || 0)} → ?</span>`;
+			return `<div class="invest-news-row" data-key="${esc(k)}"><button class="btn btn-slim news-check" title="${esc(t('Check'))}">✓</button><small>${moment(time).format('DD.MM. HH:mm')}</small><span class="news-gb" title="${esc(n.player + ': ' + n.gb)}"><b>${esc(n.player)}</b> ${esc(n.gb)} <small>${n.level}→${n.level + 1}</small></span><span class="news-result">${result}</span></div>`;
+		});
+		$('#history-wrapper').prepend(`<div id="invest-news"><div class="invest-news-head"><span>${t('Title')} (${list.length})</span>${list.length > 1 ? `<button class="btn btn-slim news-all">✓ ${t('All')}</button>` : ''}</div><div class="invest-news-list">${rows.join('')}</div></div>`);
+
+		$('#invest-news').on('click', '.news-check', function () {
+			Investment.CheckNews([$(this).closest('.invest-news-row').attr('data-key')]);
+		}).on('click', '.news-all', () => Investment.CheckNews(list.map(e => e.k)));
+	},
+
+
+	CheckNews: (keys) => {
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
+			top = $('.invest-news-list').scrollTop();
+		for (let k of keys) delete news[k];
+		FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
+		Investment.ShowNews();
+		$('.invest-news-list').scrollTop(top);
 	},
 
 
@@ -597,12 +661,10 @@ let Investment = {
 
 
 	/**
-	 * Toggle for the changed ones and the GBs that left the list since the last look (levelled up).
+	 * Toggle for the changed ones and the news about finished GBs.
 	 */
 	ShowLook: (look) => {
-		let changed = $('#InvestmentTable tbody tr[data-grown]').filter(function () { return Number($(this).attr('data-grown')) > 0; }),
-			gone = look?.cur ? Object.keys(look.base).filter(k => !look.cur[k] || look.cur[k].level !== look.base[k].level).map(k => look.base[k]) : [],
-			since = look ? moment(look.baseAt).format(FH.t('DateTime')) : '';
+		let changed = $('#InvestmentTable tbody tr[data-grown]').filter(function () { return Number($(this).attr('data-grown')) > 0; });
 
 		Investment.LookCount = changed.length;
 		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).toggleClass('has-new', changed.length > 0);
@@ -614,9 +676,7 @@ let Investment = {
 			$('#InvestmentTable tbody').prepend(rows);
 		}
 
-		if (gone.length) {
-			$('#history-wrapper').prepend(`<div class="invest-gone">${FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Gone'), { date: since })} ${gone.map(g => `<span>${FH.HTML.escapeHtml(g.player)}: ${FH.HTML.escapeHtml(g.gb)}</span>`).join(', ')}</div>`);
-		}
+		Investment.ShowNews();
 	},
 
 

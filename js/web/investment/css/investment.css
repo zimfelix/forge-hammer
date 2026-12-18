@@ -129,13 +129,40 @@
 	font-weight: bold;
 }
 
-#InvestmentBody .invest-gone {
-	padding: 3px 8px;
+#invest-news {
+	padding: 2px 8px 4px;
+}
+
+#invest-news .invest-news-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
 	color: #ff9d2e;
 }
 
-#InvestmentBody .invest-gone span {
-	color: var(--text);
+#invest-news .invest-news-list {
+	max-height: 110px;
+	overflow-y: auto;
+}
+
+#invest-news .invest-news-row {
+	display: grid;
+	grid-template-columns: auto auto minmax(0, 1fr) auto;
+	gap: 8px;
+	align-items: center;
+	padding: 1px 0;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#invest-news .news-gb {
+	overflow: hidden;
+	text-align: left;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+#invest-news .btn {
+	padding: 0 6px;
 }
 
 #InvestmentBody table tbody td div.diff {
