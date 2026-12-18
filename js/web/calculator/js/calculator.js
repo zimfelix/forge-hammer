@@ -104,7 +104,8 @@ let Calculator = {
 
         // BuildingName could not be loaded from the BuildingInfo
 		let BuildingName = FH.Main.CityEntities[FH.Main.CurrentGB.Entity['cityentity_id']]['name'];
-		let Level = (FH.Main.CurrentGB.Entity.level || 0);
+		// a finished level opened in the game: show that one, not the current level
+		let Level = (FH.Main.CurrentGB.isPreviousLevel ? FH.Main.CurrentGB.FromLevel : FH.Main.CurrentGB.Entity.level) || 0;
 		let MaxLevel = (FH.Main.CurrentGB.Entity.max_level || 0);
 		let Tier = FH.Main.CurrentGB.Tier;
 
@@ -506,11 +507,28 @@ let Calculator = {
 	},
 
 
+	/**
+	 * Finished level: every place with its reward (like the current level: with the bonus chosen above), what was paid
+	 * there and the difference. The game only sends the places somebody took, the reward of the others comes from the
+	 * level table (GreatBuildings.Levels), their blueprints and medals are unknown.
+	 */
 	BuildTableForPrevLevel: () => {
-		let output = `<thead>
+		let gb = FH.Main.CurrentGB,
+			ownBoost = 1 + Parts.GetContributionBoost() / 100,
+			base = GreatBuildings.Levels[gb.Entity.cityentity_id] ? GreatBuildings.GetLevelRewards(gb.Entity.cityentity_id, gb.FromLevel) : [],
+			taken = {};
+
+		for (let entry of gb.Rankings) {
+			if (entry.player?.player_id === gb.Entity.player_id || !(entry.rank > 0)) continue;
+			taken[entry.rank] = entry;
+		}
+
+		let places = Math.max(base.length, ...Object.keys(taken).map(Number)),
+			output = `<thead>
 				<tr>
 				<th>#</th>
-				<th><span class="forgepoints" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.Commitment'))}"></span></th>
+				<th><span class="forgepoints" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.PrevReward'))}"></span></th>
+				<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.PrevPaidDesc'))}">${FH.t('Boxes.Calculator.PrevPaid')}</b></th>
 				<th><b title="${FH.t('Boxes.Calculator.Profit')}">+/-</b></th>
 				<th><span class="blueprint" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs'))}"></span></th>
 				<th><span class="medal" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.Meds'))}"></span></th>
@@ -518,22 +536,25 @@ let Calculator = {
 				</thead>
 			<tbody>`;
 
-			for (let entry of FH.Main.CurrentGB.Rankings) {
-				if (entry.player.player_id == FH.Main.CurrentGB.Entity.player_id) continue;
+		for (let place = 1; place <= places; place++) {
+			let entry = taken[place],
+				net = entry?.reward ? (entry.reward.strategy_point_amount || 0) : (base[place - 1] || 0),
+				reward = FH.Main.round(net * (100 + Calculator.ForderBonus) / 100),
+				paid = entry?.forge_points || 0,
+				diff = paid - reward,
+				blueprints = entry?.reward ? FH.Main.round(Parts.GetBlueprintReward(entry.reward) * ownBoost) : 0,
+				medals = entry?.reward?.resources?.medals ? FH.Main.round(entry.reward.resources.medals * ownBoost) : 0;
 
-				let fpToPayWithSelectedBonus = (FH.Main.round((100+Calculator.ForderBonus) * (entry.reward?.strategy_point_amount||0) / 100));
-				let paidFairly = (entry.forge_points - fpToPayWithSelectedBonus >= 0)
-				
-				output += `<tr class="text-center text-grey ${paidFairly ? '' : 'bg-red'}">
-					<td><b>${entry.rank}</b></td>
-					<td><b>${FH.HTML.Format(entry.forge_points)}</b></td>
-					<td><b class=" ${paidFairly ? '' : 'error'}">${entry.forge_points - fpToPayWithSelectedBonus}</b></td>
-					<td>${FH.HTML.Format(FH.Main.round(FH.Main.round(Parts.GetBlueprintReward(entry.reward) * (Parts.GetContributionBoost() + 100)) / 100))}</td>
-					<td><small>${FH.HTML.Format(FH.Main.round(entry.reward?.resources?.medals ? FH.Main.round(entry.reward.resources.medals * (Parts.GetContributionBoost() + 100)) / 100 : 0))}</small></td>
+			output += `<tr class="text-center ${entry ? (diff < 0 ? 'bg-red' : '') : 'text-grey'}">
+					<td>${place}</td>
+					<td><strong>${FH.HTML.Format(reward)}</strong></td>
+					<td>${FH.HTML.Format(paid)}</td>
+					<td>${entry ? `<strong class="${diff < 0 ? 'error' : 'success'}">${diff > 0 ? '+' : ''}${diff === 0 ? 0 : FH.HTML.Format(diff)}</strong>` : '-'}</td>
+					<td>${FH.HTML.Format(blueprints)}</td>
+					<td><small>${FH.HTML.Format(medals)}</small></td>
 				</tr>`;
-			}
-			output += `</tbody>`;
-		return output;
+		}
+		return output + `</tbody>`;
 	},
 
 
