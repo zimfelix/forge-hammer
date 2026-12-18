@@ -459,13 +459,15 @@ let QuestGuide = {
 
 	/**
 	 * Parts of a task that can be prepared: productions count when they are collected, so they can be started (and
-	 * left) before the quest comes. Aids only count during the quest, so they have to be kept.
-	 * @returns {{ type: 'make'|'aid', text: string }[]}
+	 * left) before the quest comes, the same goes for coins, supplies and goods to gather. Aids only count during the
+	 * quest, so they have to be kept.
+	 * @returns {{ type: 'make'|'gather'|'aid', text: string }[]}
 	 */
 	Prepare: (task) => String(task || '').split(/ & | \/ /).map(part => {
 		let aid = /motivi|polier|\baid\b|motivat|polish/i.test(part),
-			make = !aid && (/produzier|\bproduce\b/i.test(part) || (/produktion|production/i.test(part) && /fertig|abschlie|schlie(ß|ss)e|finish|complete/i.test(part)));
-		return (aid || make) && { type: aid ? 'aid' : 'make', text: part.trim().replace(/\.$/, '') };
+			make = !aid && (/produzier|\bproduce\b/i.test(part) || (/produktion|production/i.test(part) && /fertig|abschlie|schlie(ß|ss)e|finish|complete/i.test(part))),
+			gather = !aid && !make && /sammel|\bgather\b|\bcollect\b/i.test(part) && !/ereignis|incident|silber|silver/i.test(part);
+		return (aid || make || gather) && { type: aid ? 'aid' : make ? 'make' : 'gather', text: part.trim().replace(/\.$/, '') };
 	}).filter(Boolean),
 
 
@@ -477,7 +479,7 @@ let QuestGuide = {
 		return text.replace(/^(\p{L}+)mal\s+/iu, (all, word) => words[word.toLowerCase()] ? words[word.toLowerCase()] + '× ' : all)
 			.replace(/^(\d+)[- ]?mal\s+/i, '$1× ')
 			.replace(/^(.*?)\s*\bproduce\s+(.*?)\s+(\d+) times?\b/i, '$3× $2 ($1)').replace(/ \(\)/, '')
-			.replace(/\s+(produzieren|fertigstellen|abschließen)(?=\s|$)/i, '')
+			.replace(/\s+(produzieren|fertigstellen|abschließen|(ein)?sammeln)(?=[\s.]|$)/i, '').replace(/\b(gather|collect)\s+/i, '')
 			.replace(/\s+in (einer Produktionsstätte|Produktionsstätten|a production building)\b/i, '')
 			.trim();
 	},
@@ -532,7 +534,7 @@ let QuestGuide = {
 		let rows = list.map(row => {
 			let needs = row.needs.map(n => {
 				let time = n.type === 'make' ? QuestGuide.Duration(n.text) : '';
-				return `<span class="qg-${n.type}">${n.type === 'make' ? '🔨' : '👍'}${esc(QuestGuide.Brief(n.type === 'make' ? QuestGuide.Short(n.text) : n.text))}${time ? ` <b>${time}</b>` : ''}</span>`;
+				return `<span class="qg-${n.type}">${{ make: '🔨', gather: '🧺', aid: '👍' }[n.type]}${esc(QuestGuide.Brief(n.type === 'aid' ? n.text : QuestGuide.Short(n.text)))}${time ? ` <b>${time}</b>` : ''}</span>`;
 			}).join(' ');
 			let number = QuestGuide.Number(row.q),
 				when = row.steps === null ? t('InAge') : row.steps ? t('In', { steps: row.steps }) : t('InNow');

@@ -9846,151 +9846,6 @@
 			"number": 14
 		},
 		{
-			"de": null,
-			"en": "Better Fuel",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "100 Soy Proteins"
-			},
-			"task": {
-				"de": "",
-				"en": "Research Pressure Resistant Fuel"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-04-25"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Dangerous Planet",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "500 Medals"
-			},
-			"task": {
-				"de": "",
-				"en": "Build 5 Floating Shelters in your Venus Colony * Gather 1,350,000 Coins"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-14"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Data Entry 9X-K5-44s",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "750 Medals * 50 Herbal Snack"
-			},
-			"task": {
-				"de": "",
-				"en": "PROV Scout East Eos"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2022-06-04"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Data Entry A8-fq9-a1",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "100 Glowing Seaweed"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire West Aaromka"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-04-25"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Data Entry kL-b34-NO",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Random Reward * 750 Medals"
-			},
-			"task": {
-				"de": "",
-				"en": "Gather 120 Venus Carbon"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-16"
-			},
-			"diamonds": null,
-			"dice": 1,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
 			"de": "Der Beginn eines dunklen Zeitalters",
 			"en": "Dawn of a Dark Age",
 			"kind": "story",
@@ -10315,35 +10170,6 @@
 			"number": 4
 		},
 		{
-			"de": null,
-			"en": "Elysia Station (SAV)",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire the Elysia Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-12"
-			},
-			"diamonds": null,
-			"dice": 1,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
 			"de": "Erleichterung beim Volk",
 			"en": "Relief for the People",
 			"kind": "story",
@@ -10416,35 +10242,6 @@
 			"number": 20
 		},
 		{
-			"de": null,
-			"en": "Gen 1",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "50 Sugar Crystals"
-			},
-			"task": {
-				"de": "",
-				"en": "Pay 2,966,000 Coins -or- Pay 1,440,000 Supplies"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-04-17"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
 			"de": "Hol die Hexe",
 			"en": "Get The Witch",
 			"kind": "story",
@@ -10479,35 +10276,6 @@
 			],
 			"leads": [],
 			"number": 21
-		},
-		{
-			"de": null,
-			"en": "Increasd Production",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "750 Medals"
-			},
-			"task": {
-				"de": "",
-				"en": "Gather 50 Venus Carbon * Gather Goods 65 of any goods from Venus"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-10-24"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
 		},
 		{
 			"de": "Kundschaftet ihr Zuhause aus",
@@ -10546,35 +10314,6 @@
 			"number": 18
 		},
 		{
-			"de": null,
-			"en": "New Trend",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "100 Glowing Seaweed"
-			},
-			"task": {
-				"de": "",
-				"en": "Research Flexible Anchor Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-16"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
 			"de": "Noch ein Fluch",
 			"en": "Another Curse",
 			"kind": "story",
@@ -10611,151 +10350,6 @@
 			"number": 12
 		},
 		{
-			"de": null,
-			"en": "Parablex Station",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "750 Medals"
-			},
-			"task": {
-				"de": "",
-				"en": "PROV Scout the Parablex Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-12"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "People Are Happy",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "50 Herbal Snack"
-			},
-			"task": {
-				"de": "",
-				"en": "Research Flying Plants"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-16"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Plants",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "2,000 Medals"
-			},
-			"task": {
-				"de": "",
-				"en": "Build 1 Floating Garden in your main city"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-12"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Prototype (SAV)",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "100 Sugar Crystals"
-			},
-			"task": {
-				"de": "",
-				"en": "Research Biological Energy Conversion"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-16"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Quality Of Life",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "50 Soy Proteins"
-			},
-			"task": {
-				"de": "",
-				"en": "Research Rotation Equalizer"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-16"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
 			"de": "Reise nach Osten",
 			"en": "Passage to the East",
 			"kind": "story",
@@ -10790,64 +10384,6 @@
 			],
 			"leads": [],
 			"number": 10
-		},
-		{
-			"de": null,
-			"en": "Reveriar (SAV story quest)",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "50 Sugar Crystals"
-			},
-			"task": {
-				"de": "",
-				"en": "PROV Scout Reveriar"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-16"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Second Half",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "50 Forge Points"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire the Rune Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-12"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
 		},
 		{
 			"de": "Späher nach Sturmhohen",
@@ -10922,35 +10458,6 @@
 			"number": 13
 		},
 		{
-			"de": null,
-			"en": "This Needs To End",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "2,000 Medals"
-			},
-			"task": {
-				"de": "",
-				"en": "PROV Scout the Elysia Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-12"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
 			"de": "Und noch ein Fluch",
 			"en": "Yet Another Curse",
 			"kind": "story",
@@ -10987,35 +10494,6 @@
 			"number": 19
 		},
 		{
-			"de": null,
-			"en": "Venus Sky",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire the Colawe Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-12"
-			},
-			"diamonds": null,
-			"dice": 1,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
 			"de": "Volksfreund",
 			"en": "Krautpleaser",
 			"kind": "story",
@@ -11050,35 +10528,6 @@
 			],
 			"leads": [],
 			"number": 3
-		},
-		{
-			"de": null,
-			"en": "Wealth",
-			"kind": "story",
-			"eras": [
-				4
-			],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Gather 120 Venus Carbon * Gather 900,000 Supplies"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-12"
-			},
-			"diamonds": null,
-			"dice": 1,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
 		},
 		{
 			"de": "Zurück nach Pfefferberg",
@@ -75210,6 +74659,35 @@
 			"number": 44
 		},
 		{
+			"de": null,
+			"en": "Better Regulations",
+			"kind": "story",
+			"eras": [
+				18
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "20 Forge Points"
+			},
+			"task": {
+				"de": "",
+				"en": "SAM Mars Ownership Patents"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-05-29"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Das Richtige tun",
 			"en": null,
 			"kind": "story",
@@ -76139,6 +75617,35 @@
 			"number": 32
 		},
 		{
+			"de": null,
+			"en": "Legal Action, Good Distraction",
+			"kind": "story",
+			"eras": [
+				18
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "1 Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Coins Pay 20,000,000 Coins"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-05-25"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Leila Ruddebergers letzte Worte",
 			"en": null,
 			"kind": "story",
@@ -76274,6 +75781,64 @@
 			],
 			"leads": [],
 			"number": 43
+		},
+		{
+			"de": null,
+			"en": "Miserable Quarterly Reports",
+			"kind": "story",
+			"eras": [
+				18
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "1 Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Gather 250 of any good from Space Age Mars"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-05-27"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Mrs. Ruddeberger",
+			"kind": "story",
+			"eras": [
+				18
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "1 Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "SAM Anti-Gravitational Fields * Recruit 10 units"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-05-22"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Nachforschungen über die Zukunft anstellen",
@@ -76528,6 +76093,35 @@
 			],
 			"leads": [],
 			"number": 27
+		},
+		{
+			"de": null,
+			"en": "Two Fronts",
+			"kind": "story",
+			"eras": [
+				18
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "2 Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire Low Hacoon Valley * Acquire Everdoom"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-05-24"
+			},
+			"diamonds": null,
+			"dice": 2,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Verarbeitungs-Strategien",
@@ -84602,6 +84196,35 @@
 			"number": 27
 		},
 		{
+			"de": null,
+			"en": "Asteroid Belt Independence",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "50 Forge Points"
+			},
+			"task": {
+				"de": "",
+				"en": "Research Atmospheric Aerostats"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-14"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Astrea-Station (Quest)",
 			"en": "Astrea Station",
 			"kind": "story",
@@ -84710,6 +84333,64 @@
 			"number": 18
 		},
 		{
+			"de": null,
+			"en": "Better Fuel",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "100 Soy Proteins"
+			},
+			"task": {
+				"de": "",
+				"en": "Research Pressure Resistant Fuel"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-04-25"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Dangerous Planet",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "500 Medals"
+			},
+			"task": {
+				"de": "",
+				"en": "Build 5 Floating Shelters in your Venus Colony * Gather 1,350,000 Coins"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-14"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Das muss ein Ende haben",
 			"en": null,
 			"kind": "story",
@@ -84744,6 +84425,151 @@
 			],
 			"leads": [],
 			"number": 46
+		},
+		{
+			"de": null,
+			"en": "Data Entry 82-hU4 xX",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "1,500 Medals * 50 Forge Points"
+			},
+			"task": {
+				"de": "",
+				"en": "PROV Scout the Xi Outpost"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-20"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Data Entry 9X-K5-44s",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "750 Medals * 50 Herbal Snack"
+			},
+			"task": {
+				"de": "",
+				"en": "PROV Scout East Eos"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2022-06-04"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Data Entry A8-fq9-a1",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "100 Glowing Seaweed"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire West Aaromka"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-04-25"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Data Entry h2-mK7-p9",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Blueprint"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire Reveriar"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-20"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Data Entry kL-b34-NO",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Random Reward * 750 Medals"
+			},
+			"task": {
+				"de": "",
+				"en": "Gather 120 Venus Carbon"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-16"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Dateneintrag 0Y-T4-8b3",
@@ -85068,6 +84894,64 @@
 			"number": 40
 		},
 		{
+			"de": null,
+			"en": "Demand For Food",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire the Parablex Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-19"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Donation",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "100 Microgreen Supplement"
+			},
+			"task": {
+				"de": "",
+				"en": "Pay 3,559,200 Coins OR * Pay 1,728,000 Supplies"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-21"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Eine Menge Daten",
 			"en": "A Lot of Data",
 			"kind": "story",
@@ -85138,6 +85022,35 @@
 			],
 			"leads": [],
 			"number": 15
+		},
+		{
+			"de": null,
+			"en": "Elysia Station (SAV)",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire the Elysia Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-12"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Elysia-Station (Quest)",
@@ -85320,6 +85233,35 @@
 			"number": 7
 		},
 		{
+			"de": null,
+			"en": "Experienced",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "100 Soy Proteins"
+			},
+			"task": {
+				"de": "",
+				"en": "SAV Surface Observation Project * Venus Carbon Gather 550 Venus Carbon"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-27"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "GeN 1",
 			"en": "GeN 1",
 			"kind": "story",
@@ -85390,6 +85332,64 @@
 			],
 			"leads": [],
 			"number": 1
+		},
+		{
+			"de": null,
+			"en": "Gen 1",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "50 Sugar Crystals"
+			},
+			"task": {
+				"de": "",
+				"en": "Pay 2,966,000 Coins -or- Pay 1,440,000 Supplies"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-04-17"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Generous Appreciation",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "100 Herbal Snack"
+			},
+			"task": {
+				"de": "",
+				"en": "Pay 3,559,200 Coins OR * Pay 1,728,000 Supplies"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-27"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Gesundheitsprobleme",
@@ -85572,6 +85572,64 @@
 			"number": 29
 		},
 		{
+			"de": null,
+			"en": "Happy Family",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Build 3 Advanced Apartments in your Venus Colony * Venus Carbon Gather 120 Venus Carbon"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-21"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Increasd Production",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "750 Medals"
+			},
+			"task": {
+				"de": "",
+				"en": "Gather 50 Venus Carbon * Gather Goods 65 of any goods from Venus"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-10-24"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Innovationen",
 			"en": null,
 			"kind": "story",
@@ -85606,6 +85664,35 @@
 			],
 			"leads": [],
 			"number": 49
+		},
+		{
+			"de": null,
+			"en": "Innovations",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "150 Diamonds"
+			},
+			"task": {
+				"de": "",
+				"en": "SAV Directed Nature"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-10-11"
+			},
+			"diamonds": 150,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Lebensqualität",
@@ -85824,6 +85911,64 @@
 			"number": 37
 		},
 		{
+			"de": null,
+			"en": "New Trend",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "100 Glowing Seaweed"
+			},
+			"task": {
+				"de": "",
+				"en": "Research Flexible Anchor Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-16"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Parablex Station",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "750 Medals"
+			},
+			"task": {
+				"de": "",
+				"en": "PROV Scout the Parablex Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-12"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Parablex-Station (Quest)",
 			"en": null,
 			"kind": "story",
@@ -85860,6 +86005,35 @@
 			"number": 24
 		},
 		{
+			"de": null,
+			"en": "People Are Happy",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "50 Herbal Snack"
+			},
+			"task": {
+				"de": "",
+				"en": "Research Flying Plants"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-16"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Pflanzen",
 			"en": null,
 			"kind": "story",
@@ -85894,6 +86068,64 @@
 			],
 			"leads": [],
 			"number": 35
+		},
+		{
+			"de": null,
+			"en": "Plants",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "2,000 Medals"
+			},
+			"task": {
+				"de": "",
+				"en": "Build 1 Floating Garden in your main city"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-12"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Power Dragon (SAV)",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire the Erebrys Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-27"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Powerdrache (Quest)",
@@ -85968,6 +86200,64 @@
 			"number": 42
 		},
 		{
+			"de": null,
+			"en": "Prototype (SAV)",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "100 Sugar Crystals"
+			},
+			"task": {
+				"de": "",
+				"en": "Research Biological Energy Conversion"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-16"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Quality Of Life",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "50 Soy Proteins"
+			},
+			"task": {
+				"de": "",
+				"en": "Research Rotation Equalizer"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-16"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Raumschiffe",
 			"en": "Spaceships",
 			"kind": "story",
@@ -86038,6 +86328,93 @@
 			],
 			"leads": [],
 			"number": 32
+		},
+		{
+			"de": null,
+			"en": "Reveriar (SAV story quest)",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "50 Sugar Crystals"
+			},
+			"task": {
+				"de": "",
+				"en": "PROV Scout Reveriar"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-16"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Safe Production Chain",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "200 Asteroid Ice"
+			},
+			"task": {
+				"de": "",
+				"en": "Research Asteroid Goods Synthesizing I OR * Research Asteroid Goods Synthesizing II"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-14"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Second Half",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "50 Forge Points"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire the Rune Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-12"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Sichere Produktionskette",
@@ -86112,6 +86489,35 @@
 			"number": 39
 		},
 		{
+			"de": null,
+			"en": "This Needs To End",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "2,000 Medals"
+			},
+			"task": {
+				"de": "",
+				"en": "PROV Scout the Elysia Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-12"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
 			"de": "Unbekannte Gebäude",
 			"en": null,
 			"kind": "story",
@@ -86146,6 +86552,64 @@
 			],
 			"leads": [],
 			"number": 2
+		},
+		{
+			"de": null,
+			"en": "Unknown Buildings",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "1 Blueprint"
+			},
+			"task": {
+				"de": "",
+				"en": "PROV Reach the Venus map"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-09-14"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
+		},
+		{
+			"de": null,
+			"en": "Venus Sky",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Acquire the Colawe Station"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-12"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Venus-Kohlenstoff (Haupt-Quest)",
@@ -86254,6 +86718,35 @@
 			],
 			"leads": [],
 			"number": 14
+		},
+		{
+			"de": null,
+			"en": "Wealth",
+			"kind": "story",
+			"eras": [
+				20
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "Random Reward"
+			},
+			"task": {
+				"de": "",
+				"en": "Gather 120 Venus Carbon * Gather 900,000 Supplies"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2021-05-12"
+			},
+			"diamonds": null,
+			"dice": 1,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": []
 		},
 		{
 			"de": "Wohlstand",
@@ -92509,6 +93002,36 @@
 		},
 		{
 			"de": null,
+			"en": "Titan",
+			"kind": "story",
+			"eras": [
+				22
+			],
+			"abort": false,
+			"reward": {
+				"de": "",
+				"en": "50 Forge Points"
+			},
+			"task": {
+				"de": "",
+				"en": "SAT Anomalous Chemicals"
+			},
+			"next": [],
+			"prev": [],
+			"date": {
+				"de": null,
+				"en": "2023-11-26"
+			},
+			"diamonds": null,
+			"dice": 0,
+			"conflict": false,
+			"known": true,
+			"follow": [],
+			"leads": [],
+			"number": 1
+		},
+		{
+			"de": null,
 			"en": "A Minion Of Loki Or A Friend?",
 			"kind": null,
 			"eras": [],
@@ -96289,33 +96812,6 @@
 		},
 		{
 			"de": null,
-			"en": "Asteroid Belt Independence",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "50 Forge Points"
-			},
-			"task": {
-				"de": "",
-				"en": "Research Atmospheric Aerostats"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2021-05-14"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
 			"en": "Asteroid Ice",
 			"kind": "story",
 			"eras": [],
@@ -96387,33 +96883,6 @@
 			"date": {
 				"de": null,
 				"en": "2020-06-11"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Better Regulations",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "20 Forge Points"
-			},
-			"task": {
-				"de": "",
-				"en": "SAM Mars Ownership Patents"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-05-29"
 			},
 			"diamonds": null,
 			"dice": 0,
@@ -97045,60 +97514,6 @@
 		},
 		{
 			"de": null,
-			"en": "Data Entry 82-hU4 xX",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "1,500 Medals * 50 Forge Points"
-			},
-			"task": {
-				"de": "",
-				"en": "PROV Scout the Xi Outpost"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-20"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Data Entry h2-mK7-p9",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Blueprint"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire Reveriar"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-20"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
 			"en": "Data Speed",
 			"kind": "story",
 			"eras": [],
@@ -97197,33 +97612,6 @@
 			"date": {
 				"de": null,
 				"en": "2020-12-09"
-			},
-			"diamonds": null,
-			"dice": 1,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Demand For Food",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire the Parablex Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-19"
 			},
 			"diamonds": null,
 			"dice": 1,
@@ -97369,33 +97757,6 @@
 		},
 		{
 			"de": null,
-			"en": "Donation",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "100 Microgreen Supplement"
-			},
-			"task": {
-				"de": "",
-				"en": "Pay 3,559,200 Coins OR * Pay 1,728,000 Supplies"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-21"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
 			"en": "Earth And Mars, Together",
 			"kind": "story",
 			"eras": [],
@@ -97521,33 +97882,6 @@
 			"date": {
 				"de": null,
 				"en": "2020-06-12"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Experienced",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "100 Soy Proteins"
-			},
-			"task": {
-				"de": "",
-				"en": "SAV Surface Observation Project * Venus Carbon Gather 550 Venus Carbon"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-27"
 			},
 			"diamonds": null,
 			"dice": 0,
@@ -97828,33 +98162,6 @@
 		},
 		{
 			"de": null,
-			"en": "Generous Appreciation",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "100 Herbal Snack"
-			},
-			"task": {
-				"de": "",
-				"en": "Pay 3,559,200 Coins OR * Pay 1,728,000 Supplies"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-27"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
 			"en": "Get Okahe (alternative 2)",
 			"kind": "story",
 			"eras": [],
@@ -97983,33 +98290,6 @@
 			},
 			"diamonds": null,
 			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Happy Family",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Build 3 Advanced Apartments in your Venus Colony * Venus Carbon Gather 120 Venus Carbon"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-21"
-			},
-			"diamonds": null,
-			"dice": 1,
 			"conflict": false,
 			"known": true,
 			"follow": [],
@@ -98368,33 +98648,6 @@
 		},
 		{
 			"de": null,
-			"en": "Innovations",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "150 Diamonds"
-			},
-			"task": {
-				"de": "",
-				"en": "SAV Directed Nature"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-10-11"
-			},
-			"diamonds": 150,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
 			"en": "Interference (Oceanic Future)",
 			"kind": "story",
 			"eras": [],
@@ -98550,33 +98803,6 @@
 			},
 			"diamonds": null,
 			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Legal Action, Good Distraction",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "1 Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Coins Pay 20,000,000 Coins"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-05-25"
-			},
-			"diamonds": null,
-			"dice": 1,
 			"conflict": false,
 			"known": true,
 			"follow": [],
@@ -99070,33 +99296,6 @@
 		},
 		{
 			"de": null,
-			"en": "Miserable Quarterly Reports",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "1 Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Gather 250 of any good from Space Age Mars"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-05-27"
-			},
-			"diamonds": null,
-			"dice": 1,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
 			"en": "Mixed Messages",
 			"kind": "story",
 			"eras": [],
@@ -99441,33 +99640,6 @@
 			},
 			"diamonds": null,
 			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Mrs. Ruddeberger",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "1 Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "SAM Anti-Gravitational Fields * Recruit 10 units"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-05-22"
-			},
-			"diamonds": null,
-			"dice": 1,
 			"conflict": false,
 			"known": true,
 			"follow": [],
@@ -99954,33 +100126,6 @@
 			},
 			"diamonds": null,
 			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Power Dragon (SAV)",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire the Erebrys Station"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-27"
-			},
-			"diamonds": null,
-			"dice": 1,
 			"conflict": false,
 			"known": true,
 			"follow": [],
@@ -100680,33 +100825,6 @@
 			"date": {
 				"de": null,
 				"en": "2024-02-10"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Safe Production Chain",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "200 Asteroid Ice"
-			},
-			"task": {
-				"de": "",
-				"en": "Research Asteroid Goods Synthesizing I OR * Research Asteroid Goods Synthesizing II"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-14"
 			},
 			"diamonds": null,
 			"dice": 0,
@@ -101608,33 +101726,6 @@
 		},
 		{
 			"de": null,
-			"en": "Titan",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "50 Forge Points"
-			},
-			"task": {
-				"de": "",
-				"en": "SAT Anomalous Chemicals"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-11-26"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
 			"en": "Tools",
 			"kind": "story",
 			"eras": [],
@@ -101787,60 +101878,6 @@
 			"date": {
 				"de": null,
 				"en": "2023-07-15"
-			},
-			"diamonds": null,
-			"dice": 0,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Two Fronts",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "2 Random Reward"
-			},
-			"task": {
-				"de": "",
-				"en": "Acquire Low Hacoon Valley * Acquire Everdoom"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-05-24"
-			},
-			"diamonds": null,
-			"dice": 2,
-			"conflict": false,
-			"known": true,
-			"follow": [],
-			"leads": []
-		},
-		{
-			"de": null,
-			"en": "Unknown Buildings",
-			"kind": "story",
-			"eras": [],
-			"abort": false,
-			"reward": {
-				"de": "",
-				"en": "1 Blueprint"
-			},
-			"task": {
-				"de": "",
-				"en": "PROV Reach the Venus map"
-			},
-			"next": [],
-			"prev": [],
-			"date": {
-				"de": null,
-				"en": "2023-09-14"
 			},
 			"diamonds": null,
 			"dice": 0,

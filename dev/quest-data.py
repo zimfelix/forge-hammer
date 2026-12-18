@@ -209,6 +209,9 @@ def series(title):
 
 def collect(cache):
     de, en = load("de", "Vorlage:Infobox Quest", cache), load("en", "Template:Quest", cache)
+    # notes for authors name an age as an example: "include the navbox, e.g. {{EMA Side Quests}}"
+    for page in [*de.values(), *en.values()]:
+        page["text"] = re.sub(r"<!--.*?-->", "", page["text"], flags=re.S)
     english = {}
     for title, page in en.items():
         f = fields(page["text"], "{{Quest")
@@ -216,7 +219,7 @@ def collect(cache):
             continue
         reward = " & ".join(x for x in (plain(f.get("Reward", "")), "hidden: " + plain(f["HiddenReward"]) if f.get("HiddenReward") else "") if x)
         ages = {i + 1 for i, e in enumerate(ERAS_EN) if re.search(r"\{\{" + e + r" (?:Side|Story|Bonus) ?Quests", page["text"])}
-        ages |= {i + 1 for i, e in enumerate(ERAS_EN_LONG) if f"[[Category:{e} Quests" in page["text"] or f"[[Category:{e} Story" in page["text"]}
+        ages |= {i + 1 for i, e in enumerate(ERAS_EN_LONG) if f"[[Category:{e} Quests" in page["text"] or f"[[Category:{e} Story" in page["text"] or f"[[Category:{e}]]" in page["text"]}
         kind = next((k for name, k in KINDS_EN.items() if name in f.get("Category", "") or f"[[Category:{name}" in page["text"]), None)
         link = re.search(r"\[\[de:([^\]]+)\]\]", page["text"])
         english[title] = {"reward": reward, "eras": ages, "kind": kind, "task": plain(f.get("Required", "")), "date": page["date"],
