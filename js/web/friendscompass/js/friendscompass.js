@@ -787,13 +787,13 @@ let FriendsCompass = {
 
 
 	/**
-	 * → sent by the user, ← received, nothing if unknown.
+	 * Only received requests get an arrow (←), so they stand out. Sent ones keep an empty place with the tooltip, unknown ones get nothing.
 	 */
 	BuildDir: (o, p) => {
 		let dir = FriendsCompass.Origin.Get(o, p);
 		if (!dir) return '';
 		let title = FH.t('Boxes.FriendsCompass.Dir.' + dir) + (dir === 'out' ? ' · ' + moment(o.acc[p.id]).format('DD.MM.YY HH:mm') : '');
-		return `<span class="fc-dir fc-dir-${dir}" title="${FH.HTML.escapeHtml(title)}">${dir === 'out' ? '→' : '←'}</span>`;
+		return `<span class="fc-dir fc-dir-${dir}" title="${FH.HTML.escapeHtml(title)}">${dir === 'in' ? '←' : '&nbsp;'}</span>`;
 	},
 
 

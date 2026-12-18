@@ -446,6 +446,7 @@
 
 #FriendsCompassBody .fc-dir-in {
 	color: var(--text-success, #7ec27e);
+	opacity: 1;
 }
 
 #FriendsCompassBody .fc-table td.fc-grank {
