@@ -1,0 +1,30 @@
+/* Fork module: additions to the recurring quests box */
+div#RecurringQuestsBox {
+	width: 430px;
+}
+
+#RecurringQuestsBoxBody .qg-summary {
+	padding: 6px 8px;
+}
+
+#RecurringQuestsBoxBody .qg-summary p {
+	margin: 0 0 3px;
+}
+
+#RecurringQuestsBoxBody .qg-way {
+	color: var(--text-highlight);
+	font-weight: bold;
+}
+
+#recurringTable .qg-num {
+	width: 34px;
+	text-align: center;
+}
+
+#recurringTable tr.qg-active td {
+	background: rgba(70, 130, 220, 0.28);
+}
+
+#recurringTable tr.qg-next td {
+	background: rgba(70, 170, 70, 0.28);
+}
