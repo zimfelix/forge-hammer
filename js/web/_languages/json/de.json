@@ -977,7 +977,7 @@
   "Boxes.Investment.Compass.Empty": "Liste im Spiel einmal öffnen (Rathaus → Legendäre Bauwerke)",
   "Boxes.Investment.Filter.Search": "Spieler oder LG …",
   "Boxes.Investment.Position.Desc": "Position in der Spielliste: Seite/Zeile (Stand: letztes Öffnen der Liste im Rathaus)",
-  "Boxes.Investment.Status.Desc": "sicher: deine FP ≥ Rest-FP, niemand kann dich mehr überholen<br>unsicher: du kannst noch überholt werden<br>Minus: sicher, aber Belohnung kleiner als Einsatz",
+  "Boxes.Investment.Status.Desc": "sicher: deine FP ≥ Rest-FP. Überholen kann dich höchstens noch, wer hier schon FP drin hat (der FP-Rechner zeigt es)<br>unsicher: du kannst noch überholt werden<br>Minus: sicher, aber Belohnung kleiner als Einsatz",
   "Boxes.Investment.Status.Loss": "Minus",
   "Boxes.Investment.Status.Safe": "sicher",
   "Boxes.Investment.Status.Title": "Status",

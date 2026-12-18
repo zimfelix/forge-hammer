@@ -979,7 +979,7 @@
   "Boxes.Investment.Compass.Empty": "Open the list in the game once (Town Hall → Great Buildings)",
   "Boxes.Investment.Filter.Search": "Player or GB …",
   "Boxes.Investment.Position.Desc": "Position in the in-game list: page/row (as of the last time you opened the list)",
-  "Boxes.Investment.Status.Desc": "safe: your FP ≥ remaining FP, nobody can overtake you<br>unsafe: you can still be overtaken<br>loss: safe, but reward lower than investment",
+  "Boxes.Investment.Status.Desc": "safe: your FP ≥ remaining FP. Only players who already have FP in here might still overtake you (the FP calculator shows it)<br>unsafe: you can still be overtaken<br>loss: safe, but reward lower than investment",
   "Boxes.Investment.Status.Loss": "loss",
   "Boxes.Investment.Status.Safe": "safe",
   "Boxes.Investment.Status.Title": "State",
