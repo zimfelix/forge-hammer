@@ -23,7 +23,9 @@ FH.proxy.addHandler('GreatBuildingsService', (data) => {
 		Investment.Data = data['responseData'];
 		Investment.SavePositions(Investment.Data);
 
-		Investment.UpdateData(Investment.Data, true).then((e) => {
+		Investment.SeeList(Investment.Data).then((moved) => Investment.UpdateData(Investment.Data, true).then(() => moved)).then((moved) => {
+			// nothing new, but the orange parts of the last look have to go
+			if (moved && $('#Investment').length !== 0) Investment.Show();
 		if (Settings.GetSetting('ShowInvestments') && (+FH.Main.getCurrentDate() - Investment.RequestBlockTime) > 2000) {
 				Investment.BuildBox(true);
 			}
@@ -280,6 +282,7 @@ let Investment = {
 		let data = CurrentGB;
 		let positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}');
 		let marks = Investment.GetMarks();
+		let look = Investment.GetLook();
 
 		for (let x = 0; x < data.length; x++) {
 			const contribution = data[x];
@@ -323,10 +326,13 @@ let Investment = {
 				}
 			}
 
-			if (contribution['increase'] === 0) {
+			// since the last look, not the last increase ever seen
+			let grown = Investment.GetGrowth(look, contribution),
+				grownWidth = grown.all / contribution['max_progress'] * 100;
+			if (grown.all === 0) {
 				DiffText = 0;
 			} else {
-				DiffText = '+' + contribution['increase'];
+				DiffText = '+' + grown.all;
 				DiffClass = 'success';
 			}
 
@@ -345,7 +351,7 @@ let Investment = {
 			let searchBase = FH.HTML.escapeHtml((contribution['playerName'] + ' ' + contribution['gbname']).toLowerCase());
 			let searchText = searchBase + ' ' + FH.HTML.escapeHtml((mark.note || '').toLowerCase());
 
-			h.push(`<tr id="invhist${x}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-detail='${JSON.stringify(history)}' class="${hasFpHistoryClass}${newerClass}${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
+			h.push(`<tr id="invhist${x}" data-grown="${grown.all}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-detail='${JSON.stringify(history)}' class="${hasFpHistoryClass}${newerClass}${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
 				${Investment.BuildPositionCell(positions[contribution.playerId + '_' + contribution.entity_id])}
 				<td class="case-sensitive${isFriend}${isGuildmate}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
 				${Investment.BuildPlayerCell(contribution['playerId'], contribution['playerName'], contribution['Avatar'])}
@@ -365,10 +371,10 @@ let Investment = {
 				h.push(`<td class="is-numeric invest-tooltip" data-number="${increaseSort}">${increaseDate}</td>`);
 			}
 
-			h.push(`<td class="is-number progress" data-number="${progressWidth}"><div class="progbar" style="width: ${progressWidth}%"></div> ${contribution['current_progress']} / ${contribution['max_progress']}`);
+			h.push(`<td class="is-number progress" data-number="${progressWidth}"><div class="progbar" style="width: ${progressWidth - grownWidth}%"></div>${grown.all ? `<div class="progbar progbar-new" style="left: ${progressWidth - grownWidth}%; width: ${grownWidth}%"></div>` : ''} ${contribution['current_progress']} / ${contribution['max_progress']}`);
 
 			if (DiffText !== 0) {
-				h.push(`<div class="diff ${DiffClass}">${DiffText}</div></td>`);
+				h.push(`<div class="diff ${DiffClass}" title="${FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Diff'), { date: moment(look.baseAt).format(FH.t('DateTime')), all: grown.all, own: grown.own })}">${DiffText}</div>`);
 			}
 
 			h.push(`</td>`);
@@ -420,6 +426,7 @@ let Investment = {
 
 			$('#InvestmentTable').tableSorter();
 			Investment.KeepSort();
+			Investment.ShowLook(look);
 			Investment.ApplyFilter();
 			Investment.RenderCompass();
 
@@ -516,6 +523,98 @@ let Investment = {
 	},
 
 
+	// opening the list again within this time still shows the same changes
+	LookGap: 30 * 60 * 1000,
+	OnlyChanged: false,
+
+
+	/**
+	 * Changes since the last look: base = state of the list at the previous look (the bars show what came on top in
+	 * orange), cur = latest state, becomes the base once a new look starts.
+	 * @returns {Promise<boolean>} true if a new look started
+	 */
+	SeeList: async (list) => {
+		let look = JSON.parse(FH.Storage.getItem('InvestmentLook') || 'null'),
+			now = Date.now(),
+			cur = {};
+		for (let c of list) {
+			if (c.player.player_id === FH.Player.ID || c.forge_points === undefined) continue;
+			cur[c.player.player_id + '_' + c.entity_id] = { level: c.level, p: c.current_progress, own: c.forge_points, player: c.player.name, gb: c.name };
+		}
+
+		let moved = !look || now - look.start >= Investment.LookGap;
+		if (!look) {
+			// first time: what the box knew until now
+			let base = {}, settings = JSON.parse(FH.Storage.getItem('InvestmentSettings') || '{}');
+			for (let g of await IndexDB.db.investhistory.toArray()) base[g.playerId + '_' + g.entity_id] = { level: g.level, p: g.current_progress, own: g.currentFp, player: g.playerName, gb: g.gbname };
+			look = { base: base, baseAt: settings.lastupdate ? +new Date(settings.lastupdate) : now, start: now };
+		}
+		else if (moved) {
+			look.base = look.cur;
+			look.baseAt = look.curAt;
+			look.start = now;
+		}
+		look.cur = cur;
+		look.curAt = now;
+		FH.Storage.setItem('InvestmentLook', JSON.stringify(look));
+		return moved;
+	},
+
+
+	GetLook: () => JSON.parse(FH.Storage.getItem('InvestmentLook') || 'null'),
+
+
+	/**
+	 * FP added since the last look, all = by everyone, own = by the player. New investments have no earlier state.
+	 */
+	GetGrowth: (look, contribution) => {
+		let old = look?.base?.[contribution.playerId + '_' + contribution.entity_id];
+		if (!old || old.level !== contribution.level) return { all: 0, own: 0 };
+		return { all: Math.max(contribution.current_progress - old.p, 0), own: Math.max(contribution.currentFp - old.own, 0) };
+	},
+
+
+	/**
+	 * Time of the look the orange parts are compared with, and how long ago it was.
+	 */
+	ShowLookTime: () => {
+		let $time = $('#invest-look-time');
+		if (!$time.length) return;
+		let look = Investment.GetLook();
+		if (!look) return $time.text('');
+
+		let minutes = Math.max(Math.floor((Date.now() - look.baseAt) / 60000), 0),
+			hours = Math.floor(minutes / 60),
+			ago = hours >= 48 ? Math.floor(hours / 24) + ' d' : hours ? `${hours} h ${minutes % 60} min` : minutes + ' min';
+		$time.text(FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Since'), { time: moment(look.baseAt).format(hours >= 20 ? 'DD.MM. HH:mm' : 'HH:mm'), ago: ago }));
+	},
+
+
+	/**
+	 * Toggle for the changed ones and the GBs that left the list since the last look (levelled up).
+	 */
+	ShowLook: (look) => {
+		let changed = $('#InvestmentTable tbody tr[data-grown]').filter(function () { return Number($(this).attr('data-grown')) > 0; }),
+			gone = look?.cur ? Object.keys(look.base).filter(k => !look.cur[k] || look.cur[k].level !== look.base[k].level).map(k => look.base[k]) : [],
+			since = look ? moment(look.baseAt).format(FH.t('DateTime')) : '';
+
+		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).attr('title', FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Desc'), { date: since }))
+			.text(`${FH.t('Boxes.Investment.Look.Changed')} (${changed.length})`);
+
+		Investment.ShowLookTime();
+
+		// biggest change first
+		if (Investment.OnlyChanged) {
+			let rows = changed.toArray().sort((a, b) => Number($(b).attr('data-grown')) - Number($(a).attr('data-grown')));
+			$('#InvestmentTable tbody').prepend(rows);
+		}
+
+		if (gone.length) {
+			$('#history-wrapper').prepend(`<div class="invest-gone">${FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Gone'), { date: since })} ${gone.map(g => `<span>${FH.HTML.escapeHtml(g.player)}: ${FH.HTML.escapeHtml(g.gb)}</span>`).join(', ')}</div>`);
+		}
+	},
+
+
 	/**
 	 * Remembers the order of the in-game list (10 rows per page) from the server response.
 	 */
@@ -554,6 +653,8 @@ let Investment = {
 				${option('loss', 'Boxes.Investment.Status.Loss')}
 			</select>
 			<button id="invest-compass-toggle" class="btn${FH.Storage.getItem('InvestmentCompass') === '1' ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
+			<button id="invest-look" class="btn"></button>
+			<span id="invest-look-time"></span>
 			<button id="invest-check-reset" class="btn" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.ResetDesc'))}">✓↺</button>
 			<select id="invest-filter-mark">
 				${markOption('all', 'Boxes.Investment.Filter.MarkAll')}
@@ -583,6 +684,11 @@ let Investment = {
 			Investment.ApplyFilter();
 		});
 
+		$('#invest-look').on('click', () => {
+			Investment.OnlyChanged = !Investment.OnlyChanged;
+			Investment.Show();
+		});
+
 		$('#invest-check-reset').on('click', () => {
 			FH.Storage.removeItem('InvestmentChecks');
 			$('#InvestmentBody .invest-check.done').removeClass('done').closest('td').attr('data-number', 0);
@@ -597,6 +703,8 @@ let Investment = {
 
 		$('#invest-filter-reset').on('click', () => {
 			FH.Storage.removeItem('InvestmentFilter');
+			Investment.OnlyChanged = false;
+			$('#invest-look').removeClass('btn-active');
 			$('#invest-filter-status, #invest-filter-mark').val('all');
 			$('#invest-filter input').val('');
 			Investment.ApplyFilter();
@@ -621,7 +729,8 @@ let Investment = {
 				&& (f.mark === 'all' || (f.mark === 'any' ? rowMark !== '' : rowMark === f.mark))
 				&& (f.fpMin === '' || fp >= Number(f.fpMin))
 				&& (f.fpMax === '' || fp <= Number(f.fpMax))
-				&& (text === '' || $row.attr('data-search').includes(text));
+				&& (text === '' || $row.attr('data-search').includes(text))
+				&& (!Investment.OnlyChanged || Number($row.attr('data-grown')) > 0);
 			$row.toggleClass('filtered-out', !match);
 		});
 
@@ -1661,3 +1770,6 @@ let Investment = {
 	}
 
 };
+
+// the box can stay open for hours
+setInterval(() => Investment.ShowLookTime(), 60000);

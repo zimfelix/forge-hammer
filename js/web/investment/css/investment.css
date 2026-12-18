@@ -118,6 +118,26 @@
 	color: var(--white);
 }
 
+/* FP since the last look, at least a visible line */
+#InvestmentBody table tbody td div.progbar.progbar-new {
+	min-width: 3px;
+	background: linear-gradient(#ff9d2e, #d96a00);
+}
+
+#invest-look-time {
+	color: #ff9d2e;
+	white-space: nowrap;
+}
+
+#InvestmentBody .invest-gone {
+	padding: 3px 8px;
+	color: #ff9d2e;
+}
+
+#InvestmentBody .invest-gone span {
+	color: var(--text);
+}
+
 #InvestmentBody table tbody td div.diff {
 	position: absolute;
 	min-width: 10px;
