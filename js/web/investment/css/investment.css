@@ -134,40 +134,79 @@
 }
 
 #invest-news {
-	padding: 2px 8px 4px;
+	padding: 2px 0 4px;
+}
+
+/* columns of the table below, see AlignNews */
+#invest-news .invest-news-head,
+#invest-news .invest-news-row {
+	display: grid;
+	grid-template-columns: var(--news-cols, 30% 20px 25% 15% 8% 8% 8%);
+	align-items: center;
+	white-space: nowrap;
 }
 
 #invest-news .invest-news-head {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
 	color: #ff9d2e;
+}
+
+#invest-news .invest-news-head > span {
+	padding-left: 4px;
+	text-align: left;
+}
+
+#invest-news .news-all {
+	justify-self: start;
+	padding: 0 6px;
 }
 
 #invest-news .invest-news-list {
 	max-height: 110px;
+	overflow-x: hidden;
 	overflow-y: auto;
 }
 
 #invest-news .invest-news-row {
-	display: grid;
-	grid-template-columns: auto auto minmax(0, 1fr) auto 110px;
-	gap: 8px;
-	align-items: center;
 	padding: 1px 0;
 	border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-#invest-news .news-gb {
-	overflow: hidden;
+#invest-news .news-player {
+	display: flex;
+	min-width: 0;
 	text-align: left;
-	white-space: nowrap;
+}
+
+#invest-news .news-player b,
+#invest-news .news-gb span {
+	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-#invest-news .news-links {
+#invest-news .news-player b {
+	padding: 0 4px;
+}
+
+#invest-news .news-gb {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	min-width: 0;
+	padding: 0 4px;
 	text-align: left;
-	white-space: nowrap;
+}
+
+#invest-news .news-more {
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-right: 4px;
+}
+
+#invest-news .news-place {
+	flex-shrink: 0;
+	box-sizing: border-box;
+	min-width: var(--news-place, 40px);
+	padding-left: 4px;
 }
 
 #invest-news .news-link {
@@ -180,8 +219,31 @@
 	opacity: 0.5;
 }
 
-#invest-news .btn {
-	padding: 0 6px;
+#invest-news .news-check {
+	text-align: center;
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+}
+
+#invest-news .news-check:hover .invest-check {
+	background: rgb(90, 180, 90);
+	border-color: rgb(90, 180, 90);
+}
+
+#invest-news .news-time,
+#invest-news .news-num {
+	text-align: center;
+}
+
+#invest-news .news-num .success {
+	color: var(--text-success, #7ec27e);
+}
+
+#invest-news .news-num .error {
+	color: var(--text-danger, #e05050);
+}
+
+#invest-news .news-reward {
+	opacity: 0.7;
 }
 
 #InvestmentBody table tbody td div.diff {

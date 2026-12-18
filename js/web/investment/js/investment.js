@@ -649,17 +649,18 @@ let Investment = {
 
 	/**
 	 * Other GBs of a player the own FP are running in, in the order of the in-game list: #page/row, a click shows the row.
+	 * { first, more }: the first one goes into the # column, the others behind the name.
 	 */
 	BuildNewsLinks: (playerId, positions, look) => {
 		let esc = FH.HTML.escapeHtml,
 			place = key => `#${Math.floor(positions[key] / 10) + 1}/${positions[key] % 10 + 1}`,
 			name = key => `${place(key)} ${look.cur[key].gb} (${look.cur[key].level || 0})`,
 			keys = Object.keys(look?.cur || {}).filter(k => k.startsWith(playerId + '_') && positions[k] !== undefined).sort((a, b) => positions[a] - positions[b]);
-		if (!keys.length) return `<span class="news-none" title="${esc(FH.t('Boxes.Investment.News.NoOther'))}">✗</span>`;
+		if (!keys.length) return { more: '', first: `<span class="news-none" title="${esc(FH.t('Boxes.Investment.News.NoOther'))}">✗</span>` };
 
 		let links = keys.slice(0, 2).map(k => `<span class="news-link" data-key="${esc(k)}" title="${esc(name(k))}">${place(k)}</span>`);
 		if (keys.length > 2) links.push(`<small title="${esc(keys.map(name).join('\n'))}">+${keys.length - 2}</small>`);
-		return links.join(' ');
+		return { first: links[0], more: links.slice(1).join(' ') };
 	},
 
 
@@ -681,9 +682,20 @@ let Investment = {
 		let rows = list.map(({ k, n, b, t: time }) => {
 			let own = b ? b.fp : n.own,
 				profit = b ? b.rw - b.fp : 0,
-				result = b ? `${FH.HTML.Format(own)} → ${FH.HTML.Format(b.rw)} FP <b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>`
-					: `<span title="${esc(t('OpenDesc'))}">${FH.HTML.Format(own || 0)} → ?</span>`;
-			return `<div class="invest-news-row" data-key="${esc(k)}"><button class="btn btn-slim news-check" title="${esc(t('Check'))}">✓</button><small>${moment(time).format('DD.MM. HH:mm')}</small><span class="news-gb" title="${esc(n.player + ': ' + n.gb)}"><b>${esc(n.player)}</b> ${esc(n.gb)} <small>${n.level}→${n.level + 1}</small></span><span class="news-result">${result}</span><span class="news-links">${Investment.BuildNewsLinks(k.split('_')[0], positions, look)}</span></div>`;
+				links = Investment.BuildNewsLinks(k.split('_')[0], positions, look),
+				tip = text => `title="${esc(text)}"`,
+				reward = b ? `<span>→ ${b.rw ? FH.HTML.Format(b.rw) : 0}</span>` : `<span ${tip(t('OpenDesc'))}>→ ?</span>`,
+				gain = b ? `<b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>` : '';
+			// same order as the columns of the table: # player | ✓ | building | progress | invested | rest, × | profit
+			return `<div class="invest-news-row" data-key="${esc(k)}">
+				<span class="news-player"><span class="news-place">${links.first}</span><b ${tip(n.player)}>${esc(n.player)}</b><span class="news-more">${links.more}</span></span>
+				<span class="news-check" ${tip(t('Check'))}><i class="invest-check"></i></span>
+				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>${n.level}→${n.level + 1}</small></span>
+				<small class="news-time">${moment(time).format('DD.MM. HH:mm')}</small>
+				<span class="news-num">${FH.HTML.Format(own || 0)}</span>
+				<span class="news-num news-reward">${reward}</span>
+				<span class="news-num">${gain}</span>
+			</div>`;
 		});
 		$('#history-wrapper').prepend(`<div id="invest-news"><div class="invest-news-head"><span>${t('Title')} (${list.length})</span>${list.length > 1 ? `<button class="btn btn-slim news-all">✓ ${t('All')}</button>` : ''}</div><div class="invest-news-list">${rows.join('')}</div></div>`);
 
@@ -694,6 +706,34 @@ let Investment = {
 			Investment.JumpTo($('#InvestmentTable tbody tr[data-key]').filter(function () { return $(this).attr('data-key') === key; }));
 		});
 		$('.invest-news-list').scrollTop(top);
+		Investment.AlignNews();
+	},
+
+
+	/**
+	 * The news use the column positions of the table below, whose widths depend on content, settings and box size.
+	 */
+	AlignNews: () => {
+		Investment.NewsObserver?.disconnect();
+		let table = document.getElementById('InvestmentTable'),
+			news = document.getElementById('invest-news');
+		if (!table || !news) return;
+
+		Investment.NewsObserver = new ResizeObserver(() => {
+			let ths = [...table.querySelectorAll('thead th')],
+				check = ths.findIndex(th => th.classList.contains('check-col')),
+				rest = ths.findIndex(th => th.classList.contains('inv-rest-head')),
+				zero = news.getBoundingClientRect().left,
+				left = i => ths[i].getBoundingClientRect().left - zero;
+			// tab not visible, no widths yet
+			if (!table.offsetWidth || check < 0 || rest < 0) return;
+
+			// #, player, activity | ✓ | building, mark | dates, progress, rank | invested | rest, × | profit
+			let edges = [0, left(check), left(check + 1), left(check + 3), left(rest - 1), left(rest), left(rest + 2), left(rest + 3)];
+			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
+			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
+		});
+		Investment.NewsObserver.observe(table);
 	},
 
 
