@@ -99,6 +99,15 @@
 	border-bottom-color: var(--table-bb-error);
 }
 
+#gbCalc tr.own-place td:first-child {
+	box-shadow: inset 4px 0 0 var(--text-highlight);
+}
+
+#gbCalc .own-paid {
+	color: var(--text);
+	font-weight: normal;
+}
+
 #gbCalc tr.bg-yellow {
 	background-color: var(--table-bg-bright);
 	border-top-color: var(--table-bt-bright);
