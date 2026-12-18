@@ -8,3 +8,6 @@ desktop.ini
 Icon?
 # Dev auto reload stamp (local only)
 /dev/reload-stamp.txt
+# Fork: personal backup files, never commit
+ForgeHammer-Backup/
+ForgeHammer-*.json
