@@ -1026,7 +1026,7 @@ let Parts = {
 					h.push(`<td class="text-center"><strong class="error">${FH.t("Boxes.OwnpartCalculator.levelt")}</strong></td>`);
 				}
 				else if (Parts.DangerPlaces[i] > Parts.DangerThreshold) {
-					h.push(`<td class="text-center"><strong class="error">${FH.t("Boxes.OwnpartCalculator.danger")} (${FH.HTML.Format(Parts.DangerPlaces[i])}FP)</strong></td>`);
+					h.push(`<td class="text-center"><strong class="error" style="white-space:nowrap" title="${FH.t("Boxes.OwnpartCalculator.danger")}">(${FH.HTML.Format(Parts.DangerPlaces[i])}FP)</strong></td>`);
 				}
 				else {
 					h.push('<td class="text-center">-</td>');
