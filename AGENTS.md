@@ -73,7 +73,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 ### Freunde-Kompass: gesicherte Fakten und offene Tests (18.12.2026, Welt de1)
 
-- **Richtung:** Das Spiel markiert erhaltene Anfragen mit `incoming: true`, auch nach der Annahme (im Spiel bestätigt). Ohne die Markierung gilt: Ereignis `friend_accepted` vorhanden → gesendet (→), sonst erhalten (←); Speicher `FriendsCompassOrigin`. Wartende erhaltene Anfragen werden nicht angezeigt und nicht gezählt.
+- **Richtung:** Das Spiel markiert erhaltene Anfragen mit `incoming: true`, auch nach der Annahme (im Spiel bestätigt). Bestätigte Freunde ohne die Markierung haben eine eigene Anfrage angenommen (→); im Backup vom 18.12.2026 deckungsgleich mit den Ereignissen bei allen 34 Freunden. Ein fehlendes Ereignis beweist nichts (Lücke, wenn die Extension nicht lief). Speicher `FriendsCompassOrigin` liefert nur noch das Datum der Annahme und ergänzt unbestätigte Einträge. Wartende erhaltene Anfragen werden nicht angezeigt und nicht gezählt.
 - **Offene Anfragen** haben `isInvitedFriend: true`, echte Freunde `accepted: true`. `getAwaitingFriendRequestCount` zählt wartende erhaltene Anfragen.
 - **Kapazitätszeile** `→ 28 + ⧗ 46 = 74/? · ← 4 · Σ 78/140`: `SendLimit` in `friendscompass.js` ist `null`, bis die Sendegrenze bekannt ist. 89 gesendete (angenommen + offen) gingen schon. 140 stammt nur vom InnoGames-Support.
 - **„Dieser Spieler kann keine weiteren Freunde haben“** liegt am Empfänger, nicht an der eigenen Grenze.

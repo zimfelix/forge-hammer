@@ -304,8 +304,9 @@ let FriendsCompass = {
 	/**
 	 * Who sent the request, own store (FriendsCompassOrigin): { acc: { id: time }, rev: { id: time }, from, at }.
 	 * acc = "accepted your friend request", rev = "declined your friend request" (town hall events or live push).
-	 * A confirmed friend in acc was asked by the user (→); one without was asked by the other player (←): the user
-	 * accepting leaves no event. Needs the events back to the start of the friendships (true for de1, 17.12.2026).
+	 * The game marks received requests (incoming: true, also after accepting), so a confirmed friend without the mark was
+	 * asked by the user (→). Matches the events for all 34 friends on de1, 18.12.2026. A missing event alone proves
+	 * nothing: answers that came while the extension was not running leave a gap.
 	 */
 	Origin: {
 		Key: 'FriendsCompassOrigin',
@@ -334,13 +335,12 @@ let FriendsCompass = {
 			FriendsCompass.RefreshIfOpen();
 		},
 
-		// 'out', 'in' or null (open request, self, or no events seen yet)
+		// 'out', 'in' or null (open request, self, or not known yet)
 		Get: (o, p) => {
 			if (p.pending || p.self) return null;
 			// marked by the game; also right when an old "accepted" event of an earlier friendship exists
 			if (p.incoming) return 'in';
-			if (!o.from) return null;
-			return o.acc[p.id] ? 'out' : 'in';
+			return p.confirmed || o.acc[p.id] ? 'out' : null;
 		}
 	},
 
@@ -501,15 +501,17 @@ let FriendsCompass = {
 
 	/**
 	 * "→ 28 + ⧗ 46 = 74/? · ← 4 · Σ 78/140": own requests (accepted + open) / limit, received ones, all together / maximum.
-	 * Without town hall events the direction is unknown: "32 + ⧗ 46 · Σ 78/140 · hint".
+	 * While the direction of a friend is unknown: "32 + ⧗ 46 · Σ 78/140 · hint".
 	 */
 	BuildCapacity: (friends, open, members) => {
 		let r = FH.helper.str.Replacer,
 			o = FriendsCompass.Origin.Load(),
-			dir = { out: 0, in: 0 };
+			dir = { out: 0, in: 0 },
+			known = true;
 		for (let p of members) {
 			let d = FriendsCompass.Origin.Get(o, p);
 			if (d) dir[d]++;
+			else if (!p.pending && !p.self) known = false;
 		}
 
 		let total = friends + open,
@@ -517,12 +519,12 @@ let FriendsCompass = {
 			max = FriendsCompass.MaxFriends,
 			limit = FriendsCompass.SendLimit,
 			sum = `Σ ${total}/${max}`,
-			text = o.from
+			text = known
 				? `→ ${dir.out} + ⧗ ${open} = ${sent}/${limit || '?'} · ← ${dir.in} · ${sum}`
 				: `${friends} + ⧗ ${open} · ${sum} · ${FH.t('Boxes.FriendsCompass.DirNoEvents')}`,
 			title = [
-				o.from ? r(FH.t('Boxes.FriendsCompass.CapacitySent'), { out: dir.out, open: open, sent: sent }) : '',
-				o.from ? r(FH.t('Boxes.FriendsCompass.CapacityReceived'), { in: dir.in }) : '',
+				known ? r(FH.t('Boxes.FriendsCompass.CapacitySent'), { out: dir.out, open: open, sent: sent }) : '',
+				known ? r(FH.t('Boxes.FriendsCompass.CapacityReceived'), { in: dir.in }) : '',
 				r(FH.t('Boxes.FriendsCompass.CapacityTotal'), { friends: friends, open: open, sum: total, max: max, count: Math.max(max - total, 0) }),
 				limit ? '' : r(FH.t('Boxes.FriendsCompass.CapacityLimit'), { count: FriendsCompass.SendProven }),
 				o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { date: moment(o.from).format('DD.MM.YY HH:mm') }) : ''
@@ -804,7 +806,7 @@ let FriendsCompass = {
 	BuildDir: (o, p) => {
 		let dir = FriendsCompass.Origin.Get(o, p);
 		if (!dir) return '';
-		let title = FH.t('Boxes.FriendsCompass.Dir.' + dir) + (dir === 'out' ? ' · ' + moment(o.acc[p.id]).format('DD.MM.YY HH:mm') : '');
+		let title = FH.t('Boxes.FriendsCompass.Dir.' + dir) + (dir === 'out' && o.acc[p.id] ? ' · ' + moment(o.acc[p.id]).format('DD.MM.YY HH:mm') : '');
 		return `<span class="fc-dir fc-dir-${dir}" title="${FH.HTML.escapeHtml(title)}">${dir === 'in' ? '←' : '&nbsp;'}</span>`;
 	},
 
