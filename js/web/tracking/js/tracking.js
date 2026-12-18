@@ -5,6 +5,7 @@
  * Fork module: history that is never shortened, for later charts. Own database ForgeHammerDB_Tracking_<player>:
  *  - friends:  every entry of the friends compass log
  *  - bookings: every investment booked by the profit tracker
+ *  - scores:   points of every friend and the own city, one row per player and day
  *  - daily:    one row per day with the latest totals (investments, profit, FP, friends)
  * Only copies what the other modules already know, nothing is requested. Goods and units per day are recorded by the
  * stats module; their automatic deletion is switched off here unless the user has chosen a period.
@@ -28,6 +29,9 @@ let Tracking = {
 			bookings: 'key,date,player',
 			daily: 'date'
 		});
+		db.version(2).stores({
+			scores: '[player+date],player,date'
+		});
 		Tracking.KeepStats();
 		setTimeout(Tracking.Sync, 60000);
 		setInterval(Tracking.Sync, 300000);
@@ -44,7 +48,7 @@ let Tracking = {
 
 	Sync: async () => {
 		if (!Tracking.db) return;
-		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncDaily]) {
+		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily]) {
 			try { await part(); }
 			catch (e) { console.warn('[Tracking]', e); }
 		}
@@ -85,6 +89,30 @@ let Tracking = {
 		if (extra <= 0) return;
 		d.done = d.done.filter((o, i) => i >= extra || !saved.has(o.k));
 		ProfitTracker.Save(d);
+	},
+
+
+	/**
+	 * Latest known points per friend, filed under the day they were seen (not the day of this run), so a player the
+	 * game has not shown leaves a gap instead of a made-up value. The row of a day keeps its latest value.
+	 */
+	SyncScores: async () => {
+		let data = FriendsCompass.Load(),
+			traces = typeof PlayerTrace !== 'undefined' ? PlayerTrace.Load() : {},
+			rows = [], listSeen = 0,
+			add = (player, score, time) => {
+				if (typeof score === 'number' && time) rows.push({ player: Number(player), date: moment(time).format('YYYY-MM-DD'), score: score, time: time });
+			};
+		for (let id in data.players) {
+			let p = data.players[id], t = traces[id];
+			if (p.removed || p.pending) continue;
+			listSeen = Math.max(listSeen, p.lastSeen || 0);
+			if (t?.sc !== undefined && t.scl > (p.lastSeen || 0)) add(id, t.sc, t.scl);
+			else add(id, p.score, p.lastSeen);
+		}
+		// the own points come with the friends list
+		if (data.selfId) add(data.selfId, data.selfScore, listSeen);
+		await Tracking.db.scores.bulkPut(rows);
 	},
 
 

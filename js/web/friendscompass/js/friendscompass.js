@@ -90,7 +90,6 @@ let FriendsCompass = {
 	// all, pending, removed or one or more categories: 'snipe', 'group+snipe'
 	Filter: 'all',
 	ShowLog: false,
-	ShowGuilds: false,
 	Working: false,
 	Search: '',
 	SortCol: null,
@@ -657,10 +656,9 @@ let FriendsCompass = {
 			${option('pending', FH.t('Boxes.FriendsCompass.Filter.Pending') + ` (${pendingList.length})`)}
 			${option('removed', FH.t('Boxes.FriendsCompass.Filter.Removed'))}
 		</select>`);
-		h.push(`<button id="fc-working" class="btn btn-mid${FriendsCompass.Working ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.WorkingDesc')}">${FH.t('Boxes.FriendsCompass.Working')}</button>`);
+		// only while somebody has no category yet
+		if (counts.open > 0) h.push(`<button id="fc-working" class="btn btn-mid${FriendsCompass.Working ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.WorkingDesc')}">${FH.t('Boxes.FriendsCompass.Working')} (${counts.open})</button>`);
 		h.push(`<button id="fc-log-toggle" class="btn btn-mid${FriendsCompass.ShowLog ? ' btn-active' : ''}">${FH.t('Boxes.FriendsCompass.Log')}</button>`);
-		h.push(`<button id="fc-guilds-toggle" class="btn btn-mid${FriendsCompass.ShowGuilds ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.GuildsDesc')}">${FH.t('Boxes.FriendsCompass.Guilds')} (${FriendsCompass.Guilds.Missing(members).missing.length})</button>`);
-		h.push(`<button id="fc-export"class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button>`);
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
 		h.push(`<div class="fc-summary">`);
 		h.push(FriendsCompass.BuildCatStats(members));
@@ -698,10 +696,6 @@ let FriendsCompass = {
 
 		if (FriendsCompass.ShowLog) {
 			h.push(FriendsCompass.BuildLog(data));
-		}
-
-		if (FriendsCompass.ShowGuilds) {
-			h.push(FriendsCompass.BuildGuilds(members));
 		}
 
 		// table
@@ -890,11 +884,18 @@ let FriendsCompass = {
 		c.push(box('showSinceBar', FH.t('Boxes.FriendsCompass.Settings.SinceBar')));
 		c.push(box('showSinceCol', FH.t('Boxes.FriendsCompass.Settings.SinceCol')));
 		c.push(box('crownTopOnly', FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Settings.CrownTopOnly'), { top: FriendsCompass.Guilds.Highlight })));
+		c.push(`<hr /><p><button id="fc-export" class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button></p>`);
+		let players = Object.values(FriendsCompass.Load().players).filter(p => !p.removed && !(p.pending && p.incoming));
+		c.push(`<hr /><p title="${FH.t('Boxes.FriendsCompass.GuildsDesc')}"><strong>${FH.t('Boxes.FriendsCompass.Guilds')}</strong></p>`);
+		c.push(FriendsCompass.BuildGuilds(players));
 		c.push(`<hr /><p class="fc-legend">${FH.t('Boxes.Investment.Activity.Legend')}<br>${FH.t('Boxes.FriendsCompass.ActivityLegendExtra')}</p>`);
 		c.push(`<p><button id="fc-settings-save" class="btn saveSettings">${FH.t('Boxes.Investment.Overview.SettingsSave')}</button></p>`);
 
 		$('#FriendsCompassSettingsBox').html(c.join(''));
 		$('#fc-settings-save').on('click', FriendsCompass.SaveSettings);
+		$('#fc-export').on('click', function () {
+			FriendsCompass.Export($(this));
+		});
 	},
 
 
@@ -1062,15 +1063,6 @@ let FriendsCompass = {
 		$('#fc-log-toggle').on('click', function () {
 			FriendsCompass.ShowLog = !FriendsCompass.ShowLog;
 			FriendsCompass.BuildBody();
-		});
-
-		$('#fc-guilds-toggle').on('click', function () {
-			FriendsCompass.ShowGuilds = !FriendsCompass.ShowGuilds;
-			FriendsCompass.BuildBody();
-		});
-
-		$('#fc-export').on('click', function () {
-			FriendsCompass.Export($(this));
 		});
 
 		$('#FriendsCompassBody .fc-suggest').on('click', function () {

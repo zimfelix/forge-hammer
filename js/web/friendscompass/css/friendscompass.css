@@ -161,25 +161,27 @@
 }
 
 #FriendsCompassBody #fc-log {
+	flex-shrink: 0; /* else the long table squeezes it to a line */
 	max-height: 140px;
 	overflow-y: auto;
 	padding: 4px 10px;
 	border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-#FriendsCompassBody #fc-guilds {
+/* in the settings */
+#fc-guilds {
+	max-width: 320px;
 	max-height: 140px;
 	overflow-y: auto;
 	padding: 4px 10px;
-	border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-#FriendsCompassBody .fc-guilds-head {
+#fc-guilds .fc-guilds-head {
 	opacity: 0.8;
 	margin-bottom: 3px;
 }
 
-#FriendsCompassBody .fc-guild-item {
+#fc-guilds .fc-guild-item {
 	display: inline-block;
 	margin: 0 10px 2px 0;
 	white-space: nowrap;
