@@ -93,6 +93,14 @@ let Investment = {
 
 			FH.HTML.AddCssFile('investment');
 			Investment.BuildTabs(activeTab === 'mygbs' ? 2 : 1);
+
+			// "New" only lasts until the box is closed or folded
+			Investment.OnlyChanged = false;
+			$('#Investment').on('click', '.window-minimize', () => {
+				if (!Investment.OnlyChanged || $('#Investment').hasClass('open')) return;
+				Investment.OnlyChanged = false;
+				Investment.Show();
+			});
 		}
 		else if(!event || activeTab === 'mygbs') {
 			FH.HTML.CloseOpenBox('Investment');
