@@ -1,6 +1,7 @@
 /* Fork module: additions to the recurring quests box */
 div#RecurringQuestsBox {
-	width: 430px;
+	width: 310px;
+	height: 575px;
 }
 
 #RecurringQuestsBoxBody .qg-summary {
@@ -27,4 +28,244 @@ div#RecurringQuestsBox {
 
 #recurringTable tr.qg-next td {
 	background: rgba(70, 170, 70, 0.28);
+}
+
+/* overview of side, main and bonus quests: has to fit into 310 x 575 without scrolling */
+#RecurringQuestsBoxBody .qg-others,
+#RecurringQuestsBoxBody .qg-others div,
+#RecurringQuestsBoxBody .qg-others p {
+	padding: 0;
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.2;
+	text-align: left;
+	color: #f3eee6;
+}
+
+#RecurringQuestsBoxBody .qg-others {
+	padding: 3px 5px;
+}
+
+#RecurringQuestsBoxBody .qg-others h4 {
+	margin: 0;
+	padding: 1px 0 2px;
+	font-size: 11px;
+	text-align: left;
+	color: var(--text-highlight);
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-head {
+	padding-top: 5px;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-columns {
+	display: grid;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
+	gap: 6px;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-cell {
+	box-sizing: border-box;
+	height: 39px;
+	padding: 2px 3px;
+	overflow: hidden;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-now {
+	min-height: 39px;
+	height: auto;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.1);
+}
+
+#RecurringQuestsBoxBody .qg-cell .qg-task {
+	display: -webkit-box;
+	overflow: hidden;
+	font-size: 10px;
+	line-height: 1.15;
+	opacity: 0.75;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+#RecurringQuestsBoxBody .qg-chips {
+	display: flex;
+	gap: 5px;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+#RecurringQuestsBoxBody .qg-chips i {
+	font-style: normal;
+	font-weight: bold;
+}
+
+#RecurringQuestsBoxBody .qg-chips .qg-dia {
+	padding: 0 3px;
+	border-radius: 4px;
+	background: rgba(70, 130, 220, 0.6);
+}
+
+#RecurringQuestsBoxBody .qg-chips .qg-fp,
+#RecurringQuestsBoxBody .qg-chips .qg-bp {
+	color: #ffb84d;
+}
+
+#RecurringQuestsBoxBody .qg-prepare {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+#RecurringQuestsBoxBody .qg-prepare td {
+	width: auto;
+	padding: 1px 3px 1px 0;
+	font-size: 11px;
+	font-weight: normal;
+	line-height: 1.2;
+	text-align: left;
+	vertical-align: top;
+	color: #f3eee6;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#RecurringQuestsBoxBody .qg-prepare td:nth-child(-n+3) {
+	width: 1%;
+	white-space: nowrap;
+	color: var(--text-highlight);
+}
+
+#RecurringQuestsBoxBody .qg-prepare td:last-child {
+	width: 1%;
+	padding-right: 0;
+}
+
+#RecurringQuestsBoxBody .qg-prepare .qg-make,
+#RecurringQuestsBoxBody .qg-prepare .qg-aid {
+	display: inline;
+}
+
+#RecurringQuestsBoxBody .qg-prepare .qg-make b {
+	color: #9be29b;
+}
+
+#RecurringQuestsBoxBody details summary {
+	padding: 2px 0;
+	font-size: 11px;
+	cursor: pointer;
+	color: var(--text-highlight);
+}
+
+#RecurringQuestsBoxBody .qg-fold {
+	padding: 0 5px;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-filter {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	padding: 2px 0;
+}
+
+#RecurringQuestsBoxBody .qg-filter .btn {
+	padding: 1px 5px;
+	font-size: 11px;
+}
+
+/* full list: title and reward in one line, the task small below */
+#RecurringQuestsBoxBody .qg-others .qg-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: 6px;
+	padding: 2px 0;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#RecurringQuestsBoxBody .qg-row .qg-title,
+#RecurringQuestsBoxBody .qg-row .qg-task {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+#RecurringQuestsBoxBody .qg-row small,
+#RecurringQuestsBoxBody .qg-row .qg-task {
+	font-size: 10px;
+	opacity: 0.7;
+}
+
+#RecurringQuestsBoxBody .qg-row .qg-task {
+	grid-column: 1 / -1;
+}
+
+#RecurringQuestsBoxBody .qg-summary {
+	padding: 3px 5px;
+	font-size: 11px;
+	line-height: 1.25;
+}
+
+#RecurringQuestsBoxBody .qg-empty {
+	padding: 2px 5px;
+	text-align: left;
+}
+
+#RecurringQuestsBoxBody .qg-empty b {
+	font-size: 10px;
+	font-weight: normal;
+	color: #f3eee6;
+	opacity: 0.55;
+}
+
+/* the original box sets the last column of every table large */
+#RecurringQuestsBoxBody .qg-others .qg-prepare td:last-child,
+#RecurringQuestsBoxBody .qg-others .qg-chips,
+#RecurringQuestsBoxBody .qg-others .qg-chips i {
+	font-size: 10px;
+	color: #f3eee6;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-chips .qg-fp,
+#RecurringQuestsBoxBody .qg-others .qg-chips .qg-bp {
+	color: #ffb84d;
+}
+
+#RecurringQuestsBoxBody .qg-chips u {
+	margin-left: auto;
+	font-size: 9px;
+	text-decoration: none;
+	opacity: 0.6;
+}
+
+#RecurringQuestsBoxBody .qg-cell[data-i],
+#RecurringQuestsBoxBody .qg-reset {
+	cursor: pointer;
+}
+
+#RecurringQuestsBoxBody .qg-cell[data-i]:hover {
+	background: rgba(255, 255, 255, 0.08);
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-prepare td {
+	padding: 1px 3px 0 0;
+	font-size: 10px;
+	line-height: 1.15;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-prepare td:nth-child(3) {
+	padding-right: 2px;
+}
+
+/* long rewards give way, the number stays readable */
+#RecurringQuestsBoxBody .qg-cell .qg-chips i {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#RecurringQuestsBoxBody .qg-cell .qg-chips .qg-dia,
+#RecurringQuestsBoxBody .qg-chips u {
+	flex: none;
 }
