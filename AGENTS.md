@@ -13,7 +13,10 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
 - Neue sichtbare Texte über `FH.t(...)` und die Sprachdateien unter `js/web/_languages/json/` (mindestens `de` und `en`).
 - **Nur anzeigen und auswerten, nichts im Spiel automatisieren:** Keine Features, die Spielaktionen auslösen (Klicks, FP einzahlen, Requests senden). Das hält die Extension innerhalb der Regeln von InnoGames.
 - **Datenquellen:** Nur Daten verwenden, die beim normalen Spielen ohnehin ankommen (passiv mitgelesene Server-Antworten), niemals eigene Server-Anfragen. Fokus sind die **eigenen Investments** des Nutzers. Fehlende Daten werden nicht abgefragt, sondern als gemerkter Wert **mit Datum** angezeigt oder vom Nutzer manuell erfasst (Markierung, Notiz). „Sicher“ nur anzeigen, wo es mathematisch feststeht.
-- Commit und Push nur auf ausdrücklichen Auftrag. Upstream-Abgleich: `git fetch upstream && git merge upstream/main` (nur auf Auftrag).
+- Commit und Push nur auf ausdrücklichen Auftrag. **`main` immer in beide Repos pushen:** `git push origin main && git push personal main`.
+  - `personal` = `zimfelix/forge-hammer-personal` (öffentlich, kein Fork): eigene Version; nur hier zählen die Commits als GitHub-Contributions.
+  - `origin` = `zimfelix/forge-hammer` (Fork): Grundlage für PRs an `upstream`. `pr/*`-Branches nur hierhin pushen.
+- Upstream-Abgleich: `git fetch upstream && git merge upstream/main` (nur auf Auftrag).
 - **PR-Branches** (`pr/*`, je ein Thema auf `upstream/main`): Änderungen erst auf `main` committen, dann per `git cherry-pick` als **zusätzlichen Commit** auf den passenden PR-Branch übernehmen. Kein `--amend` und kein Force-Push, da die Branches im Fork gepusht sind; zusammengefasst wird erst beim Einreichen (Squash). `dev/`, `AGENTS.md` und `.gitattributes` gehören nie in PR-Branches.
 
 ## Live testen (Brave)
@@ -55,7 +58,26 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Seitenkompass ◉, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Issue [#54](https://github.com/outoftheline/forge-hammer/issues/54) am 16.12.2026 eingereicht (alle drei Themen, PR-Branches verlinkt); wartet auf Antwort, PRs erst danach. |
 | `main` (ohne Tag) | 17.12.2026 | **Nur persönliche Version, bleibt im Fork:** Investitionen-Box mit Frei, /Tag, Gewinn %, ↩, Spalten Akt. (Spielwert bzw. Schätzung ○) und ✓ (Abhaken, Reset ✓↺), gemerkte Sortierung; Freunde-Kompass (Kategorien Freunde/Boostgruppe/Snipe/Unbekannt, Working, Suche, Sortierung, Snipe-Vorschlag, Gilde, Aktivität, Anfragen live); Box-Standard-Layout und Wiederöffnen nach Start; Hotkeys; Backup (Spiegel, Tagesdatei, Sichern/Wiederherstellen). |
 
-**Upstream-Rückmeldung zu #54** (17.12.2026, Maintainer): Die Spalte „Sicher“ im GB-Rechner wird **abgelehnt**, weil sie das Snipen erleichtert; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen. Branch `pr/calculator-safe-cost` wird **nicht eingereicht** (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. Antwort im Issue ist gepostet. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und anhand dieser Antwort prüfen, welche Fork-Funktionen upstream passen. Funktionen, die vor allem dem Snipen dienen (Spalte „Sicher“, Freunde-Kompass), sind nicht dafür vorgesehen.
+**Upstream-Rückmeldung zu #54** (17.12.2026, Maintainer): Die Spalte „Sicher“ im GB-Rechner wird **abgelehnt**, weil sie das Snipen erleichtert; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen. Branch `pr/calculator-safe-cost` wird **nicht eingereicht** (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. Antwort im Issue ist gepostet. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und anhand dieser Antwort prüfen, welche Fork-Funktionen upstream passen. Funktionen, die vor allem dem Snipen dienen (Spalte „Sicher“, Snipe-Teile des Freunde-Kompass), sind nicht dafür vorgesehen.
+
+**Plan Freundesliste für Upstream** (18.12.2026):
+
+1. Vor dem Issue weiter im Spiel testen (siehe „Offene Tests“), dann Diagnose entfernen.
+2. Rückmeldung zu `pr/investment-overview` und `pr/box-edge-resize` abwarten.
+3. Neues Issue mit Screenshots: Interesse an einer Freundesliste?
+4. Erst nach Zusage `pr/friends-list` auf `upstream/main` anlegen, abgespeckt. Vorschlag: **hinein** Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen; **nicht hinein** Kategorie Snipe und Snipe-Vorschlag, Verknüpfung mit Investitionen, Backup, Hotkeys, Box-Layout, Aktivitäts-Schätzung.
+
+### Freunde-Kompass: gesicherte Fakten und offene Tests (18.12.2026, Welt de1)
+
+- **Richtung:** Das Spiel markiert erhaltene Anfragen mit `incoming: true`, auch nach der Annahme (im Spiel bestätigt). Ohne die Markierung gilt: Ereignis `friend_accepted` vorhanden → gesendet (→), sonst erhalten (←); Speicher `FriendsCompassOrigin`. Wartende erhaltene Anfragen werden nicht angezeigt und nicht gezählt.
+- **Offene Anfragen** haben `isInvitedFriend: true`, echte Freunde `accepted: true`. `getAwaitingFriendRequestCount` zählt wartende erhaltene Anfragen.
+- **Kapazitätszeile** `→ 28 + ⧗ 46 = 74/? · ← 4 · Σ 78/140`: `SendLimit` in `friendscompass.js` ist `null`, bis die Sendegrenze bekannt ist. 89 gesendete (angenommen + offen) gingen schon. 140 stammt nur vom InnoGames-Support.
+- **„Dieser Spieler kann keine weiteren Freunde haben“** liegt am Empfänger, nicht an der eigenen Grenze.
+- **Gilden:** Rang und Rollen nur aus im Spiel geöffneten Fenstern, Speicher `FriendsCompassGuilds`. Krone nur in den Top 20 (Einstellung `crownTopOnly`).
+
+**Offene Tests:** Sendegrenze (erste Ablehnung mit anderer Meldung; Screenshot + Diagnose); Annahme und Ablehnung der eigenen Anfrage live ohne Neustart.
+
+**Diagnose:** `js/web/fcprobe/` und der Eintrag `fcprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen, sobald die Sendegrenze geklärt ist.
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 
