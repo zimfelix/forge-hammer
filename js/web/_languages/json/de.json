@@ -845,6 +845,7 @@
   "Menu.FriendsCompass.Desc": "Freundesliste als Seitenkompass (5 pro Seite) mit Kategorien Freunde / Boostgruppe / Snipe / Unbekannt, offenen Anfragen und Verlauf.",
   "Boxes.FriendsCompass.Title": "Freunde-Kompass",
   "Boxes.FriendsCompass.Filter.All": "Alle",
+  "Boxes.FriendsCompass.Filter.Multi": "Auswahl",
   "Boxes.FriendsCompass.Filter.Removed": "Entfernt",
   "Boxes.FriendsCompass.Cat.Open": "Offen",
   "Boxes.FriendsCompass.Cat.Snipe": "Snipe",

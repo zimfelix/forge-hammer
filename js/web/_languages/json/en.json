@@ -847,6 +847,7 @@
   "Menu.FriendsCompass.Desc": "Friends list as page compass (5 per page) with categories friends / boost group / snipe / unknown, open requests and a log.",
   "Boxes.FriendsCompass.Title": "Friends compass",
   "Boxes.FriendsCompass.Filter.All": "All",
+  "Boxes.FriendsCompass.Filter.Multi": "Selection",
   "Boxes.FriendsCompass.Filter.Removed": "Removed",
   "Boxes.FriendsCompass.Cat.Open": "Open",
   "Boxes.FriendsCompass.Cat.Snipe": "Snipe",

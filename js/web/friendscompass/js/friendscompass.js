@@ -88,6 +88,7 @@ let FriendsCompass = {
 	PageSize: 5,
 	Categories: { friend: 'Friend', group: 'Group', snipe: 'Snipe', unknown: 'Unknown' },
 	LogLimit: 500,
+	// all, pending, removed or one or more categories: 'snipe', 'group+snipe'
 	Filter: 'all',
 	ShowLog: false,
 	ShowGuilds: false,
@@ -531,7 +532,7 @@ let FriendsCompass = {
 
 
 	/**
-	 * "● 7 ⧗1  ● 2 ⧗24 …": friends and open requests per category, a click filters the table.
+	 * "● 7 ⧗1  ● 2 ⧗24 …": friends and open requests per category, a click adds the category to the table filter or takes it out.
 	 * Players without a category (grey ring) only show up when there are some.
 	 */
 	BuildCatStats: (members) => {
@@ -540,13 +541,25 @@ let FriendsCompass = {
 
 		return `<span class="fc-stats">` + Object.keys(stats).map(c => {
 			let [friends, pending] = stats[c],
-				active = FriendsCompass.Filter === c;
+				active = FriendsCompass.HasCat(c);
 			if (c === 'open' && !friends && !pending && !active) return '';
 			let title = FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.CatStats'), {
 				cat: FH.t('Boxes.FriendsCompass.Cat.' + (FriendsCompass.Categories[c] || 'Open')), friends: friends, open: pending
 			});
 			return `<span class="fc-stat fc-stat-${c}${active ? ' active' : ''}" data-cat="${c}" title="${FH.HTML.escapeHtml(title)}"><i></i>${friends}${pending ? `<small>⧗${pending}</small>` : ''}</span>`;
 		}).join('') + `</span>`;
+	},
+
+
+	HasCat: (cat) => FriendsCompass.Filter.split('+').includes(cat),
+
+
+	/**
+	 * Switch one category of the filter on or off; none left = all.
+	 */
+	ToggleCat: (cat) => {
+		FriendsCompass.Filter = [...Object.keys(FriendsCompass.Categories), 'open']
+			.filter(c => FriendsCompass.HasCat(c) !== (c === cat)).join('+') || 'all';
 	},
 
 
@@ -630,6 +643,8 @@ let FriendsCompass = {
 			counts[p.cat || 'open']++;
 		}
 
+		// several categories: only the closed list shows it, its entries stay the same
+		let multi = FriendsCompass.Filter.includes('+') ? FriendsCompass.Filter.split('+') : null;
 		let option = (value, label) => `<option value="${value}"${FriendsCompass.Filter === value ? ' selected' : ''}>${label}</option>`;
 
 		h.push(`<div class="fc-bar dark-bg">`);
@@ -637,6 +652,7 @@ let FriendsCompass = {
 			${option('all', FH.t('Boxes.FriendsCompass.Filter.All') + ` (${counts.all})`)}
 			${option('open', FH.t('Boxes.FriendsCompass.Cat.Open') + ` (${counts.open})`)}
 			${Object.keys(FriendsCompass.Categories).map(c => option(c, FH.t('Boxes.FriendsCompass.Cat.' + FriendsCompass.Categories[c]) + ` (${counts[c]})`)).join('')}
+			${multi ? `<option value="${FriendsCompass.Filter}" selected hidden>${FH.t('Boxes.FriendsCompass.Filter.Multi')} (${multi.reduce((sum, c) => sum + counts[c], 0)})</option>` : ''}
 			${option('pending', FH.t('Boxes.FriendsCompass.Filter.Pending') + ` (${pendingList.length})`)}
 			${option('removed', FH.t('Boxes.FriendsCompass.Filter.Removed'))}
 		</select>`);
@@ -692,7 +708,7 @@ let FriendsCompass = {
 			? Object.keys(data.players).map(id => Object.assign({ id: Number(id) }, data.players[id])).filter(p => p.removed).sort((a, b) => b.removed - a.removed)
 			: FriendsCompass.Filter === 'pending'
 			? pendingList
-			: members.filter(p => FriendsCompass.Filter === 'all' || (p.cat || 'open') === FriendsCompass.Filter);
+			: members.filter(p => FriendsCompass.Filter === 'all' || FriendsCompass.HasCat(p.cat || 'open'));
 
 		// stake, return and profit per player in every view; the snipe list starts with the best profit
 		let profits = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
@@ -1007,7 +1023,7 @@ let FriendsCompass = {
 
 		$('#FriendsCompassBody .fc-stat').on('click', function () {
 			let cat = $(this).attr('data-cat');
-			FriendsCompass.Filter = FriendsCompass.Filter === cat ? 'all' : cat;
+			FriendsCompass.ToggleCat(cat);
 			FriendsCompass.BuildBody();
 		});
 
