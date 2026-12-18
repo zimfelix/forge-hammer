@@ -44,6 +44,11 @@
             }
         })
 	});
+    // own GB just placed
+    FH.proxy.addHandler('CityMapService', 'placeBuilding', (data, postData) => {
+		let GBs  = [].concat(data.responseData || []).filter(x=>x?.type=="greatbuilding");
+        GBList = Object.assign(GBList, ...GBs.map(x => ({[x.player_id+ '_' + x.id]:x})));
+	});
    // FP payed into (own) GB
     FH.proxy.addHandler('CityMapService', 'reset', (data, postData) => {
 		let x = data.responseData[0];
@@ -58,6 +63,11 @@
 
     function getGB(player_id, entity_id) {
         let id = player_id + '_' + entity_id;
+        // own GB missing in the list: the city data knows every building that was placed
+        if (!GBList[id] && player_id == FH.Player.ID && FH.Main.CityMapData[entity_id]?.type == "greatbuilding")
+            GBList[id] = FH.Main.CityMapData[entity_id];
+        // new GBs (level 0) come without a level
+        GBList[id].level = GBList[id].level || 0;
         setGBtier(GBList[id]);
         return GBList[id];
     };
