@@ -155,9 +155,8 @@
 }
 
 #FriendsCompassBody .fc-dot.self {
-	border-radius: 2px;
-	background: #fff;
-	border-color: #fff;
+	background: transparent;
+	border: 1px dotted #fff;
 	cursor: default;
 }
 
