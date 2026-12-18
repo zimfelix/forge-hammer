@@ -155,8 +155,7 @@ let Calculator = {
 				</div>
 			</div>
 				
-		<table id="costTableFordern" style="width:100%" class="foe-table"> </table>
-		<div id="ownPlaceSummary"></div>`);
+		<table id="costTableFordern" style="width:100%" class="foe-table"> </table>`);
 
         // how much is missing to level up?
 		let rest = FH.Main.CurrentGB.Entity['state']['forge_points_for_level_up'] - FH.Main.CurrentGB.Rankings.reduce((acc,entry)=>acc+(entry?.forge_points|0),0);
@@ -254,6 +253,7 @@ let Calculator = {
 				donorRankCost: undefined,
 				safeRankCost:  undefined,
 				contribution:  0,
+				ownPaid:       selfContribution, // counts for every place
 			};
 
 			const rank = ranks[rankIndex];
@@ -357,8 +357,8 @@ let Calculator = {
 		h.push(`<thead><tr>
 			<th>#</th>
 			<th><span class="forgepoints" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.Commitment'))}"></span></th>
-			<th><b title="${FH.t('Boxes.Calculator.Profit')}">+/-</b></th>
-			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.SafeCost'))}">${FH.t('Boxes.Calculator.SafeShort')}</b></th>`);
+			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.SafeCost'))}">${FH.t('Boxes.Calculator.SafeShort')}</b></th>
+			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.ResultDesc'))}">+/-</b></th>`);
 			h.push('<th><span class="blueprint" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs')) + '"></span></th>');
 			h.push('<th><b title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.RatioDesc')) + '">&times;</b></th>');
 		h.push('</tr></thead>');
@@ -382,16 +382,13 @@ let Calculator = {
 			}
 
 			let rowClass,
-				rankClass,
 				rankText    = rankIndex + 1,
 				rankTooltip = [],
 
 				contributionClass   = (rank.donorFpReward - selfContribution > StrategyPoints.AvailableFP ? 'error' : ''),
-				contributionText    = FH.HTML.Format(rank.donorFpReward) + Calculator.FormatForderRankDiff(donorRankDiff),
+				contributionText    = FH.HTML.Format(rank.donorFpReward) + (donorRankDiff < 0 ? Calculator.FormatForderRankDiff(donorRankDiff) : ''),
 				contributionTooltip = [FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTForderCosts'), { 'nettoreward': rank.fpNetReward, 'forderfactor': (100 + Calculator.ForderBonus), 'costs': rank.donorFpReward })],
 
-				profitClass   = (donorProfit >= 0 ? 'success' : 'error'),
-				profitText    = FH.HTML.Format(donorProfit),
 				profitTooltip;
 
 			if (rank.donorFpReward - selfContribution > StrategyPoints.AvailableFP) {
@@ -407,9 +404,6 @@ let Calculator = {
 
 			if (rank.donorState === Calculator.RankState.SELF) {
 				// same colours as a place without own FP: they only tell whether it pays off
-				let total = Calculator.OwnPlace(rank).total;
-				rankClass = (total >= 0 ? 'success' : 'error');
-
 				if (rank.contribution < rank.donorFpReward) {
 					contributionTooltip.push(FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTPaidTooLess'), { 'paid': rank.contribution, 'topay': rank.donorFpReward, 'tooless': rank.donorFpReward - rank.contribution }));
 				}
@@ -424,79 +418,50 @@ let Calculator = {
 					contributionTooltip.push(FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTLevelWarning'), { 'fpcount': (0 - donorRankDiff), 'totalfp': rank.donorRankCost }));
 				}
 
-				// result once the place is safe, not the one for the FP paid so far
-				donorProfit = total;
-				profitText = FH.HTML.Format(total);
-				profitTooltip = [Calculator.OwnPlaceTooltip(rank)];
-				profitClass = rankClass;
 			}
 			else if (rank.donorState === Calculator.RankState.NEGATIVE_PROFIT) {
-				rankClass = 'error';
-
 				contributionTooltip.push(FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTForderNegativeProfit'), { 'fpcount': donorRankDiff, 'totalfp': rank.donorRankCost }));
-
-				profitClass = 'error';
 			}
 			else if (rank.donorState === Calculator.RankState.LEVEL_WARNING) {
-				rankClass = '';
-
 				contributionTooltip.push(FH.t('Boxes.Calculator.LevelWarning'));
 
 				if (donorRankDiff < 0) {
 					Calculator.PlaySound();
 					contributionTooltip.push(FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTLevelWarning'), { 'fpcount': (0 - donorRankDiff), 'totalfp': rank.donorRankCost }));
 				}
-
-				profitClass = '';
 			}
 			else if (rank.donorState === Calculator.RankState.PROFIT) {
-				rankClass = 'success';
-
 				Calculator.PlaySound();
 			}
 			else {
-				rankClass = '';
-
 				contributionText = FH.HTML.Format(rank.donorFpReward);
-
-				profitText    = '-';
 				profitTooltip = [];
 			}
 
-			if (rank.donorState === Calculator.RankState.NOT_POSSIBLE && rank.safeState === Calculator.RankState.NOT_POSSIBLE)
+			// background: grey = cannot be taken, red / green = result from now on, yellow = pays off but levels the building
+			let result = Calculator.Result(rank);
+			if (!result)
 				rowClass = 'text-grey';
-			else if (rank.donorState === Calculator.RankState.PROFIT && rank.safeState === Calculator.RankState.PROFIT)
-				rowClass = 'bg-green';
-			else if (rank.donorState === Calculator.RankState.WORSE_PROFIT && rank.safeState === Calculator.RankState.WORSE_PROFIT)
-				rowClass = 'text-grey';
-			else if (rank.donorState === Calculator.RankState.SELF && rank.safeState === Calculator.RankState.SELF)
-				rowClass = 'own-place ' + (Calculator.OwnPlace(rank).total >= 0 ? 'bg-green' : 'bg-red');
-			else if (rank.donorState === Calculator.RankState.NEGATIVE_PROFIT && rank.safeState === Calculator.RankState.NEGATIVE_PROFIT)
+			else if (result.profit < 0)
 				rowClass = 'bg-red';
-			else if (rank.donorState === Calculator.RankState.LEVEL_WARNING && rank.safeState === Calculator.RankState.LEVEL_WARNING)
-				rowClass = 'bg-yellow';
-
-			if (rank.contribution > 0 && rank.donorState !== Calculator.RankState.SELF && rank.donorState !== Calculator.RankState.PROFIT && rank.donorState !== Calculator.RankState.LEVEL_WARNING)
-				contributionClass = 'info';
-			if (rank.contribution === 0)
-				rankClass = 'info';
+			else
+				rowClass = (rank.safeState === Calculator.RankState.LEVEL_WARNING ? 'bg-yellow' : 'bg-green');
+			if (rank.safeState === Calculator.RankState.SELF)
+				rowClass += ' own-place';
 
 			h.push(`<tr class="text-center ${rowClass}">
-				<td> <strong class="${rankClass}">${rankText}</strong> </td>
+				<td class="rank-number">${rankText}</td>
 				<td>
 					<strong class="${contributionClass} td-tooltip copy-fp clickable" data-copy="${rank.donorFpReward}" data-original-title="${FH.HTML.Tooltip(contributionTooltip.join('<br>'))}">${contributionText}</strong>
 				</td>
-				<td>
-					<strong class="${profitClass} td-tooltip copy-fp" data-copy="${donorProfit}" data-original-title="${FH.HTML.Tooltip(profitTooltip.join('<br>'))}">${profitText}</strong>
-				</td>
 				${Calculator.BuildSafeCostCell(rank)}
+				${Calculator.BuildProfitCell(rank, profitTooltip.join('<br>'))}
 				<td class="bpTier ${rank.bpTier}"> ${FH.HTML.Format(rank.bpReward)} </td>
 				${Calculator.BuildRatioCell(rank)}
 			</tr>`);
 		}
 
 		$('#costTableFordern').html(h.join(''));
-		$('#ownPlaceSummary').html(Calculator.BuildOwnPlaceSummary(ranks));
 
 		$('[data-original-title]').tooltip({
 			html: true,
@@ -506,38 +471,35 @@ let Calculator = {
 
 
 	/**
-	 * Own place: FP still missing until it is safe, total result at that point.
+	 * Result of a place, seen from now on: cost = FP still to pay until it is safe, profit = reward - cost.
+	 * Own FP already in the building are gone either way and do not count. Once it is safe the result is final,
+	 * then the paid FP are the cost. Undefined if the place cannot be taken.
 	 */
-	OwnPlace: (rank) => {
-		let cost = Math.max(rank.safeRankCost, rank.contribution);
-		return { cost: cost, missing: cost - rank.contribution, total: rank.fpGrossReward - cost };
-	},
-
-
-	OwnPlaceTooltip: (rank) => {
-		let own = Calculator.OwnPlace(rank);
-		return FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTOwnPlace'), { 'reward': rank.fpGrossReward, 'paid': rank.contribution, 'missing': own.missing, 'cost': own.cost, 'total': own.total });
+	Result: (rank) => {
+		if (!rank.safeRankCost) return undefined;
+		let missing = Math.max(rank.safeRankCost - rank.ownPaid, 0),
+			cost = missing || rank.ownPaid;
+		return { cost: cost, missing: missing, profit: rank.fpGrossReward - cost, ratio: rank.fpGrossReward / cost };
 	},
 
 
 	/**
-	 * One line under the table: what securing the own place still costs and brings. The FP already paid are gone either way,
-	 * so a total loss can still be worth finishing (yellow) when the reward is higher than the missing FP.
+	 * Reward minus the FP still to pay. The tooltip also has the total with the FP already paid.
 	 */
-	BuildOwnPlaceSummary: (ranks) => {
-		let index = ranks.findIndex(r => r?.safeState === Calculator.RankState.SELF);
-		if (index < 0) return '';
+	BuildProfitCell: (rank, supportTooltip) => {
+		let result = Calculator.Result(rank);
+		if (!result) return '<td>-</td>';
 
-		let rank = ranks[index],
-			own = Calculator.OwnPlace(rank),
-			cls = (own.total >= 0 ? 'success' : own.missing === 0 || rank.fpGrossReward <= own.missing ? 'error' : 'warning'),
-			text = FH.helper.str.Replacer(FH.t(own.missing > 0 ? 'Boxes.Calculator.OwnPlaceMissing' : 'Boxes.Calculator.OwnPlaceSafe'), {
-				'rank': index + 1,
-				'missing': FH.HTML.Format(own.missing),
-				'reward': FH.HTML.Format(rank.fpGrossReward),
-				'total': (own.total > 0 ? '+' : '') + FH.HTML.Format(own.total)
-			});
-		return `<div class="text-center dark-bg p5 text-smaller"><strong class="${cls} td-tooltip" data-original-title="${FH.HTML.Tooltip(Calculator.OwnPlaceTooltip(rank))}">${text}</strong></div>`;
+		let signed = n => (n > 0 ? '+' : '') + (n === 0 ? '0' : FH.HTML.Format(n)),
+			tooltip = rank.ownPaid > 0
+				? FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTOwnPlace'), {
+					'reward': rank.fpGrossReward, 'paid': rank.ownPaid, 'missing': result.missing,
+					'now': signed(rank.fpGrossReward - result.missing), 'total': signed(rank.fpGrossReward - rank.ownPaid - result.missing)
+				})
+				: FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSafeCost'), { 'safe': rank.safeRankCost, 'bruttoreward': rank.fpGrossReward, 'profit': result.profit })
+					+ (supportTooltip ? `<br><br>${FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSupport'), { 'factor': Calculator.ForderBonus })}<br>${supportTooltip}` : '');
+
+		return `<td><strong class="${result.profit >= 0 ? 'success' : 'error'} td-tooltip copy-fp" data-copy="${result.profit}" data-original-title="${FH.HTML.Tooltip(tooltip)}">${signed(result.profit)}</strong></td>`;
 	},
 
 
@@ -626,15 +588,15 @@ let Calculator = {
 	 * Ratio reward / safe FP: 2 = twice as many FP back as paid for the safe place.
 	 */
 	BuildRatioCell: (rank) => {
-		if (!rank.safeRankCost) return '<td>-</td>';
-		let ratio = rank.fpGrossReward / (rank.safeState === Calculator.RankState.SELF ? Calculator.OwnPlace(rank).cost : rank.safeRankCost);
+		let ratio = Calculator.Result(rank)?.ratio;
+		if (ratio === undefined) return '<td>-</td>';
 		return `<td><small class="${ratio >= 1 ? 'success' : 'error'}">${ratio.toFixed(2)}</small></td>`;
 	},
 
 
 	/**
 	 * FP needed to lock a place for sure, with the profit at that amount.
-	 * Own place: also shows how many FP are already paid, ✓ once it is safe.
+	 * With own FP in the building: only the FP still missing, ✓ once the own place is safe.
 	 */
 	BuildSafeCostCell: (rank) => {
 		if (!rank.safeRankCost) return '<td>-</td>';
@@ -645,13 +607,13 @@ let Calculator = {
 			text = FH.HTML.Format(safe),
 			tooltip = FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSafeCost'), { 'safe': safe, 'bruttoreward': rank.fpGrossReward, 'profit': profit });
 
-		if (rank.safeState === Calculator.RankState.SELF) {
-			let { missing, total } = Calculator.OwnPlace(rank);
-			cls = (total >= 0 ? 'success' : 'error');
-			text += ` <small class="own-paid">${FH.helper.str.Replacer(FH.t('Boxes.Calculator.OwnPaid'), { 'paid': FH.HTML.Format(rank.contribution) })}${missing > 0 ? '' : ' ✓'}</small>`;
-			tooltip = FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSafeCostSelf'), { 'safe': safe, 'paid': rank.contribution, 'missing': missing });
+		if (rank.ownPaid > 0) {
+			let { missing, profit } = Calculator.Result(rank);
+			cls = (profit >= 0 ? 'success' : 'error');
+			text = (missing > 0 ? '+' + FH.HTML.Format(missing) : '✓');
+			tooltip = FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSafeCostSelf'), { 'safe': safe, 'paid': rank.ownPaid, 'missing': missing });
 		}
-		else if (rank.safeState === Calculator.RankState.LEVEL_WARNING) {
+		if (rank.safeState === Calculator.RankState.LEVEL_WARNING) {
 			cls = 'warning';
 			tooltip += '<br>' + FH.t('Boxes.Calculator.LevelWarning');
 		}

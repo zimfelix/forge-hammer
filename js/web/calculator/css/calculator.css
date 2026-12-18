@@ -99,13 +99,13 @@
 	border-bottom-color: var(--table-bb-error);
 }
 
-#gbCalc tr.own-place td:first-child {
-	box-shadow: inset 4px 0 0 var(--text-highlight);
+#gbCalc td.rank-number {
+	color: var(--text);
+	opacity: 0.7;
 }
 
-#gbCalc .own-paid {
-	color: var(--text);
-	font-weight: normal;
+#gbCalc tr.own-place td:first-child {
+	box-shadow: inset 4px 0 0 var(--text-highlight);
 }
 
 #gbCalc tr.bg-yellow {
