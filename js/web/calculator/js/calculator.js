@@ -359,7 +359,7 @@ let Calculator = {
 			<th><span class="forgepoints" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.Commitment'))}"></span></th>
 			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.SafeCost'))}">${FH.t('Boxes.Calculator.SafeShort')}</b></th>
 			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.ResultDesc'))}">+/-</b></th>`);
-			h.push('<th><b title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.RatioDesc')) + '">&times;</b></th>');
+			h.push('<th><b title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.RatioDesc')) + '">%</b></th>');
 			h.push('<th><span class="blueprint" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs')) + '"></span></th>');
 		h.push('</tr></thead>');
 
@@ -438,10 +438,13 @@ let Calculator = {
 				profitTooltip = [];
 			}
 
-			// background: grey = cannot be taken, red / green = result from now on, yellow = pays off but levels the building
+			// background: grey = cannot be taken, red / green = result from now on, yellow = pays off but levels the building,
+			// blue = own place is safe, nothing left to decide
 			let result = Calculator.Result(rank);
 			if (!result)
 				rowClass = 'text-grey';
+			else if (result.missing === 0)
+				rowClass = 'place-safe';
 			else if (result.profit < 0)
 				rowClass = 'bg-red';
 			else
@@ -479,7 +482,7 @@ let Calculator = {
 		if (!rank.safeRankCost) return undefined;
 		let missing = Math.max(rank.safeRankCost - rank.ownPaid, 0),
 			cost = missing || rank.ownPaid;
-		return { cost: cost, missing: missing, profit: rank.fpGrossReward - cost, ratio: rank.fpGrossReward / cost };
+		return { cost: cost, missing: missing, profit: rank.fpGrossReward - cost, percent: Math.floor(rank.fpGrossReward * 100 / cost) };
 	},
 
 
@@ -588,9 +591,9 @@ let Calculator = {
 	 * Ratio reward / safe FP: 2 = twice as many FP back as paid for the safe place.
 	 */
 	BuildRatioCell: (rank) => {
-		let ratio = Calculator.Result(rank)?.ratio;
-		if (ratio === undefined) return '<td>-</td>';
-		return `<td><strong class="${ratio >= 1 ? 'success' : 'error'}">${ratio.toFixed(2)}</strong></td>`;
+		let percent = Calculator.Result(rank)?.percent;
+		if (percent === undefined) return '<td>-</td>';
+		return `<td><strong class="${percent >= 100 ? 'success' : 'error'}">${percent.toLocaleString(FH.t('Local'))}%</strong></td>`;
 	},
 
 

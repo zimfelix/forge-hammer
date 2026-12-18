@@ -99,6 +99,16 @@
 	border-bottom-color: var(--table-bb-error);
 }
 
+#gbCalc tr.place-safe td {
+	background-color: rgba(70, 130, 220, 0.28);
+	border-top-color: var(--table-bt-info);
+	border-bottom-color: var(--table-bb-info);
+}
+
+#gbCalc tr.place-safe td strong {
+	color: var(--text);
+}
+
 #gbCalc td.rank-number {
 	color: var(--text);
 	opacity: 0.7;
