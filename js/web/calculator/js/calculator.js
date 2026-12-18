@@ -359,8 +359,8 @@ let Calculator = {
 			<th><span class="forgepoints" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.Commitment'))}"></span></th>
 			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.SafeCost'))}">${FH.t('Boxes.Calculator.SafeShort')}</b></th>
 			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.ResultDesc'))}">+/-</b></th>`);
-			h.push('<th><span class="blueprint" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs')) + '"></span></th>');
 			h.push('<th><b title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.RatioDesc')) + '">&times;</b></th>');
+			h.push('<th><span class="blueprint" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs')) + '"></span></th>');
 		h.push('</tr></thead>');
 
 		for (let rankIndex = 0; rankIndex < ranks.length; rankIndex++) {
@@ -456,8 +456,8 @@ let Calculator = {
 				</td>
 				${Calculator.BuildSafeCostCell(rank)}
 				${Calculator.BuildProfitCell(rank, profitTooltip.join('<br>'))}
-				<td class="bpTier ${rank.bpTier}"> ${FH.HTML.Format(rank.bpReward)} </td>
 				${Calculator.BuildRatioCell(rank)}
+				<td class="bpTier ${rank.bpTier}"><strong>${FH.HTML.Format(rank.bpReward)}</strong></td>
 			</tr>`);
 		}
 
@@ -590,7 +590,7 @@ let Calculator = {
 	BuildRatioCell: (rank) => {
 		let ratio = Calculator.Result(rank)?.ratio;
 		if (ratio === undefined) return '<td>-</td>';
-		return `<td><small class="${ratio >= 1 ? 'success' : 'error'}">${ratio.toFixed(2)}</small></td>`;
+		return `<td><strong class="${ratio >= 1 ? 'success' : 'error'}">${ratio.toFixed(2)}</strong></td>`;
 	},
 
 
