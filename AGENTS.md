@@ -41,6 +41,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | Pfad | Aufgabe |
 |---|---|
 | `js/web/investment/js/investment.js` | Investitionen-Box: Daten aus `GreatBuildingsService.getContributions`, Speicherung in IndexedDB (`investhistory`), Tabelle mit `tableSorter()` |
+| `js/web/investment/` (Contributions, „Neu“) | Fork: Orange im Balken = FP seit dem letzten Blick (`InvestmentLook`: `base` = Stand des letzten Blicks, `cur` = neuester Stand). Ein neuer Blick beginnt frühestens 10 min nach Beginn des letzten (`LookGap`): Schutz, falls die Liste versehentlich geschlossen und wieder geöffnet wird. |
 | `js/web/indexdb/` | IndexedDB-Schema (Dexie) |
 | `js/web/_languages/` | Übersetzungen |
 | `dev/` | Fork-eigener Dev-Auto-Reload |
@@ -102,6 +103,7 @@ Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 ## Ideen / Später
 
 Nicht umgesetzt, erst auf Auftrag.
+
 
 - **Grafen über Zeit** (18.12.2026): Net Invest, Gewinn, FP, Freunde aus `js/web/tracking/`, Lager aus `statsTreasurePlayerD`. Daten werden seit 18.12.2026 gesammelt.
 

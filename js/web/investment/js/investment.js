@@ -523,8 +523,8 @@ let Investment = {
 	},
 
 
-	// opening the list again within this time still shows the same changes
-	LookGap: 30 * 60 * 1000,
+	// protection against closing the list by accident: opened again within this time it still shows the same changes
+	LookGap: 10 * 60 * 1000,
 	OnlyChanged: false,
 
 
@@ -586,7 +586,7 @@ let Investment = {
 		let minutes = Math.max(Math.floor((Date.now() - look.baseAt) / 60000), 0),
 			hours = Math.floor(minutes / 60),
 			ago = hours >= 48 ? Math.floor(hours / 24) + ' d' : hours ? `${hours} h ${minutes % 60} min` : minutes + ' min';
-		$time.text(FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Since'), { time: moment(look.baseAt).format(hours >= 20 ? 'DD.MM. HH:mm' : 'HH:mm'), ago: ago }));
+		$time.attr('title', FH.t('Boxes.Investment.Look.Note')).text(FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Since'), { time: moment(look.baseAt).format(hours >= 20 ? 'DD.MM. HH:mm' : 'HH:mm'), ago: ago }));
 	},
 
 
