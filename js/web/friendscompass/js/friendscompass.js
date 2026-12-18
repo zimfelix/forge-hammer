@@ -87,7 +87,6 @@ let FriendsCompass = {
 
 	PageSize: 5,
 	Categories: { friend: 'Friend', group: 'Group', snipe: 'Snipe', unknown: 'Unknown' },
-	LogLimit: 500,
 	// all, pending, removed or one or more categories: 'snipe', 'group+snipe'
 	Filter: 'all',
 	ShowLog: false,
@@ -117,7 +116,7 @@ let FriendsCompass = {
 
 
 	Save: (data) => {
-		if (data.log.length > FriendsCompass.LogLimit) data.log = data.log.slice(-FriendsCompass.LogLimit);
+		// shortened by the tracking module, once the old entries are in its database
 		FH.Storage.setItem('FriendsCompass', JSON.stringify(data));
 	},
 
@@ -894,11 +893,8 @@ let FriendsCompass = {
 		c.push(`<hr /><p class="fc-legend">${FH.t('Boxes.Investment.Activity.Legend')}<br>${FH.t('Boxes.FriendsCompass.ActivityLegendExtra')}</p>`);
 		c.push(`<p><button id="fc-settings-save" class="btn saveSettings">${FH.t('Boxes.Investment.Overview.SettingsSave')}</button></p>`);
 
-		if (typeof Backup !== 'undefined') c.push('<hr />' + Backup.SettingsHtml());
-
 		$('#FriendsCompassSettingsBox').html(c.join(''));
 		$('#fc-settings-save').on('click', FriendsCompass.SaveSettings);
-		if (typeof Backup !== 'undefined') Backup.BindSettings();
 	},
 
 

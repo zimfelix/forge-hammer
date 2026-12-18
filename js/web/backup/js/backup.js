@@ -7,7 +7,7 @@
  * and sizes). Three layers:
  *  - mirror: copy in the extension's own storage, restored automatically when the site data is gone
  *  - file: Downloads/ForgeHammer-Backup/<world>-<date>.json, one per day, updated hourly when something changed
- *  - manual: save / restore a file (buttons in the friends compass settings)
+ *  - manual: the fullbackup module saves and restores everything, this daily file included (settings of every box)
  * If most categories and notes or most booked investments of the profit tracker are suddenly gone, mirror and file
  * keep the good state until the user decides. After a fresh start (reinstalled, site data gone) the daily file gets
  * a new name, so it never replaces the file of the earlier data.
@@ -230,7 +230,7 @@ let Backup = {
 	 * State of the mirror in the settings section, so it can be checked without the console.
 	 */
 	ShowMirror: (mirror) => {
-		let $el = $('#backup-mirror');
+		let $el = $('.backup-mirror');
 		if (!$el.length) return;
 		if (!mirror) return $el.text(FH.t('Boxes.Backup.NoMirror'));
 		let friends = 0;
@@ -272,72 +272,6 @@ let Backup = {
 		for (let k of Object.keys(data)) {
 			if (Backup.IsBackupKey(k) && typeof data[k] === 'string') FH.Storage.setItem(k, data[k]);
 		}
-	},
-
-
-	/**
-	 * Manual backup: file download started by a click.
-	 */
-	Export: () => {
-		let b = Backup.Collect(),
-			blob = new Blob([JSON.stringify(b, null, 1)], { type: 'application/json' }),
-			a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = `ForgeHammer-${b.world}-${moment().format('YYYY-MM-DD_HHmm')}.json`;
-		document.body.appendChild(a);
-		a.click();
-		setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-	},
-
-
-	/**
-	 * Manual restore: pick a file, show what it contains, write it after a second click, reload the game.
-	 */
-	Import: ($status) => {
-		let input = $('<input type="file" accept=".json,application/json" style="display:none">');
-		$('body').append(input);
-		input.on('change', function () {
-			let file = this.files[0];
-			input.remove();
-			if (!file) return;
-			file.text().then(text => {
-				let b;
-				try { b = JSON.parse(text); } catch (e) { b = null; }
-				if (!b || b.app !== 'ForgeHammerFork' || !b.data) {
-					$status.text(FH.t('Boxes.Backup.Invalid'));
-					return;
-				}
-				let friends = 0;
-				try { friends = Backup.CountFriends(b.data); } catch (e) {}
-				$status.html(`${FH.helper.str.Replacer(FH.t('Boxes.Backup.Preview'), { world: b.world, date: moment(b.time).format('DD.MM.YYYY HH:mm'), friends: friends })}
-					<button class="btn btn-mid" id="backup-confirm">${FH.t('Boxes.Backup.Confirm')}</button>`);
-				$('#backup-confirm').on('click', () => {
-					Backup.Write(b.data);
-					location.reload();
-				});
-			});
-		});
-		input.trigger('click');
-	},
-
-
-	/**
-	 * Section for a settings box.
-	 */
-	SettingsHtml: () => {
-		let last = FH.Storage.getItem('BackupLastFile');
-		return `<p class="backup-section"><strong>${FH.t('Boxes.Backup.Title')}</strong><br>
-			<button class="btn btn-mid" id="backup-export">${FH.t('Boxes.Backup.Export')}</button>
-			<button class="btn btn-mid" id="backup-import">${FH.t('Boxes.Backup.Import')}</button><br>
-			<small><span id="backup-mirror"></span> ${FH.t('Boxes.Backup.Info')}${last ? ' ' + FH.helper.str.Replacer(FH.t('Boxes.Backup.LastFile'), { date: last }) : ''}</small><br>
-			<span id="backup-status"></span></p>`;
-	},
-
-
-	BindSettings: () => {
-		$('#backup-export').on('click', Backup.Export);
-		Backup.Post({ type: 'getMirror' });
-		$('#backup-import').on('click', () => Backup.Import($('#backup-status')));
 	}
 };
 

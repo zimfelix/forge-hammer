@@ -24,7 +24,7 @@ copy_files() {
 	ls "$SOURCE" >/dev/null || return 1
 	failed=0
 	# daily files of the extension and files saved by hand
-	for file in "$SOURCE"/ForgeHammer-Backup/*.json "$SOURCE"/ForgeHammer-*.json; do
+	for file in "$SOURCE"/ForgeHammer-Backup/*.json "$SOURCE"/ForgeHammer-Backup/*.zip "$SOURCE"/ForgeHammer-*.json; do
 		[ -s "$file" ] || continue
 		copy="$TARGET/$(basename "$file")"
 		[ -e "$copy" ] && [ ! "$file" -nt "$copy" ] && continue

@@ -38,8 +38,8 @@ let ProfitTracker = {
 	/**
 	 * { since, open: { key: entry }, wait: [ entry ], done: [ entry ], places: { event: { r, t } }, boosts: [ { t, c, g } ], players: { id: { n, fp, rw } } }
 	 * entry = { k, p, fp, rw, b, g, t, safe, sure, e, n, l }: key player_entity_level, player, own FP, reward with Arc bonus, city entity id,
-	 * building name, level, b = reward without boost, g = gold tier, t = last seen. Booked ones also have a = boost used.
-	 * places = final place and time of the level-up, boosts = own boost (copper, gold) since t. wait = levelled, final place unknown. done holds the last bookings only, the sums are complete.
+	 * building name, level, b = reward without boost, g = gold tier, t = last seen. Booked ones also have a = boost used, d = date.
+	 * places = final place and time of the level-up, boosts = own boost (copper, gold) since t. wait = levelled, final place unknown. done holds the last bookings only (older ones: tracking module), the sums are complete.
 	 */
 	Load: () => JSON.parse(FH.Storage.getItem(ProfitTracker.Key) || 'null'),
 	Save: (d) => FH.Storage.setItem(ProfitTracker.Key, JSON.stringify(d)),
@@ -241,11 +241,11 @@ let ProfitTracker = {
 				o.a = boost;
 				o.rw = FH.Main.round(o.b * (1 + boost / 100));
 			}
+			o.d = event?.t || Date.now();
 			ProfitTracker.Add(d, o, 1);
 			d.done.push(o);
 			return false;
-		}).slice(-ProfitTracker.DoneLimit);
-		d.done = d.done.slice(-ProfitTracker.DoneLimit);
+		});
 
 		ProfitTracker.Save(d);
 		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();

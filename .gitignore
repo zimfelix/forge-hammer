@@ -11,3 +11,5 @@ Icon?
 # Fork: personal backup files, never commit
 ForgeHammer-Backup/
 ForgeHammer-*.json
+*-full-*.zip
+*-before-restore-*.zip

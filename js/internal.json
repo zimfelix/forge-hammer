@@ -72,5 +72,7 @@
 	"hotkeys",
 	"playertrace",
 	"backup",
-	"profittracker"
+	"profittracker",
+	"tracking",
+	"fullbackup"
 ]
