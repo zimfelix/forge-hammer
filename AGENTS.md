@@ -48,7 +48,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/boxlayout/` | Fork: ⊞ im Box-Kopf (Standard-Position/Größe je Box), offene Boxen nach Spielstart wieder öffnen |
 | `js/web/hotkeys/` | Fork: frei belegbare Hotkeys für alle Boxen (⌥K/W/O/L), Hinweise im Kopf von Kompass und Investitionen |
 | `js/web/playertrace/` | Fork: Aktivitäts-Schätzung für Fremde aus Punkteänderungen und Ereignissen (hüllt `FH.Main.UpdatePlayerDictCore`) |
-| `js/web/backup/` | Fork: Sicherung der Fork-Daten (Liste `Backup.Keys`): Spiegel alle 20 s, Tagesdatei, Sichern/Wiederherstellen im ⚙ des Freunde-Kompass. Automatische Wiederherstellung nur, wenn `FriendsCompass` und `InvestmentMarks` fehlen. Neue Fork-Speicherschlüssel dort eintragen. |
+| `js/web/backup/` | Fork: Sicherung der Fork-Daten (Liste `Backup.Keys`): Spiegel alle 20 s, eine Datei pro Tag (stündlich bei Änderungen aktualisiert), Sichern/Wiederherstellen im ⚙ des Freunde-Kompass. Automatische Wiederherstellung nur, wenn `FriendsCompass` und `InvestmentMarks` fehlen. Schutz: Ist mehr als die Hälfte der Kategorien/Notizen weg, pausieren Spiegel und Datei, der Kompass bietet die Wiederherstellung an. Neue Fork-Speicherschlüssel dort eintragen. |
 | `js/fork/` | Fork: Extension-Seite des Backups. `backup-content.js` (Brücke Seite ↔ `chrome.storage.local` per `postMessage`, Quelle `fh-backup`), `backup-background.js` (Tagesdatei per `chrome.downloads` nach `Downloads/ForgeHammer-Backup/<welt>-<datum>.json`) |
 
 ## Stand
@@ -75,7 +75,12 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 - **„Dieser Spieler kann keine weiteren Freunde haben“** liegt am Empfänger, nicht an der eigenen Grenze.
 - **Gilden:** Rang und Rollen nur aus im Spiel geöffneten Fenstern, Speicher `FriendsCompassGuilds`. Krone nur in den Top 20 (Einstellung `crownTopOnly`).
 
-**Offene Tests:** Sendegrenze (erste Ablehnung mit anderer Meldung; Screenshot + Diagnose); Annahme und Ablehnung der eigenen Anfrage live ohne Neustart.
+**Im Spiel bestätigt (18.12.2026), jeweils ohne Neustart:** Annahme der eigenen Anfrage (⧗ −1, → +1, Summe gleich); neue Anfrage sofort mit Name, Punkten und Gilde; eigene Anfrage zurückziehen; erhaltene Anfrage annehmen (←); Kapazitätszeile.
+
+**Offene Tests:**
+
+- **Sendegrenze** (aktiv): weiter senden bis zur ersten Ablehnung mit anderer Meldung (Screenshot, Kompass-Zeile, Diagnose kopieren) oder bis über 100 gesendete.
+- **Ablehnung durch andere** (nur abwarten, blockiert nichts): Spieler verschwindet aus den offenen Anfragen (⧗ −1, → gleich), im Verlauf steht „Anfrage abgelehnt oder zurückgezogen“. Läuft über `LiveAnswer` wie die Annahme (`friend_revoked`). Fehler nur, wenn das Spiel die Ablehnung meldet und der Spieler im Kompass offen bleibt.
 
 **Diagnose:** `js/web/fcprobe/` und der Eintrag `fcprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen, sobald die Sendegrenze geklärt ist.
 
