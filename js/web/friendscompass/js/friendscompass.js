@@ -704,10 +704,16 @@ let FriendsCompass = {
 			? pendingList
 			: members.filter(p => FriendsCompass.Filter === 'all' || (p.cat || 'open') === FriendsCompass.Filter);
 
+		// snipe list: return and profit per player, best profit first unless another column is sorted
+		let profits = FriendsCompass.Filter === 'snipe' && typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
+			sortCol = FriendsCompass.SortCol || (profits ? 'profit' : null),
+			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : -1;
+		if (!profits && ['return', 'profit'].includes(sortCol)) sortCol = null;
+
 		// column sort (click on a header), before working mode so it orders inside the open / sorted blocks
-		if (FriendsCompass.SortCol) {
-			let key = FriendsCompass.SortKey(FriendsCompass.SortCol, invest),
-				dir = FriendsCompass.SortDir;
+		if (sortCol) {
+			let key = FriendsCompass.SortKey(sortCol, invest, profits),
+				dir = sortDir;
 			rows = rows.slice().sort((a, b) => {
 				let x = key(a), y = key(b);
 				// empty values (no rank, no note …) always at the end
@@ -725,11 +731,11 @@ let FriendsCompass = {
 		let showDate = FriendsCompass.Filter === 'removed' || FriendsCompass.GetSetting('showSinceCol');
 
 		let th = (col, cls, label, noArrow, title) => {
-			let arrow = !noArrow && FriendsCompass.SortCol === col ? `<span class="fc-arrow">${FriendsCompass.SortDir === 1 ? ' ▲' : ' ▼'}</span>` : '';
+			let arrow = !noArrow && sortCol === col ? `<span class="fc-arrow">${sortDir === 1 ? ' ▲' : ' ▼'}</span>` : '';
 			return `<th class="fc-sortable ${cls}" data-sort="${col}"${title ? ` title="${title}"` : ''}>${label}${arrow}</th>`;
 		};
 
-		h.push(`<table class="foe-table fc-table"><thead><tr>
+		h.push(`<table class="foe-table fc-table${profits ? ' fc-with-profit' : ''}"><thead><tr>
 			${th('rank', '', '#')}
 			${th('name', '', FH.t('Boxes.FriendsCompass.Player'))}
 			${th('activity', 'text-center', FH.t('Boxes.Investment.Activity.Short'), false, FH.t('Boxes.Investment.Activity.Desc'))}
@@ -738,7 +744,8 @@ let FriendsCompass = {
 			${th('guild', '', FH.t('Boxes.FriendsCompass.Guild'))}
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
-			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t('Boxes.FriendsCompass.InvestDesc'))}
+			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
+			${profits ? th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'text-right', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
 			${th('note', '', FH.t('Boxes.FriendsCompass.Note'))}
 			${showDate ? th('date', '', FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
 		</tr></thead><tbody>`);
@@ -760,14 +767,15 @@ let FriendsCompass = {
 				${gc.guild}
 				<td class="text-right" title="${FH.HTML.Format(p.score || 0)}">${FriendsCompass.ShortNumber(p.score)}</td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
-				<td class="text-center fc-inv">${invest[p.id] || ''}</td>
-				<td><input type="text" class="fc-note" data-id="${p.id}" value="${esc(p.note || '')}" /></td>
+				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id]) : invest[p.id]) || ''}</td>
+				${profits ? ProfitTracker.Cells(profits[p.id]) : ''}
+				<td><input type="text" class="fc-note" data-id="${p.id}" value="${esc(p.note || '')}" title="${esc(p.note || '')}" /></td>
 				${showDate ? `<td>${date ? moment(date).format('DD.MM.YY') : ''}</td>` : ''}
 			</tr>`);
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${showDate ? 11 : 10}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 11 : 10) + (profits ? 2 : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 
@@ -914,7 +922,7 @@ let FriendsCompass = {
 	/**
 	 * Value to sort a table row by; null = empty, always last.
 	 */
-	SortKey: (col, invest) => {
+	SortKey: (col, invest, profits) => {
 		let catOrder = { friend: 1, group: 2, snipe: 3, unknown: 4 };
 		let date = FriendsCompass.Filter === 'removed' ? 'removed' : 'firstSeen',
 			guilds = FriendsCompass.Guilds.Load(),
@@ -928,7 +936,10 @@ let FriendsCompass = {
 			activity: p => p.activity === undefined ? null : p.activity,
 			score: p => p.score || 0,
 			cat: p => catOrder[p.cat] || 9,
-			invest: p => invest[p.id] || 0,
+			invest: p => (profits ? ProfitTracker.Count(profits[p.id]) : invest[p.id]) || 0,
+			return: p => ProfitTracker.Return(profits[p.id]),
+			// booked and safe running profit together
+			profit: p => { let s = profits[p.id]; return s ? s.profit + s.openProfit : null; },
 			note: p => (p.note || '').toLowerCase() || null,
 			date: p => p[date] || null
 		}[col];
@@ -1028,9 +1039,9 @@ let FriendsCompass = {
 			let col = $(this).attr('data-sort');
 			if (FriendsCompass.SortCol !== col) {
 				FriendsCompass.SortCol = col;
-				FriendsCompass.SortDir = ['score', 'invest', 'date'].includes(col) ? -1 : 1;
+				FriendsCompass.SortDir = ['score', 'invest', 'date', 'return', 'profit'].includes(col) ? -1 : 1;
 			}
-			else if (FriendsCompass.SortDir === (['score', 'invest', 'date'].includes(col) ? -1 : 1)) {
+			else if (FriendsCompass.SortDir === (['score', 'invest', 'date', 'return', 'profit'].includes(col) ? -1 : 1)) {
 				FriendsCompass.SortDir *= -1;
 			}
 			else {

@@ -16,7 +16,7 @@ let Backup = {
 	Keys: [
 		'FriendsCompass', 'FriendsCompassSettings', 'FriendsCompassOrigin', 'FriendsCompassGuilds',
 		'InvestmentMarks', 'InvestmentChecks', 'InvestmentSettings', 'InvestmentSort', 'InvestmentFilter', 'InvestmentCompass',
-		'PlayerTrace', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig'
+		'PlayerTrace', 'ProfitTracker', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig'
 	],
 	// without both of these the site data counts as lost
 	Essential: ['FriendsCompass', 'InvestmentMarks'],

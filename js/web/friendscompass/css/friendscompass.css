@@ -401,6 +401,20 @@
 	margin-left: 3px;
 }
 
+#FriendsCompassBody .fc-table .fc-profit {
+	width: 1%;
+	white-space: nowrap;
+}
+
+/* return and profit take half of the note column (full note in its tooltip) */
+#FriendsCompassBody .fc-with-profit .fc-note {
+	min-width: 27px;
+}
+
+#FriendsCompassBody .fc-profit small {
+	opacity: 0.65;
+}
+
 /* compact rows */
 #FriendsCompassBody .fc-table th,
 #FriendsCompassBody .fc-table td {
