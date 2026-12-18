@@ -6,13 +6,16 @@
  * afterwards. Can be switched off per box in its settings. Works on the boxes from outside and only reacts to what the
  * player does, nothing is clicked or requested in the game.
  *
- * Opening is certain (the game asks the server). Closing a window is not reported anywhere, so it is recognised by
- * Escape, a click beside the window in the middle of the screen or a request that belongs to another part of the game.
+ * Opening is certain (the game asks the server). Closing a window is not reported anywhere: a click beside it or Escape
+ * closes the top one, so the open windows are kept as a stack (town hall list > list of a player > great building).
+ * The lists are asked for again with every great building opened from them, which corrects the stack. Requests of
+ * another part of the game mean that all of them are closed.
  */
 
 let AutoFold = {
 
 	StorageKey: 'AutoFold',
+	Seen: [],
 	Boxes: {
 		Investment: { active: false, create: () => Investment.BuildBox(true) },
 		OwnPartBox: { active: false, create: () => {
@@ -21,12 +24,21 @@ let AutoFold = {
 		} }
 	},
 	// half size of the area in the middle that belongs to the windows of the game
-	Window: { x: 480, y: 350 },
-	// requests that are only possible when no window with great buildings is open
+	Window: { x: 430, y: 350 },
+	// open windows, the last one is on top: 'town', 'player', 'gb'
+	Stack: [],
+	LastGB: 0,
+	// the lists follow a great building within this time (ms)
+	Refresh: 800,
+	// requests that are only possible when no window with great buildings is open, true = all of the service
 	Elsewhere: {
 		CityMapService: ['getCityMap', 'getEntities', 'moveEntity', 'moveEntities', 'placeBuilding', 'removeBuilding'],
 		CityProductionService: ['pickupProduction', 'startProduction', 'pickupAll'],
 		OtherPlayerService: ['visitPlayer'],
+		ConversationService: true,
+		TradeService: true,
+		FriendsTavernService: ['getOtherTavernState', 'getOwnTavern'],
+		QuestService: ['abortQuest', 'advanceQuest'],
 		GuildBattlegroundService: ['getBattleground'],
 		GuildExpeditionService: ['getOverview'],
 		CampaignService: ['start'],
@@ -64,12 +76,60 @@ let AutoFold = {
 	},
 
 
-	Leave: () => {
-		for (let id in AutoFold.Boxes) {
-			if (!AutoFold.Boxes[id].active) continue;
-			AutoFold.Boxes[id].active = false;
-			if (AutoFold.IsOn(id)) AutoFold.Toggle(id, false);
+	Fold: (id) => {
+		if (!AutoFold.Boxes[id].active) return;
+		AutoFold.Boxes[id].active = false;
+		if (AutoFold.IsOn(id)) AutoFold.Toggle(id, false);
+	},
+
+
+	/**
+	 * The investments belong to the list in the town hall. The calculator stays until the last window is closed, it
+	 * would fold between two great buildings of a list otherwise.
+	 */
+	Update: () => {
+		if (!AutoFold.Stack.includes('town')) AutoFold.Fold('Investment');
+		if (!AutoFold.Stack.length) AutoFold.Fold('OwnPartBox');
+	},
+
+
+	OpenGB: () => {
+		let opened = AutoFold.LastGB = Date.now();
+		AutoFold.Stack = AutoFold.Stack.filter(w => w !== 'gb').concat('gb');
+		AutoFold.Seen = [];
+		// lists that were not asked for again are closed
+		setTimeout(() => {
+			if (AutoFold.LastGB !== opened) return;
+			AutoFold.Stack = AutoFold.Stack.filter(w => w === 'gb' || AutoFold.Seen.includes(w));
+			AutoFold.Update();
+		}, AutoFold.Refresh);
+	},
+
+
+	OpenList: (list) => {
+		let stack = AutoFold.Stack;
+		// refreshed behind the great building
+		if (Date.now() - AutoFold.LastGB < AutoFold.Refresh) {
+			AutoFold.Seen.push(list);
+			if (!stack.includes(list)) stack.splice(list === 'town' ? 0 : stack.filter(w => w === 'town').length, 0, list);
 		}
+		else AutoFold.Stack = stack.filter(w => w === 'town' && list !== 'town').concat(list);
+		AutoFold.Update();
+	},
+
+
+	CloseTop: () => {
+		AutoFold.Stack.pop();
+		// a refresh that is still to come must not bring it back
+		AutoFold.LastGB = 0;
+		AutoFold.Update();
+	},
+
+
+	Leave: () => {
+		AutoFold.Stack = [];
+		AutoFold.LastGB = 0;
+		AutoFold.Update();
 	},
 
 
@@ -97,21 +157,30 @@ let AutoFold = {
 		};
 
 		// list of the own investments in the town hall
-		FH.proxy.addHandler('GreatBuildingsService', 'getContributions', () => AutoFold.Enter('Investment'));
+		FH.proxy.addHandler('GreatBuildingsService', 'getContributions', () => { if (AutoFold.Stack.includes('town')) AutoFold.Enter('Investment'); });
 		// one great building, own or not: the calculator needs its data first
-		FH.proxy.addHandler('GreatBuildingsService', 'getConstruction', () => setTimeout(() => AutoFold.Enter('OwnPartBox'), 150));
+		FH.proxy.addHandler('GreatBuildingsService', 'getConstruction', () => setTimeout(() => { if (AutoFold.Stack.includes('gb')) AutoFold.Enter('OwnPartBox'); }, 150));
 
+		let on = (service, method, callback) => FH.proxy.addRequestHandler(service, method, callback);
+		on('GreatBuildingsService', 'getConstruction', AutoFold.OpenGB);
+		// FP paid or another level shown: the lists behind are refreshed as well
+		for (let method of ['contributeForgePoints', 'getConstructionRanking']) {
+			on('GreatBuildingsService', method, () => { if (AutoFold.Stack.includes('gb')) AutoFold.LastGB = Date.now(); });
+		}
+		on('GreatBuildingsService', 'getContributions', () => AutoFold.OpenList('town'));
+		on('GreatBuildingsService', 'getOtherPlayerOverview', () => AutoFold.OpenList('player'));
 		for (let service in AutoFold.Elsewhere) {
-			for (let method of AutoFold.Elsewhere[service]) FH.proxy.addRequestHandler(service, method, AutoFold.Leave);
+			let methods = AutoFold.Elsewhere[service];
+			for (let method of methods === true ? ['all'] : methods) on(service, method, AutoFold.Leave);
 		}
 		window.addEventListener('keydown', (e) => {
-			if (e.key === 'Escape' && e.isTrusted && !$(e.target).closest('.window-box').length) AutoFold.Leave();
+			if (e.key === 'Escape' && e.isTrusted && !$(e.target).closest('.window-box').length) AutoFold.CloseTop();
 		}, true);
 		document.addEventListener('mousedown', (e) => {
 			if (!e.isTrusted || !e.target.closest?.('#openfl-content')) return;
 			let x = Math.abs(e.clientX - window.innerWidth / 2),
 				y = Math.abs(e.clientY - window.innerHeight / 2);
-			if (x > AutoFold.Window.x || y > AutoFold.Window.y) AutoFold.Leave();
+			if (x > AutoFold.Window.x || y > AutoFold.Window.y) AutoFold.CloseTop();
 		}, true);
 	}
 };
