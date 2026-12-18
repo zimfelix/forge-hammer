@@ -7,7 +7,8 @@
  *  - mirror: copy in the extension's own storage, restored automatically when the site data is gone
  *  - file: Downloads/ForgeHammer-Backup/<world>-<date>.json, one per day, updated hourly when something changed
  *  - manual: save / restore a file (buttons in the friends compass settings)
- * If most categories and notes are suddenly gone, mirror and file keep the good state until the user decides.
+ * If most categories and notes or most booked investments of the profit tracker are suddenly gone, mirror and file
+ * keep the good state until the user decides.
  * Page side; the extension side is js/fork/backup-content.js and js/fork/backup-background.js.
  */
 
@@ -45,7 +46,7 @@ let Backup = {
 		setTimeout(Backup.DailyFile, 60000);
 		setInterval(Backup.DailyFile, 300000);
 
-		$(document).on('click', '#backup-guard-restore', Backup.RestoreFriends);
+		$(document).on('click', '#backup-guard-restore', Backup.RestoreDamaged);
 		$(document).on('click', '#backup-guard-keep', Backup.KeepCurrent);
 	},
 
@@ -88,13 +89,35 @@ let Backup = {
 
 
 	/**
-	 * More than half of the hand-made entries are gone compared to the mirror.
+	 * Investments booked by the profit tracker. They only grow, apart from a single booking that is taken back.
 	 */
-	IsDamaged: () => {
-		if (!Backup.Mirrored) return false;
-		let good = Backup.CountSorted(Backup.Mirrored.data.FriendsCompass);
-		return good >= 5 && Backup.CountSorted(FH.Storage.getItem('FriendsCompass')) < good / 2;
+	CountBooked: (json) => {
+		try { return Object.values(JSON.parse(json || '{}')?.players || {}).reduce((sum, p) => sum + (p.n || 0), 0); }
+		catch (e) { return 0; }
 	},
+
+
+	/**
+	 * Data that cannot be collected again: what is counted, which keys come back on restore, text of the warning.
+	 */
+	Guards: [
+		{ key: 'FriendsCompass', keys: ['FriendsCompass', 'FriendsCompassSettings', 'FriendsCompassOrigin', 'FriendsCompassGuilds'], count: (json) => Backup.CountSorted(json), text: 'Boxes.Backup.Damaged' },
+		{ key: 'ProfitTracker', keys: ['ProfitTracker'], count: (json) => Backup.CountBooked(json), text: 'Boxes.Backup.DamagedTracker' }
+	],
+
+
+	/**
+	 * Guards with more than half of their entries gone compared to the mirror: [ { guard, now, good } ].
+	 */
+	Damaged: () => {
+		if (!Backup.Mirrored) return [];
+		return Backup.Guards
+			.map(g => ({ guard: g, now: g.count(FH.Storage.getItem(g.key)), good: g.count(Backup.Mirrored.data[g.key]) }))
+			.filter(d => d.good >= 5 && d.now < d.good / 2);
+	},
+
+
+	IsDamaged: () => Backup.Damaged().length > 0,
 
 
 	/**
@@ -111,24 +134,27 @@ let Backup = {
 
 
 	WarningHtml: () => {
-		if (!Backup.IsDamaged()) return '';
-		return `<div class="fc-backup-warning dark-bg">${FH.helper.str.Replacer(FH.t('Boxes.Backup.Damaged'), {
-			now: Backup.CountSorted(FH.Storage.getItem('FriendsCompass')),
-			good: Backup.CountSorted(Backup.Mirrored.data.FriendsCompass),
+		let damaged = Backup.Damaged();
+		if (!damaged.length) return '';
+		return `<div class="fc-backup-warning dark-bg">${damaged.map(d => FH.helper.str.Replacer(FH.t(d.guard.text), {
+			now: d.now,
+			good: d.good,
 			date: moment(Backup.Mirrored.time).format('DD.MM.YYYY HH:mm')
-		})}
+		})).join('<br>')}
 			<button class="btn btn-mid" id="backup-guard-restore">${FH.t('Boxes.Backup.Confirm')}</button>
 			<button class="btn btn-mid" id="backup-guard-keep">${FH.t('Boxes.Backup.KeepCurrent')}</button></div>`;
 	},
 
 
 	/**
-	 * Only the friends compass comes back, everything else is still fine and may be newer than the mirror.
+	 * Only the damaged part comes back, everything else is still fine and may be newer than the mirror.
 	 */
-	RestoreFriends: () => {
-		if (!Backup.Mirrored) return;
+	RestoreDamaged: () => {
 		let data = {};
-		for (let k of Backup.Keys) if (k.startsWith('FriendsCompass')) data[k] = Backup.Mirrored.data[k];
+		for (let d of Backup.Damaged()) {
+			for (let k of d.guard.keys) data[k] = Backup.Mirrored.data[k];
+		}
+		if (!Object.keys(data).length) return;
 		Backup.Write(data);
 		location.reload();
 	},

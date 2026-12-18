@@ -930,6 +930,7 @@
   "Boxes.BoxLayout.Reopened": "Boxen vom letzten Mal geöffnet",
   "Boxes.Investment.Check.ResetArmed": "Nochmal klicken: __count__ zurücksetzen",
   "Boxes.Backup.Damaged": "⚠️ Nur noch __now__ statt __good__ Spieler mit Kategorie oder Notiz. Die automatische Sicherung ist angehalten, der gute Stand vom __date__ ist noch da.",
+  "Boxes.Backup.DamagedTracker": "⚠️ Profit-Tracker: nur noch __now__ statt __good__ verbuchte Investments. Die automatische Sicherung ist angehalten, der gute Stand vom __date__ ist noch da.",
   "Boxes.Backup.KeepCurrent": "Aktuellen Stand behalten",
   "Boxes.FriendsCompass.CatStats": "__cat__: __friends__ befreundet, __open__ angefragt",
   "Boxes.ProfitTracker.CountDesc": "Alle deine Investments bei diesem Spieler seit Start des Trackers (laufend + abgeschlossen)",
