@@ -1,7 +1,6 @@
 /*
- * Fork: backup files. The game tab sends its data over a port named "fork-backup"; saved to Downloads/ForgeHammer-Backup/:
- *  - <world>-<date>.json: small daily file (overwritten within the same day)
- *  - <name>.zip: full backup, every file has its own name
+ * Fork: backup files. The game tab sends a ZIP over a port named "fork-backup"; saved as Downloads/ForgeHammer-Backup/<name>.zip.
+ * Every file has its own name, an existing file is never overwritten.
  */
 'use strict';
 
@@ -33,14 +32,14 @@ const ForkBackup = {
 		check();
 	}),
 
-	save: async (filename, conflictAction, mime, base64) => {
+	save: async (filename, mime, base64) => {
 		const large = base64.length >= 1000000;
 		if (large) ForkBackup.offscreen++;
 		try {
 			const id = await chrome.downloads.download({
 				url: await ForkBackup.url(mime, base64),
 				filename: 'ForgeHammer-Backup/' + filename,
-				conflictAction: conflictAction,
+				conflictAction: 'uniquify',
 				saveAs: false
 			});
 			await ForkBackup.finished(id);
@@ -57,15 +56,9 @@ chrome.runtime.onConnect.addListener((port) => {
 	const answer = (msg) => { try { port.postMessage(msg); } catch (e) {} };
 
 	port.onMessage.addListener((msg) => {
-		if (msg?.type === 'download' && typeof msg.json === 'string') {
-			let world = String(msg.world || 'world').replace(/[^a-z0-9]/gi, ''),
-				date = String(msg.date || '').replace(/[^0-9-]/g, '');
-			ForkBackup.save(`${world}-${date}.json`, 'overwrite', 'application/json', btoa(unescape(encodeURIComponent(msg.json))))
-				.then(() => answer({ type: 'downloaded', ok: true }), (e) => answer({ type: 'downloaded', ok: false, error: e.message }));
-		}
-		else if (msg?.type === 'downloadFull' && typeof msg.base64 === 'string') {
+		if (msg?.type === 'downloadFull' && typeof msg.base64 === 'string') {
 			let name = String(msg.name || 'full').replace(/[^a-z0-9-]/gi, '');
-			ForkBackup.save(`${name}.zip`, 'uniquify', 'application/zip', msg.base64)
+			ForkBackup.save(`${name}.zip`, 'application/zip', msg.base64)
 				.then(() => answer({ type: 'fullSaved', id: msg.id, ok: true }), (e) => answer({ type: 'fullSaved', id: msg.id, ok: false, error: e.message }));
 		}
 	});

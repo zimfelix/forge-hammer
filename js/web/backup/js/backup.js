@@ -2,36 +2,27 @@
  * Copyright (C) 2026 Forge Hammer
  * Licensed under AGPL - See LICENSE.md for full license details.
  *
- * Fork module: backup of the hand-made data (friends compass categories and notes, investment marks and ticks,
- * activity observations, layouts, hotkeys) and of the arrangement of the interface (menu, language, box positions
- * and sizes). Three layers:
- *  - mirror: copy in the extension's own storage, restored automatically when the site data is gone
- *  - file: Downloads/ForgeHammer-Backup/<world>-<date>.json, one per day, updated hourly when something changed
- *  - manual: the fullbackup module saves and restores everything, this daily file included (settings of every box)
- * If most categories and notes or most booked investments of the profit tracker are suddenly gone, mirror and file
- * keep the good state until the user decides. After a fresh start (reinstalled, site data gone) the daily file gets
- * a new name, so it never replaces the file of the earlier data.
+ * Fork module: mirror of all settings (every Hammer.* key: compass, marks, menu, box positions ...) in the extension's
+ * own storage, updated every 20 seconds and restored automatically when the site data is gone. Databases are only in
+ * the ZIP files of the fullbackup module, which are saved every 20 minutes and never overwritten.
+ * If most categories and notes or most booked investments of the profit tracker are suddenly gone, mirror and files
+ * keep the good state until the user decides.
  * Page side; the extension side is js/fork/backup-content.js and js/fork/backup-background.js.
  */
 
 let Backup = {
 
-	Keys: [
-		'FriendsCompass', 'FriendsCompassSettings', 'FriendsCompassOrigin', 'FriendsCompassGuilds',
-		'InvestmentMarks', 'InvestmentChecks', 'InvestmentSettings', 'InvestmentSort', 'InvestmentFilter', 'InvestmentLook', 'InvestmentNews',
-		'PlayerTrace', 'ProfitTracker', 'Recurring', 'QuestGuide', 'BoxLayoutDefaults', 'BoxLayoutOpeners', 'HotkeysConfig', 'AutoFold',
-		'MenuSort', 'MenuHiddenItems', 'MenuLength', 'MenuBtnSize', 'SelectedMenu', 'user-language'
-	],
-	// last position and size of every box: <box id>Cords, <box id>Size
-	BoxKeys: /^[\w-]+(Cords|Size)$/,
+	// state of this installation, not data of the user: never saved, never restored
+	SkipKeys: /^(current_(world|player_name|player_id|guild_id)|ExtBaseData|BackupLastFile|BackupFileName|FullBackup.*|LegacyCopyPending_.*|FCProbe.*|AutoFoldProbe)$/,
+	// arrangement of the interface: menu, layout, last position and size of every box (<box id>Cords, <box id>Size)
+	LayoutKeys: /^([\w-]+(Cords|Size)|MenuSort|MenuHiddenItems|MenuLength|SelectedMenu|BoxLayout\w+)$/,
 	StoragePrefix: 'Hammer.',
 	// without both of these the site data counts as lost
 	Essential: ['FriendsCompass', 'InvestmentMarks'],
 	LastMirror: null,
 	// content of the mirror { data, time }: undefined = not known yet, null = there is none
 	Mirrored: undefined,
-	LastFile: null,
-	FileInterval: 3600000,
+	Restoring: false,
 
 
 	Init: () => {
@@ -42,15 +33,10 @@ let Backup = {
 				Backup.ShowMirror(e.data.mirror);
 				Backup.OnMirror(e.data.mirror);
 			}
-			if (e.data.type === 'downloaded' && e.data.ok) FH.Storage.setItem('BackupLastFile', moment().format('YYYY-MM-DD HH:mm'));
-			if (e.data.type === 'downloaded' && !e.data.ok) Backup.LastFile = null;
-			if (e.data.type === 'downloaded' && !e.data.ok) console.log('[Backup] daily file failed:', e.data.error);
 		});
 
 		Backup.Post({ type: 'getMirror' });
 		setInterval(Backup.Mirror, 20000);
-		setTimeout(Backup.DailyFile, 60000);
-		setInterval(Backup.DailyFile, 300000);
 
 		$(document).on('click', '#backup-guard-restore', Backup.RestoreDamaged);
 		$(document).on('click', '#backup-guard-keep', Backup.KeepCurrent);
@@ -63,30 +49,21 @@ let Backup = {
 	Today: () => moment().format('YYYY-MM-DD'),
 
 
-	IsBackupKey: (key) => Backup.Keys.includes(key) || Backup.BoxKeys.test(key),
-
-
 	/**
-	 * Fixed keys plus the box positions and sizes that exist right now (sorted, so the order never looks like a change).
+	 * All settings, sorted, so the order never looks like a change.
 	 */
-	AllKeys: () => {
-		let boxes = Object.keys(localStorage)
-			.filter(k => k.startsWith(Backup.StoragePrefix))
-			.map(k => k.slice(Backup.StoragePrefix.length))
-			.filter(k => Backup.BoxKeys.test(k) && !Backup.Keys.includes(k))
-			.sort();
-		return Backup.Keys.concat(boxes);
-	},
-
-
-	Collect: () => {
+	Settings: () => {
 		let data = {};
-		for (let k of Backup.AllKeys()) {
-			let v = FH.Storage.getItem(k);
-			if (v !== null) data[k] = v;
+		for (let k of Object.keys(localStorage).sort()) {
+			if (!k.startsWith(Backup.StoragePrefix)) continue;
+			let key = k.slice(Backup.StoragePrefix.length);
+			if (!Backup.SkipKeys.test(key)) data[key] = localStorage.getItem(k);
 		}
-		return { app: 'ForgeHammerFork', version: 1, world: FH.World || location.hostname.split('.')[0], time: Date.now(), data: data };
+		return data;
 	},
+
+
+	Collect: () => ({ app: 'ForgeHammerFork', version: 1, world: FH.World || location.hostname.split('.')[0], time: Date.now(), data: Backup.Settings() }),
 
 
 	HasEssential: () => Backup.Essential.some(k => FH.Storage.getItem(k) !== null),
@@ -143,10 +120,11 @@ let Backup = {
 
 
 	/**
-	 * Saving is allowed once the mirror is known and the current data is not damaged.
+	 * Saving is allowed once the mirror is known, the current data is not damaged and no restore is being offered
+	 * (else the empty state would count as the normal one after the next start).
 	 */
 	CanSave: () => {
-		if (!Backup.HasEssential()) return false;
+		if (!Backup.HasEssential() || $('#fullbackup-offer').length) return false;
 		if (Backup.Mirrored === undefined) {
 			Backup.Post({ type: 'getMirror' });
 			return false;
@@ -169,15 +147,19 @@ let Backup = {
 
 
 	/**
-	 * Only the damaged part comes back, everything else is still fine and may be newer than the mirror.
+	 * The damaged part comes back, and every setting that is missing completely. Everything else is still fine and
+	 * may be newer than the mirror.
 	 */
 	RestoreDamaged: () => {
-		let data = {};
-		for (let d of Backup.Damaged()) {
-			for (let k of d.guard.keys) data[k] = Backup.Mirrored.data[k];
+		let damaged = Backup.Damaged(),
+			good = Backup.Mirrored?.data || {},
+			data = {};
+		if (!damaged.length) return;
+		for (let k of Object.keys(good)) {
+			if (FH.Storage.getItem(k) === null || damaged.some(d => d.guard.keys.includes(k))) data[k] = good[k];
 		}
-		if (!Object.keys(data).length) return;
 		Backup.Write(data);
+		Backup.Lock();
 		location.reload();
 	},
 
@@ -186,10 +168,15 @@ let Backup = {
 	 * The user really wanted the smaller state: it becomes the new mirror.
 	 */
 	KeepCurrent: () => {
+		Backup.ReplaceMirror();
+		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
+	},
+
+
+	ReplaceMirror: () => {
 		Backup.Mirrored = null;
 		Backup.LastMirror = null;
 		Backup.Mirror();
-		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
 	},
 
 
@@ -208,13 +195,20 @@ let Backup = {
 	},
 
 
-	OnMirror: (mirror) => {
-		if (!mirror || Backup.HasEssential()) return;
+	OnMirror: async (mirror) => {
+		if (!mirror || Backup.Restoring || Backup.HasEssential()) return;
 		let backup;
 		try { backup = JSON.parse(mirror.json); } catch (e) { return; }
 		if (!backup?.data || !Backup.Essential.some(k => backup.data[k] !== undefined)) return;
 
+		Backup.Restoring = true;
+		// the databases are part of the site data, but not of the mirror: offer them from a ZIP after the reload
+		let names = null;
+		try { names = await Dexie.getDatabaseNames(); } catch (e) {}
+		if (names && !names.some(n => /^ForgeHammer(DB)?_/.test(n))) FH.Storage.setItem('FullBackupDBMissing', '1');
+
 		Backup.Write(backup.data);
+		Backup.Lock();
 		console.log('[Backup] site data was missing, restored from the mirror of ' + moment(mirror.time).format('DD.MM.YYYY HH:mm'));
 		location.reload();
 	},
@@ -239,39 +233,20 @@ let Backup = {
 	},
 
 
-	/**
-	 * One file per day, overwritten at most once an hour and only if something changed.
-	 */
-	DailyFile: () => {
-		let last = FH.Storage.getItem('BackupLastFile') || '';
-		if (last.startsWith(Backup.Today()) && Date.now() - moment(last).valueOf() < Backup.FileInterval) return;
-		if (!Backup.CanSave()) return;
-		let b = Backup.Collect(),
-			json = JSON.stringify(b.data);
-		if (last.startsWith(Backup.Today()) && json === Backup.LastFile) return;
-		Backup.LastFile = json;
-		Backup.Post({ type: 'download', json: JSON.stringify(b, null, 1), world: b.world, date: Backup.FileDate(last) });
-	},
-
-
-	/**
-	 * Date part of the file name. Without any earlier file in this site data the day may already have a file of the
-	 * lost data: the time is added for the rest of the day, so that file is not overwritten.
-	 */
-	FileDate: (last) => {
-		let name = FH.Storage.getItem('BackupFileName') || '';
-		if (!last && !name.startsWith(Backup.Today())) {
-			name = moment().format('YYYY-MM-DD-HHmm');
-			FH.Storage.setItem('BackupFileName', name);
-		}
-		return name.startsWith(Backup.Today()) ? name : Backup.Today();
-	},
-
-
 	Write: (data) => {
 		for (let k of Object.keys(data)) {
-			if (Backup.IsBackupKey(k) && typeof data[k] === 'string') FH.Storage.setItem(k, data[k]);
+			if (!Backup.SkipKeys.test(k) && typeof data[k] === 'string') FH.Storage.setItem(k, data[k]);
 		}
+	},
+
+
+	/**
+	 * After a restore, until the page has reloaded: modules still hold the old data in memory and would write it back
+	 * (timers, list of open boxes on leaving the page).
+	 */
+	Lock: () => {
+		FH.Storage.setItem = () => {};
+		FH.Storage.removeItem = () => {};
 	}
 };
 
