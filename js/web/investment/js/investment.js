@@ -223,7 +223,7 @@ let Investment = {
 		$tabBar.append(t.join(''));
 
 		b.push(Investment.BuildFilterBar());
-		b.push(`<div id="invest-compass" class="dark-bg${FH.Storage.getItem('InvestmentCompass') === '1' ? '' : ' hide'}"></div>`);
+		b.push(`<div id="invest-compass" class="dark-bg${Investment.ShowCompass ? '' : ' hide'}"></div>`);
 		b.push(`<div id="history-wrapper"></div>`);
 
 		$('#invest-contributions').html(b.join('')).promise().done(function(){
@@ -526,6 +526,9 @@ let Investment = {
 	// protection against closing the list by accident: opened again within this time it still shows the same changes
 	LookGap: 10 * 60 * 1000,
 	OnlyChanged: false,
+	LookCount: 0,
+	// page compass: on after every start, switching it off only lasts until then
+	ShowCompass: true,
 
 
 	/**
@@ -578,15 +581,18 @@ let Investment = {
 	 * Time of the look the orange parts are compared with, and how long ago it was.
 	 */
 	ShowLookTime: () => {
-		let $time = $('#invest-look-time');
-		if (!$time.length) return;
-		let look = Investment.GetLook();
-		if (!look) return $time.text('');
+		let $btn = $('#invest-look');
+		if (!$btn.length) return;
+		let look = Investment.GetLook(),
+			text = `${FH.t('Boxes.Investment.Look.Changed')} ${Investment.LookCount}`;
+		if (!look) return $btn.text(text);
 
 		let minutes = Math.max(Math.floor((Date.now() - look.baseAt) / 60000), 0),
 			hours = Math.floor(minutes / 60),
-			ago = hours >= 48 ? Math.floor(hours / 24) + ' d' : hours ? `${hours} h ${minutes % 60} min` : minutes + ' min';
-		$time.attr('title', FH.t('Boxes.Investment.Look.Note')).text(FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Since'), { time: moment(look.baseAt).format(hours >= 20 ? 'DD.MM. HH:mm' : 'HH:mm'), ago: ago }));
+			ago = hours >= 48 ? Math.floor(hours / 24) + ' d' : hours ? hours + ' h' : minutes + ' min',
+			date = moment(look.baseAt).format(FH.t('DateTime'));
+		$btn.text(text + ' ' + FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Since'), { time: moment(look.baseAt).format(hours >= 20 ? 'DD.MM.' : 'HH:mm') }))
+			.attr('title', FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Desc'), { date: date, ago: ago }) + '\n\n' + FH.t('Boxes.Investment.Look.Note'));
 	},
 
 
@@ -598,9 +604,8 @@ let Investment = {
 			gone = look?.cur ? Object.keys(look.base).filter(k => !look.cur[k] || look.cur[k].level !== look.base[k].level).map(k => look.base[k]) : [],
 			since = look ? moment(look.baseAt).format(FH.t('DateTime')) : '';
 
-		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).attr('title', FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Desc'), { date: since }))
-			.text(`${FH.t('Boxes.Investment.Look.Changed')} (${changed.length})`);
-
+		Investment.LookCount = changed.length;
+		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).toggleClass('has-new', changed.length > 0);
 		Investment.ShowLookTime();
 
 		// biggest change first
@@ -646,28 +651,26 @@ let Investment = {
 		let markOption = (value, key) => `<option value="${value}"${f.mark === value ? ' selected' : ''}>${FH.t(key)}</option>`;
 
 		return `<div id="invest-filter" class="dark-bg">
+			<button id="invest-look" class="btn"></button>
 			<select id="invest-filter-status">
 				${option('all', 'Boxes.Investment.Filter.All')}
 				${option('unsafe', 'Boxes.Investment.Status.Unsafe')}
 				${option('safe', 'Boxes.Investment.Status.Safe')}
 				${option('loss', 'Boxes.Investment.Status.Loss')}
 			</select>
-			<button id="invest-compass-toggle" class="btn${FH.Storage.getItem('InvestmentCompass') === '1' ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
-			<button id="invest-look" class="btn"></button>
-			<span id="invest-look-time"></span>
-			<button id="invest-check-reset" class="btn" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.ResetDesc'))}">✓↺</button>
-			<select id="invest-filter-mark">
+			<select id="invest-filter-mark" title="${FH.t('Boxes.Investment.Filter.MarkAll')}">
 				${markOption('all', 'Boxes.Investment.Filter.MarkAll')}
 				${markOption('any', 'Boxes.Investment.Filter.MarkAny')}
 				${Investment.MarkColors.map(c => markOption(c, 'Boxes.Investment.Mark.' + c)).join('')}
 			</select>
-			<label>${FH.t('Boxes.Investment.Filter.FP')}
-				<input id="invest-filter-fpmin" type="number" min="0" placeholder="min" value="${FH.HTML.escapeHtml(f.fpMin)}"> –
-				<input id="invest-filter-fpmax" type="number" min="0" placeholder="max" value="${FH.HTML.escapeHtml(f.fpMax)}">
-			</label>
 			<input id="invest-filter-text" type="text" placeholder="${FH.t('Boxes.Investment.Filter.Search')}" value="${FH.HTML.escapeHtml(f.text)}">
-			<button id="invest-filter-reset" class="btn">${FH.t('Boxes.Investment.Filter.Reset')}</button>
+			<span id="invest-filter-fp" title="${FH.t('Boxes.Investment.Filter.FPDesc')}">FP
+				<input id="invest-filter-fpmin" type="number" min="0" placeholder="min" value="${FH.HTML.escapeHtml(f.fpMin)}">–<input id="invest-filter-fpmax" type="number" min="0" placeholder="max" value="${FH.HTML.escapeHtml(f.fpMax)}">
+			</span>
+			<button id="invest-filter-reset" class="btn" title="${FH.t('Boxes.Investment.Filter.Reset')}">✕</button>
 			<span id="invest-filter-count"></span>
+			<button id="invest-check-reset" class="btn" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.ResetDesc'))}">✓↺</button>
+			<button id="invest-compass-toggle" class="btn${Investment.ShowCompass ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
 		</div>`;
 	},
 
@@ -689,14 +692,25 @@ let Investment = {
 			Investment.Show();
 		});
 
-		$('#invest-check-reset').on('click', () => {
+		// first click asks, only a second one within 4 seconds clears the ticks
+		$('#invest-check-reset').on('click', function () {
+			let $btn = $(this),
+				count = Object.values(Investment.GetChecks()).filter(Boolean).length,
+				calm = () => $btn.removeClass('btn-delete').text('✓↺');
+			clearTimeout(Investment.ResetTimer);
+			if (!$btn.hasClass('btn-delete')) {
+				if (!count) return;
+				$btn.addClass('btn-delete').text(FH.helper.str.Replacer(FH.t('Boxes.Investment.Check.Confirm'), { count: count }));
+				Investment.ResetTimer = setTimeout(calm, 4000);
+				return;
+			}
+			calm();
 			FH.Storage.removeItem('InvestmentChecks');
 			$('#InvestmentBody .invest-check.done').removeClass('done').closest('td').attr('data-number', 0);
 		});
 
 		$('#invest-compass-toggle').on('click', () => {
-			let on = FH.Storage.getItem('InvestmentCompass') !== '1';
-			FH.Storage.setItem('InvestmentCompass', on ? '1' : '0');
+			let on = Investment.ShowCompass = !Investment.ShowCompass;
 			$('#invest-compass-toggle').toggleClass('btn-active', on);
 			$('#invest-compass').toggleClass('hide', !on);
 		});
@@ -733,6 +747,11 @@ let Investment = {
 				&& (!Investment.OnlyChanged || Number($row.attr('data-grown')) > 0);
 			$row.toggleClass('filtered-out', !match);
 		});
+
+		// ✕ only while there is something to reset
+		let range = f.fpMin !== '' || f.fpMax !== '';
+		$('#invest-filter-mark').attr('data-mark', f.mark);
+		$('#invest-filter-reset').toggleClass('hide', !(range || text !== '' || f.status !== 'all' || f.mark !== 'all' || Investment.OnlyChanged));
 
 		$('#invest-filter-count').text(`${$rows.not('.filtered-out').length} / ${$rows.length}`);
 	},

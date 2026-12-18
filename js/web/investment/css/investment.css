@@ -124,9 +124,9 @@
 	background: linear-gradient(#ff9d2e, #d96a00);
 }
 
-#invest-look-time {
-	color: #ff9d2e;
-	white-space: nowrap;
+#InvestmentBody #invest-look.has-new {
+	color: #ffb45e;
+	font-weight: bold;
 }
 
 #InvestmentBody .invest-gone {
@@ -383,16 +383,58 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-	padding: 6px 10px;
+	gap: 5px;
+	padding: 4px 8px;
+}
+
+#InvestmentBody #invest-filter .btn {
+	padding-left: 7px;
+	padding-right: 7px;
+	white-space: nowrap;
+}
+
+#InvestmentBody #invest-filter .hide {
+	display: none;
+}
+
+/* only a dot in the chosen colour, the names are in the open list */
+#InvestmentBody #invest-filter-mark {
+	appearance: none;
+	width: 26px;
+	color: transparent;
+	cursor: pointer;
+	background-image: radial-gradient(circle at center, #8a8a8a 5px, transparent 6px);
+}
+
+#InvestmentBody #invest-filter-mark option {
+	color: #000;
+}
+
+#InvestmentBody #invest-filter-mark[data-mark="any"] { background-image: radial-gradient(circle at center, #d96a00 5px, transparent 6px); }
+#InvestmentBody #invest-filter-mark[data-mark="red"] { background-image: radial-gradient(circle at center, rgb(200, 60, 60) 5px, transparent 6px); }
+#InvestmentBody #invest-filter-mark[data-mark="yellow"] { background-image: radial-gradient(circle at center, rgb(220, 180, 40) 5px, transparent 6px); }
+#InvestmentBody #invest-filter-mark[data-mark="green"] { background-image: radial-gradient(circle at center, rgb(70, 170, 70) 5px, transparent 6px); }
+#InvestmentBody #invest-filter-mark[data-mark="blue"] { background-image: radial-gradient(circle at center, rgb(70, 130, 220) 5px, transparent 6px); }
+
+#InvestmentBody #invest-filter-fp {
+	white-space: nowrap;
 }
 
 #InvestmentBody #invest-filter input[type="number"] {
-	width: 60px;
+	width: 38px;
+	padding-left: 3px;
+	padding-right: 3px;
+	appearance: textfield;
+}
+
+#InvestmentBody #invest-filter input[type="number"]::-webkit-inner-spin-button {
+	display: none;
 }
 
 #InvestmentBody #invest-filter input[type="text"] {
-	width: 140px;
+	flex: 0 1 95px;
+	min-width: 60px;
+	width: 60px;
 }
 
 #InvestmentBody #invest-filter-count {
