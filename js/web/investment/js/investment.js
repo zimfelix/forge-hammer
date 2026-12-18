@@ -113,13 +113,16 @@ let Investment = {
 		h.push('<ul class="horizontal dark-bg">');
 		h.push(`<li class="tab-contributions"><a href="#invest-contributions">${FH.t('Boxes.Investment.Tabs.Contributions')}</a></li>`);
 		h.push(`<li class="tab-mygbs"><a href="#invest-mygbs">${FH.t('Boxes.Investment.Tabs.MyGBs')}</a></li>`);
+		h.push(`<li class="tab-stats"><a href="#invest-stats">${FH.t('Boxes.InvestStats.Tab')}</a></li>`);
 		h.push('</ul>');
 		h.push('<div id="invest-contributions"></div>');
 		h.push('<div id="invest-mygbs"></div>');
+		h.push('<div id="invest-stats"></div>');
 		h.push('</div>');
 
 		$('#InvestmentBody').html(h.join(''));
 		$('.investment-tabs').tabslet({ active: activeTab || 1 });
+		InvestStats.Init();
 	},
 
 

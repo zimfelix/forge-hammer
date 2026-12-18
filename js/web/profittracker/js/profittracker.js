@@ -249,6 +249,7 @@ let ProfitTracker = {
 
 		ProfitTracker.Save(d);
 		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
+		if (typeof InvestStats !== 'undefined') InvestStats.Refresh();
 	},
 
 

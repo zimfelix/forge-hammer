@@ -1,0 +1,51 @@
+/*
+ * Copyright (C) 2026 Forge Hammer
+ * Licensed under AGPL - See LICENSE.md for full license details.
+ */
+
+#invest-stats .is-bar,
+#invest-stats .is-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 14px;
+	padding: 5px 8px;
+}
+
+#invest-stats .is-bar small {
+	margin-left: auto;
+	opacity: 0.8;
+}
+
+#invest-stats .is-open {
+	padding: 0 8px 6px;
+	opacity: 0.85;
+}
+
+#invest-stats .is-title {
+	padding: 10px 8px 4px;
+}
+
+/* the colour of the box would win over gain and loss */
+#Investment #InvestmentBody #invest-stats strong.success {
+	color: var(--success);
+}
+
+#Investment #InvestmentBody #invest-stats strong.error {
+	color: var(--danger-red);
+}
+
+#invest-stats .is-table {
+	width: 100%;
+}
+
+#invest-stats .is-table th[data-sort] {
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+#invest-stats .is-table th:first-child,
+#invest-stats .is-table td:first-child {
+	padding-left: 8px;
+	text-align: left;
+}
