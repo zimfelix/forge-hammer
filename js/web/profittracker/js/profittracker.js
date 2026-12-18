@@ -297,6 +297,12 @@ let ProfitTracker = {
 
 
 	/**
+	 * All own FP paid into this player's buildings since the tracker started: finished, waiting and running.
+	 */
+	Stake: (s) => s ? s.fp + s.waitFp + s.openFp : 0,
+
+
+	/**
 	 * Profit per invested FP in percent: booked ones, as long as there are none the expected value of the running ones.
 	 */
 	Return: (s) => {
@@ -307,10 +313,10 @@ let ProfitTracker = {
 
 
 	/**
-	 * Cells "return %" and "profit ⧗expected" for the friends compass.
+	 * Cells "stake", "return %" and "profit ⧗expected" for the friends compass.
 	 */
 	Cells: (s) => {
-		if (!s) return '<td></td><td></td>';
+		if (!s) return '<td></td><td></td><td></td>';
 		let num = n => FH.HTML.Format(n),
 			signed = n => (n > 0 ? '+' : '') + num(n),
 			title = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.Tooltip'), {
@@ -319,7 +325,8 @@ let ProfitTracker = {
 			})),
 			hasSafe = s.openN > s.unsafeN,
 			percent = ProfitTracker.Return(s);
-		return `<td class="text-right fc-profit" title="${title}">${percent === null ? '' : s.fp ? signed(Math.round(percent)) + '%' : `<small>⧗${signed(Math.round(percent))}%</small>`}</td>
+		return `<td class="text-right fc-profit" title="${title}"><small>${num(ProfitTracker.Stake(s))}</small></td>
+			<td class="text-right fc-profit" title="${title}">${percent === null ? '' : s.fp ? signed(Math.round(percent)) + '%' : `<small>⧗${signed(Math.round(percent))}%</small>`}</td>
 			<td class="text-right fc-profit" title="${title}">${s.n ? `<b class="${s.profit < 0 ? 'error' : 'success'}">${signed(s.profit)}</b>` : ''}${hasSafe ? ` <small>⧗${signed(s.openProfit)}</small>` : ''}</td>`;
 	}
 };

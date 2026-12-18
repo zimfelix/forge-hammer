@@ -561,16 +561,6 @@ let FriendsCompass = {
 	},
 
 
-	SetNote: (id, note) => {
-		let data = FriendsCompass.Load(),
-			entry = data.players[id];
-		if (!entry) return;
-
-		entry.note = note;
-		FriendsCompass.Save(data);
-	},
-
-
 	/**
 	 * Current friends with rank and page like in the game: ordered by score, the own city counts as well.
 	 */
@@ -704,11 +694,11 @@ let FriendsCompass = {
 			? pendingList
 			: members.filter(p => FriendsCompass.Filter === 'all' || (p.cat || 'open') === FriendsCompass.Filter);
 
-		// snipe list: return and profit per player, best profit first unless another column is sorted
-		let profits = FriendsCompass.Filter === 'snipe' && typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
-			sortCol = FriendsCompass.SortCol || (profits ? 'profit' : null),
+		// stake, return and profit per player in every view; the snipe list starts with the best profit
+		let profits = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
+			sortCol = FriendsCompass.SortCol || (profits && FriendsCompass.Filter === 'snipe' ? 'profit' : null),
 			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : -1;
-		if (!profits && ['return', 'profit'].includes(sortCol)) sortCol = null;
+		if (!profits && ['stake', 'return', 'profit'].includes(sortCol)) sortCol = null;
 
 		// column sort (click on a header), before working mode so it orders inside the open / sorted blocks
 		if (sortCol) {
@@ -716,7 +706,7 @@ let FriendsCompass = {
 				dir = sortDir;
 			rows = rows.slice().sort((a, b) => {
 				let x = key(a), y = key(b);
-				// empty values (no rank, no note …) always at the end
+				// empty values (no rank, no guild …) always at the end
 				if (x === null || y === null) return (x === null) - (y === null);
 				return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir;
 			});
@@ -735,7 +725,7 @@ let FriendsCompass = {
 			return `<th class="fc-sortable ${cls}" data-sort="${col}"${title ? ` title="${title}"` : ''}>${label}${arrow}</th>`;
 		};
 
-		h.push(`<table class="foe-table fc-table${profits ? ' fc-with-profit' : ''}"><thead><tr>
+		h.push(`<table class="foe-table fc-table"><thead><tr>
 			${th('rank', '', '#')}
 			${th('name', '', FH.t('Boxes.FriendsCompass.Player'))}
 			${th('activity', 'text-center', FH.t('Boxes.Investment.Activity.Short'), false, FH.t('Boxes.Investment.Activity.Desc'))}
@@ -745,8 +735,7 @@ let FriendsCompass = {
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
-			${profits ? th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'text-right', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
-			${th('note', '', FH.t('Boxes.FriendsCompass.Note'))}
+			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'text-right', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
 			${showDate ? th('date', '', FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
 		</tr></thead><tbody>`);
 
@@ -760,7 +749,7 @@ let FriendsCompass = {
 
 			h.push(`<tr id="fc-row-${p.id}" data-name="${esc(FriendsCompass.Normalize(p.name))}" class="fc-cat-${cat || 'open'}${p.pending ? ' fc-pending' : ''}">
 				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
-				<td>${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '')}</td>
+				<td>${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '', p.note)}</td>
 				${FriendsCompass.BuildActivityCell(p)}
 				${gc.role}
 				${gc.rank}
@@ -769,13 +758,12 @@ let FriendsCompass = {
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id]) : invest[p.id]) || ''}</td>
 				${profits ? ProfitTracker.Cells(profits[p.id]) : ''}
-				<td><input type="text" class="fc-note" data-id="${p.id}" value="${esc(p.note || '')}" title="${esc(p.note || '')}" /></td>
-				${showDate ? `<td>${date ? moment(date).format('DD.MM.YY') : ''}</td>` : ''}
+				${showDate ? `<td class="fc-date"><small>${date ? moment(date).format('DD.MM.YY') : ''}</small></td>` : ''}
 			</tr>`);
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${(showDate ? 11 : 10) + (profits ? 2 : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 3 : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 
@@ -844,14 +832,15 @@ let FriendsCompass = {
 
 
 	/**
-	 * Player name truncates with "…", the link icon stays visible (like in the investments box).
+	 * Player name truncates with "…", the link icon stays visible (like in the investments box). A saved note is in the tooltip.
 	 */
-	BuildPlayerCell: (playerId, playerName) => {
+	BuildPlayerCell: (playerId, playerName, note) => {
 		let name = FH.HTML.escapeHtml(playerName),
+			title = name + (note ? '\n' + FH.t('Boxes.FriendsCompass.Note') + ': ' + FH.HTML.escapeHtml(note) : ''),
 			nameHtml = `<span class="pname">${name}</span>`,
 			url = FH.Main.GetPlayerLinkURL(playerId),
 			inner = url === '#' ? nameHtml : `<a class="external-link game-cursor player-link" href="${url}" target="_blank">${nameHtml}<span class="picon">${FH.Links.Icon}</span></a>`;
-		return `<div class="fc-player" title="${name}">${inner}</div>`;
+		return `<div class="fc-player" title="${title}">${inner}</div>`;
 	},
 
 
@@ -937,10 +926,10 @@ let FriendsCompass = {
 			score: p => p.score || 0,
 			cat: p => catOrder[p.cat] || 9,
 			invest: p => (profits ? ProfitTracker.Count(profits[p.id]) : invest[p.id]) || 0,
+			stake: p => ProfitTracker.Stake(profits[p.id]) || null,
 			return: p => ProfitTracker.Return(profits[p.id]),
 			// booked and safe running profit together
 			profit: p => { let s = profits[p.id]; return s ? s.profit + s.openProfit : null; },
-			note: p => (p.note || '').toLowerCase() || null,
 			date: p => p[date] || null
 		}[col];
 	},
@@ -1039,9 +1028,9 @@ let FriendsCompass = {
 			let col = $(this).attr('data-sort');
 			if (FriendsCompass.SortCol !== col) {
 				FriendsCompass.SortCol = col;
-				FriendsCompass.SortDir = ['score', 'invest', 'date', 'return', 'profit'].includes(col) ? -1 : 1;
+				FriendsCompass.SortDir = ['score', 'invest', 'date', 'stake', 'return', 'profit'].includes(col) ? -1 : 1;
 			}
-			else if (FriendsCompass.SortDir === (['score', 'invest', 'date', 'return', 'profit'].includes(col) ? -1 : 1)) {
+			else if (FriendsCompass.SortDir === (['score', 'invest', 'date', 'stake', 'return', 'profit'].includes(col) ? -1 : 1)) {
 				FriendsCompass.SortDir *= -1;
 			}
 			else {
@@ -1078,24 +1067,6 @@ let FriendsCompass = {
 		$('#FriendsCompassBody .fc-chip:not(.fc-suggest):not(.fc-chip-head)').on('click', function (e) {
 			e.stopPropagation();
 			FriendsCompass.OpenPicker($(this));
-		});
-
-		$('#FriendsCompassBody .fc-note').on('change', function () {
-			FriendsCompass.SetNote($(this).attr('data-id'), $(this).val().trim());
-		}).on('keydown', function (e) {
-			// Enter saves and leaves the field, Esc drops the typing and leaves it
-			if (e.key === 'Enter') {
-				e.preventDefault();
-				this.blur();
-			}
-			else if (e.key === 'Escape') {
-				e.preventDefault();
-				e.stopPropagation();
-				this.value = this.defaultValue;
-				this.blur();
-			}
-		}).on('blur', function () {
-			this.defaultValue = this.value;
 		});
 
 		// hover a row: its dot and page light up, to find the player in the social bar
