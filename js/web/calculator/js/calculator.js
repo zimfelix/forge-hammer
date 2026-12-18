@@ -482,7 +482,7 @@ let Calculator = {
 		if (!rank.safeRankCost) return undefined;
 		let missing = Math.max(rank.safeRankCost - rank.ownPaid, 0),
 			cost = missing || rank.ownPaid;
-		return { cost: cost, missing: missing, profit: rank.fpGrossReward - cost, percent: Math.floor(rank.fpGrossReward * 100 / cost) };
+		return { cost: cost, missing: missing, profit: rank.fpGrossReward - cost, percent: (rank.fpGrossReward - cost) * 100 / cost };
 	},
 
 
@@ -588,12 +588,14 @@ let Calculator = {
 	 * @param ForderRankDiff
 	 */
 	/**
-	 * Ratio reward / safe FP: 2 = twice as many FP back as paid for the safe place.
+	 * Profit in percent of the cost: +1.3% = 316 FP back for 312, 0% = everything back.
 	 */
 	BuildRatioCell: (rank) => {
 		let percent = Calculator.Result(rank)?.percent;
 		if (percent === undefined) return '<td>-</td>';
-		return `<td><strong class="${percent >= 100 ? 'success' : 'error'}">${percent.toLocaleString(FH.t('Local'))}%</strong></td>`;
+		// one decimal for small values, else +4 FP would look like 0%
+		let text = percent.toLocaleString(FH.t('Local'), { maximumFractionDigits: Math.abs(percent) < 10 ? 1 : 0, signDisplay: 'exceptZero' });
+		return `<td><strong class="${percent >= 0 ? 'success' : 'error'}">${text}%</strong></td>`;
 	},
 
 

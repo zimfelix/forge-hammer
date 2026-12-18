@@ -174,7 +174,7 @@
   "Boxes.Calculator.ResultDesc": "Reward minus the FP you still have to pay until the place is safe",
   "Boxes.Calculator.TTSupport": "When supporting with __factor__%:",
   "Boxes.Calculator.TTOwnPlace": "From now on: __reward__ - __missing__ = __now__<br>Total including the __paid__ already paid: __total__",
-  "Boxes.Calculator.RatioDesc": "Reward compared to the FP still missing until the place is safe. 100% = you get everything back, 200% = twice as much.",
+  "Boxes.Calculator.RatioDesc": "Profit in percent of the FP still missing until the place is safe. 0% = you get exactly everything back, +100% = twice as much.",
   "Boxes.Calculator.SafeCost": "FP needed to lock the place (nobody can push you out)",
   "Boxes.Calculator.SafeShort": "Safe",
   "Boxes.Calculator.TTSafeCost": "Place locked at: __safe__<br>Difference = __bruttoreward__ - __safe__ = __profit__",
