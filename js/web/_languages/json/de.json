@@ -929,6 +929,7 @@
   "Boxes.Investment.Check.ResetConfirm": "__count__ Haken zurücksetzen?",
   "Boxes.BoxLayout.Reopened": "Boxen vom letzten Mal geöffnet",
   "Boxes.Investment.Check.ResetArmed": "Nochmal klicken: __count__ zurücksetzen",
+  "Boxes.FriendsCompass.CatStats": "__cat__: __friends__ befreundet, __open__ angefragt",
   "Boxes.Backup.Title": "Daten sichern",
   "Boxes.Backup.Export": "Sichern (Datei)",
   "Boxes.Backup.Import": "Wiederherstellen…",

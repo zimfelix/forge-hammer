@@ -530,6 +530,26 @@ let FriendsCompass = {
 	},
 
 
+	/**
+	 * "● 7 ⧗1  ● 2 ⧗24 …": friends and open requests per category, a click filters the table.
+	 * Players without a category (grey ring) only show up when there are some.
+	 */
+	BuildCatStats: (members) => {
+		let stats = { friend: [0, 0], group: [0, 0], snipe: [0, 0], unknown: [0, 0], open: [0, 0] };
+		for (let p of members) stats[p.cat || 'open'][p.pending ? 1 : 0]++;
+
+		return `<span class="fc-stats">` + Object.keys(stats).map(c => {
+			let [friends, pending] = stats[c],
+				active = FriendsCompass.Filter === c;
+			if (c === 'open' && !friends && !pending && !active) return '';
+			let title = FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.CatStats'), {
+				cat: FH.t('Boxes.FriendsCompass.Cat.' + (FriendsCompass.Categories[c] || 'Open')), friends: friends, open: pending
+			});
+			return `<span class="fc-stat fc-stat-${c}${active ? ' active' : ''}" data-cat="${c}" title="${FH.HTML.escapeHtml(title)}"><i></i>${friends}${pending ? `<small>⧗${pending}</small>` : ''}</span>`;
+		}).join('') + `</span>`;
+	},
+
+
 	SetCategory: (id, cat) => {
 		let data = FriendsCompass.Load(),
 			entry = data.players[id];
@@ -635,9 +655,11 @@ let FriendsCompass = {
 		h.push(`<button id="fc-guilds-toggle" class="btn btn-mid${FriendsCompass.ShowGuilds ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.GuildsDesc')}">${FH.t('Boxes.FriendsCompass.Guilds')} (${FriendsCompass.Guilds.Missing(members).missing.length})</button>`);
 		h.push(`<button id="fc-export"class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button>`);
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
+		h.push(`<div class="fc-summary">`);
+		h.push(FriendsCompass.BuildCatStats(members));
 		h.push(FriendsCompass.BuildCapacity(ranked.filter(p => !p.self).length, pendingList.length, members));
 		if (FriendsCompass.GetSetting('showSinceBar')) h.push(`<span class="fc-since">${data.since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(data.since).format('DD.MM.YYYY') : ''}</span>`);
-		h.push(`</div>`);
+		h.push(`</div></div>`);
 
 		if (members.length === 0 && FriendsCompass.Filter !== 'removed') {
 			h.push(`<div class="fc-empty">${FH.t('Boxes.FriendsCompass.NoData')}</div>`);
@@ -979,6 +1001,12 @@ let FriendsCompass = {
 	Bind: () => {
 		$('#fc-filter').on('change', function () {
 			FriendsCompass.Filter = $(this).val();
+			FriendsCompass.BuildBody();
+		});
+
+		$('#FriendsCompassBody .fc-stat').on('click', function () {
+			let cat = $(this).attr('data-cat');
+			FriendsCompass.Filter = FriendsCompass.Filter === cat ? 'all' : cat;
 			FriendsCompass.BuildBody();
 		});
 

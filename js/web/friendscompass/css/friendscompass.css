@@ -22,6 +22,55 @@
 	z-index: 2;
 }
 
+/* category numbers on the left, capacity and date on the right; wraps as one line */
+#FriendsCompassBody .fc-summary {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+}
+
+#FriendsCompassBody .fc-stats {
+	display: flex;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+#FriendsCompassBody .fc-stat {
+	padding: 1px 5px;
+	border-radius: 3px;
+	cursor: pointer;
+}
+
+#FriendsCompassBody .fc-stat:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+
+#FriendsCompassBody .fc-stat.active {
+	outline: 1px solid var(--text-highlight);
+}
+
+#FriendsCompassBody .fc-stat i {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	margin-right: 4px;
+	border: 1px solid #8a8a8a;
+	border-radius: 50%;
+	box-sizing: border-box;
+}
+
+#FriendsCompassBody .fc-stat-friend i { background: rgb(200, 60, 60); border-color: rgb(200, 60, 60); }
+#FriendsCompassBody .fc-stat-group i { background: rgb(70, 130, 220); border-color: rgb(70, 130, 220); }
+#FriendsCompassBody .fc-stat-snipe i { background: rgb(70, 170, 70); border-color: rgb(70, 170, 70); }
+#FriendsCompassBody .fc-stat-unknown i { background: rgb(150, 110, 200); border-color: rgb(150, 110, 200); }
+
+#FriendsCompassBody .fc-stat small {
+	margin-left: 3px;
+	opacity: 0.65;
+}
+
 #FriendsCompassBody .fc-since {
 	margin-left: auto;
 	opacity: 0.6;
