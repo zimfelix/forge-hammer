@@ -156,7 +156,7 @@
 
 #FriendsCompassBody .fc-dot.self {
 	background: transparent;
-	border: 1px dotted #fff;
+	border: 1px solid #8a8a8a;
 	cursor: default;
 }
 
