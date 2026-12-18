@@ -105,8 +105,9 @@
 	border-bottom-color: var(--table-bb-info);
 }
 
-#gbCalc tr.place-safe td strong {
-	color: var(--text);
+/* safe, result and percent; FP and blueprints keep the normal colour */
+#gbCalc tr.place-safe td:nth-child(n+3):not(.bpTier) strong {
+	color: var(--info-blue);
 }
 
 #gbCalc td.rank-number {
