@@ -23,14 +23,18 @@ let AutoFold = {
 			Parts.Show();
 		} }
 	},
-	// half size of the area in the middle that belongs to the windows of the game
-	Window: { x: 430, y: 350 },
+	// half size of the area in the middle that belongs to the window on top, measured with real clicks (18.12.2026):
+	// the list in the town hall closes with a click 254 px above the middle, its lowest button is 224 px below it
+	Window: { town: { x: 430, y: 240 }, player: { x: 430, y: 350 }, gb: { x: 430, y: 350 } },
 	// open windows, the last one is on top: 'town', 'player', 'gb'
 	Stack: [],
 	LastGB: 0,
 	TownOpen: false,
 	// the lists follow a great building within this time (ms)
 	Refresh: 800,
+	// a window was closed since: lists that arrive up to this time after the great building are a late refresh, not opened
+	Closed: false,
+	LateRefresh: 1500,
 	// requests that are only possible when no window with great buildings is open, true = all of the service
 	Elsewhere: {
 		CityMapService: ['getCityMap', 'getEntities', 'moveEntity', 'moveEntities', 'placeBuilding', 'removeBuilding'],
@@ -99,11 +103,12 @@ let AutoFold = {
 
 	OpenGB: () => {
 		let opened = AutoFold.LastGB = Date.now();
+		AutoFold.Closed = false;
 		AutoFold.Stack = AutoFold.Stack.filter(w => w !== 'gb').concat('gb');
 		AutoFold.Seen = [];
 		// lists that were not asked for again are closed
 		setTimeout(() => {
-			if (AutoFold.LastGB !== opened) return;
+			if (AutoFold.LastGB !== opened || AutoFold.Closed) return;
 			AutoFold.Stack = AutoFold.Stack.filter(w => w === 'gb' || AutoFold.Seen.includes(w));
 			AutoFold.Update();
 		}, AutoFold.Refresh);
@@ -111,9 +116,11 @@ let AutoFold = {
 
 
 	OpenList: (list) => {
-		let stack = AutoFold.Stack;
+		let stack = AutoFold.Stack,
+			since = Date.now() - AutoFold.LastGB;
+		if (AutoFold.Closed && since < AutoFold.LateRefresh) return;
 		// refreshed behind the great building
-		if (Date.now() - AutoFold.LastGB < AutoFold.Refresh) {
+		if (since < AutoFold.Refresh) {
 			AutoFold.Seen.push(list);
 			if (!stack.includes(list)) stack.splice(list === 'town' ? 0 : stack.filter(w => w === 'town').length, 0, list);
 		}
@@ -125,14 +132,14 @@ let AutoFold = {
 	CloseTop: () => {
 		AutoFold.Stack.pop();
 		// a refresh that is still to come must not bring it back
-		AutoFold.LastGB = 0;
+		AutoFold.Closed = true;
 		AutoFold.Update();
 	},
 
 
 	Leave: () => {
 		AutoFold.Stack = [];
-		AutoFold.LastGB = 0;
+		AutoFold.Closed = true;
 		AutoFold.Update();
 	},
 
@@ -169,7 +176,11 @@ let AutoFold = {
 		on('GreatBuildingsService', 'getConstruction', AutoFold.OpenGB);
 		// FP paid or another level shown: the lists behind are refreshed as well
 		for (let method of ['contributeForgePoints', 'getConstructionRanking']) {
-			on('GreatBuildingsService', method, () => { if (AutoFold.Stack.includes('gb')) AutoFold.LastGB = Date.now(); });
+			on('GreatBuildingsService', method, () => {
+				if (!AutoFold.Stack.includes('gb')) return;
+				AutoFold.LastGB = Date.now();
+				AutoFold.Closed = false;
+			});
 		}
 		on('GreatBuildingsService', 'getContributions', () => AutoFold.OpenList('town'));
 		on('GreatBuildingsService', 'getOtherPlayerOverview', () => AutoFold.OpenList('player'));
@@ -182,9 +193,11 @@ let AutoFold = {
 		}, true);
 		document.addEventListener('mousedown', (e) => {
 			if (!e.isTrusted || !e.target.closest?.('#openfl-content')) return;
+			let top = AutoFold.Window[AutoFold.Stack.at(-1)];
+			if (!top) return;
 			let x = Math.abs(e.clientX - window.innerWidth / 2),
 				y = Math.abs(e.clientY - window.innerHeight / 2);
-			if (x > AutoFold.Window.x || y > AutoFold.Window.y) AutoFold.CloseTop();
+			if (x > top.x || y > top.y) AutoFold.CloseTop();
 		}, true);
 	}
 };
