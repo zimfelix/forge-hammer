@@ -7,6 +7,7 @@
  * "Safe" in that box (own FP >= missing FP) ignores FP a player below already has. A place is certain (sure) when the
  * building was opened and the calculator data shows it, or with half of all FP. All others wait until the game
  * tells the final place (event "building of X reached level Y, you were on place Z") and never count as a guess.
+ * The reward is fixed with the contribution boost at the time of the level-up, so a later Arc upgrade changes nothing.
  */
 
 FH.proxy.addHandler('GreatBuildingsService', 'getContributions', (data) => ProfitTracker.Sync(data.responseData, true));
@@ -19,8 +20,12 @@ FH.proxy.addHandler('GreatBuildingsService', 'all', (data) => {
 });
 
 // final places: live push while playing, or the event list in the town hall
-FH.proxy.addWsHandler('OtherPlayerService', 'newEvent', (data) => ProfitTracker.SeeEvents([data.responseData]));
+FH.proxy.addWsHandler('OtherPlayerService', 'newEvent', (data) => ProfitTracker.SeeEvents([data.responseData], true));
 FH.proxy.addHandler('OtherPlayerService', 'getEventsPaginated', (data) => ProfitTracker.SeeEvents(data.responseData?.events));
+
+// own contribution boost changed (game start, Arc upgrade): remember since when it applies
+FH.proxy.addHandler('BoostService', 'all', () => setTimeout(ProfitTracker.SeeBoost, 1000));
+FH.proxy.addHandler('CityMapService', 'reset', () => setTimeout(ProfitTracker.SeeBoost, 1000));
 
 // first start: take over what the investments box already knows
 FH.proxy.addHandler('StartupService', 'getData', () => ProfitTracker.Seed());
@@ -31,13 +36,14 @@ let ProfitTracker = {
 	DoneLimit: 300,
 
 	/**
-	 * { since, open: { key: entry }, wait: [ entry ], done: [ entry ], places: { event: place }, players: { id: { n, fp, rw } } }
-	 * entry = { k, p, fp, rw, safe, sure, e, n, l }: key player_entity_level, player, own FP, reward with Arc bonus, city entity id,
-	 * building name, level. wait = levelled, final place unknown. done holds the last bookings only, the sums are complete.
+	 * { since, open: { key: entry }, wait: [ entry ], done: [ entry ], places: { event: { r, t } }, boosts: [ { t, c, g } ], players: { id: { n, fp, rw } } }
+	 * entry = { k, p, fp, rw, b, g, t, safe, sure, e, n, l }: key player_entity_level, player, own FP, reward with Arc bonus, city entity id,
+	 * building name, level, b = reward without boost, g = gold tier, t = last seen. Booked ones also have a = boost used.
+	 * places = final place and time of the level-up, boosts = own boost (copper, gold) since t. wait = levelled, final place unknown. done holds the last bookings only, the sums are complete.
 	 */
 	Load: () => JSON.parse(FH.Storage.getItem(ProfitTracker.Key) || 'null'),
 	Save: (d) => FH.Storage.setItem(ProfitTracker.Key, JSON.stringify(d)),
-	Empty: () => ({ since: Date.now(), open: {}, wait: [], done: [], places: {}, players: {} }),
+	Empty: () => ({ since: Date.now(), open: {}, wait: [], done: [], places: {}, boosts: [], players: {} }),
 
 
 	Seed: async () => {
@@ -60,6 +66,32 @@ let ProfitTracker = {
 	Boost: (isGold) => (isGold ? Boosts.Sums.contribution_boost_gold : FH.Main.ArkBonus) || 0,
 
 
+	SeeBoost: () => {
+		let d = ProfitTracker.Load();
+		if (d && ProfitTracker.LogBoost(d)) ProfitTracker.Save(d);
+	},
+
+
+	LogBoost: (d) => {
+		d.boosts = d.boosts || [];
+		let now = { t: Date.now(), c: ProfitTracker.Boost(false), g: ProfitTracker.Boost(true) },
+			last = d.boosts[d.boosts.length - 1];
+		// 0 right after the start only means: not loaded yet
+		if (!now.c || (last && last.c === now.c && last.g === now.g)) return false;
+		d.boosts.push(now);
+		return true;
+	},
+
+
+	/**
+	 * Own boost at a point in time; before the first record the oldest known one.
+	 */
+	BoostAt: (d, time, isGold) => {
+		let b = (d.boosts || []).filter(x => x.t <= time).pop() || d.boosts?.[0];
+		return b ? (isGold ? b.g : b.c) : ProfitTracker.Boost(isGold);
+	},
+
+
 	/**
 	 * Nobody can pass any more, whoever is below: all other FP together (paid and missing) are not more than the own ones.
 	 */
@@ -73,6 +105,9 @@ let ProfitTracker = {
 			p: gb.player.player_id,
 			fp: gb.forge_points,
 			rw: FH.Main.round((gb.reward?.strategy_point_amount || 0) * arc),
+			b: gb.reward?.strategy_point_amount || 0,
+			g: isGold,
+			t: Date.now(),
 			safe: gb.forge_points >= gb.max_progress - (gb.current_progress || 0),
 			sure: ProfitTracker.IsSure(gb.forge_points, gb.current_progress || 0, gb.max_progress),
 			e: gb.city_entity_id,
@@ -104,6 +139,9 @@ let ProfitTracker = {
 			p: entity.player_id,
 			fp: own,
 			rw: FH.Main.round((list[index].reward?.strategy_point_amount || 0) * (1 + ProfitTracker.Boost(gb.Tier === 'gold') / 100)),
+			b: list[index].reward?.strategy_point_amount || 0,
+			g: gb.Tier === 'gold',
+			t: Date.now(),
 			safe: own >= rest,
 			sure: own >= rest + next,
 			e: entity.cityentity_id,
@@ -155,14 +193,17 @@ let ProfitTracker = {
 	},
 
 
-	SeeEvents: (events) => {
+	SeeEvents: (events, live) => {
 		if (!Array.isArray(events)) return;
 		events = events.filter(e => e?.type === 'great_building_contribution' && e.other_player?.player_id && e.rank);
 		if (!events.length) return;
 
 		let d = ProfitTracker.Load() || ProfitTracker.Empty(),
 			places = Object.entries(d.places || {});
-		for (let e of events) places.push([ProfitTracker.EventKey(e.other_player.player_id, e.great_building_name, e.level), e.rank]);
+		for (let e of events) {
+			let time = live ? Date.now() : +(typeof EventHandler !== 'undefined' && EventHandler.ParseDate(e.date) || 0) || null;
+			places.push([ProfitTracker.EventKey(e.other_player.player_id, e.great_building_name, e.level), { r: e.rank, t: time }]);
+		}
 		d.places = Object.fromEntries(places.slice(-ProfitTracker.DoneLimit));
 		ProfitTracker.Settle(d);
 	},
@@ -173,8 +214,11 @@ let ProfitTracker = {
 
 	/**
 	 * Books everything that is certain: sure ones at once, the others as soon as the final place is known.
+	 * The boost is the one at the level-up. Without a known time a sure one is only booked if the boost has not changed
+	 * since it was last seen, otherwise it waits for the event as well.
 	 */
 	Settle: (d) => {
+		ProfitTracker.LogBoost(d);
 		// first version (18.12.2026) booked "safe" ones without knowing the final place
 		d.done = d.done.filter(o => {
 			if (!o.safe || o.sure !== undefined) return true;
@@ -184,10 +228,18 @@ let ProfitTracker = {
 		});
 
 		d.wait = (d.wait || []).filter(o => {
+			let event = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)],
+				place = event?.r || event, // a plain number in the first version
+				boost = ProfitTracker.BoostAt(d, event?.t || Date.now(), o.g);
 			if (!o.sure) {
-				let place = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)];
 				if (!place || !GreatBuildings.Levels[o.e]?.FPCosts[o.l]) return true;
-				o.rw = GreatBuildings.GetLevelMaezen(o.e, o.l, ProfitTracker.Boost(GreatBuildings.IsGoldTier(o.e, o.l)))[place - 1] || 0;
+				o.b = GreatBuildings.GetLevelRewards(o.e, o.l)[place - 1] || 0;
+			}
+			else if (!event?.t && o.t && ProfitTracker.BoostAt(d, o.t, o.g) !== boost) return true;
+
+			if (o.b !== undefined) {
+				o.a = boost;
+				o.rw = FH.Main.round(o.b * (1 + boost / 100));
 			}
 			ProfitTracker.Add(d, o, 1);
 			d.done.push(o);
