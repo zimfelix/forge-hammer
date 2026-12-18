@@ -28,6 +28,7 @@ let AutoFold = {
 	// open windows, the last one is on top: 'town', 'player', 'gb'
 	Stack: [],
 	LastGB: 0,
+	TownOpen: false,
 	// the lists follow a great building within this time (ms)
 	Refresh: 800,
 	// requests that are only possible when no window with great buildings is open, true = all of the service
@@ -88,7 +89,10 @@ let AutoFold = {
 	 * would fold between two great buildings of a list otherwise.
 	 */
 	Update: () => {
-		if (!AutoFold.Stack.includes('town')) AutoFold.Fold('Investment');
+		let town = AutoFold.Stack.includes('town');
+		if (AutoFold.TownOpen && !town) Investment.LeaveList();
+		AutoFold.TownOpen = town;
+		if (!town) AutoFold.Fold('Investment');
 		if (!AutoFold.Stack.length) AutoFold.Fold('OwnPartBox');
 	},
 

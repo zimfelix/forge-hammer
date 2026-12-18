@@ -46,10 +46,6 @@
 	position: relative;
 }
 
-#InvestmentBody table tr.new td {
-	background: var(--table-bg-success);
-}
-
 #InvestmentBody table tr.hidden {
 	display: none;
 }
@@ -118,10 +114,18 @@
 	color: var(--white);
 }
 
-/* FP since the last look, at least a visible line */
+/* FP not seen yet, at least a visible line; pale once seen */
 #InvestmentBody table tbody td div.progbar.progbar-new {
 	min-width: 3px;
 	background: linear-gradient(#ff9d2e, #d96a00);
+}
+
+#InvestmentBody table tbody td div.progbar.progbar-new.seen {
+	opacity: 0.35;
+}
+
+#InvestmentBody table tbody td div.diff.seen {
+	opacity: 0.6;
 }
 
 #InvestmentBody #invest-look.has-new {
@@ -147,7 +151,7 @@
 
 #invest-news .invest-news-row {
 	display: grid;
-	grid-template-columns: auto auto minmax(0, 1fr) auto;
+	grid-template-columns: auto auto minmax(0, 1fr) auto 110px;
 	gap: 8px;
 	align-items: center;
 	padding: 1px 0;
@@ -159,6 +163,21 @@
 	text-align: left;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+#invest-news .news-links {
+	text-align: left;
+	white-space: nowrap;
+}
+
+#invest-news .news-link {
+	color: #ffb45e;
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+#invest-news .news-none {
+	opacity: 0.5;
 }
 
 #invest-news .btn {
@@ -725,12 +744,24 @@
 	padding-right: 3px;
 }
 
-/* check mark column: tick off while working through the list */
+/* check mark column: new FP seen, open while the row has some; the header ticks all */
 #InvestmentBody th.check-col,
 #InvestmentBody td.check-cell {
 	padding-left: 1px;
 	padding-right: 1px;
 	width: 1.4em;
+}
+
+#InvestmentBody th.check-col {
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+}
+
+#InvestmentBody th.check-col:hover {
+	color: #ffb45e;
+}
+
+#InvestmentBody tr[data-grown="0"][data-seen="0"] .invest-check {
+	visibility: hidden;
 }
 
 #InvestmentBody .invest-check {
@@ -744,23 +775,17 @@
 	position: relative;
 }
 
-#InvestmentBody .invest-check.done {
+#InvestmentBody tr:not([data-seen="0"]) .invest-check {
 	background: rgb(90, 180, 90);
 	border-color: rgb(90, 180, 90);
 }
 
-#InvestmentBody .invest-check.done::after {
+#InvestmentBody tr:not([data-seen="0"]) .invest-check::after {
 	content: "✓";
 	position: absolute;
 	left: 1px;
 	top: -3px;
 	font-size: 11px;
 	font-weight: bold;
-	color: #fff;
-}
-
-/* check reset: armed after the first click */
-#invest-check-reset.armed {
-	background: rgb(170, 50, 50);
 	color: #fff;
 }
