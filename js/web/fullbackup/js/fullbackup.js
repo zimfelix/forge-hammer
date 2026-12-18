@@ -3,8 +3,8 @@
  * Licensed under AGPL - See LICENSE.md for full license details.
  *
  * Fork module: one backup for the whole extension. A ZIP with all settings (Hammer.* in the site storage) and all
- * databases of the own player, saved every 20 minutes when something changed to
- * Downloads/ForgeHammer-Backup/<world>-full-<date>-<time>.zip. Every file has its own name, nothing is ever overwritten
+ * databases of the own player, saved every 2 hours when something changed to
+ * Downloads/ForgeHammer-Backup/auto/<world>-full-<date>-<time>.zip (saved by hand or before a restore: one folder up). Every file has its own name, nothing is ever overwritten
  * or deleted. The same section in the settings of every box saves and restores everything at once; restoring also takes
  * the small daily files of earlier versions (.json).
  * Content: info.json, settings.json, db/<database>.json
@@ -16,7 +16,7 @@ let FullBackup = {
 	NoOfferKey: 'FullBackupNoOffer',
 	// set by the backup module: the mirror brought the settings back, but the databases are gone
 	DBMissingKey: 'FullBackupDBMissing',
-	Interval: 20 * 60000,
+	Interval: 2 * 3600000,
 	// fingerprint of the last saved content
 	LastHash: null,
 	LastTry: 0,
@@ -145,16 +145,16 @@ let FullBackup = {
 
 	/**
 	 * @param kind part of the file name: 'full' or 'before-restore'
-	 * @param onlyChanged no file if the content is the same as in the last one
+	 * @param auto saved automatically: own folder, no file if the content is the same as in the last one
 	 */
-	SaveFile: async (kind, onlyChanged = false) => {
+	SaveFile: async (kind, auto = false) => {
 		let { blob, hash } = await FullBackup.Create(),
 			id = Date.now() + '-' + Math.random();
-		if (onlyChanged && hash === FullBackup.LastHash) return;
+		if (auto && hash === FullBackup.LastHash) return;
 		let answer = await new Promise(resolve => {
 			FullBackup.Waiting[id] = resolve;
 			setTimeout(() => resolve({ ok: false, error: 'timeout' }), 90000);
-			Backup.Post({ type: 'downloadFull', id: id, blob: blob, name: `${FH.World}-${kind}-${moment().format('YYYY-MM-DD-HHmmss')}` });
+			Backup.Post({ type: 'downloadFull', id: id, auto: auto, blob: blob, name: `${FH.World}-${kind}-${moment().format('YYYY-MM-DD-HHmmss')}` });
 		});
 		if (!answer.ok) throw new Error(answer.error || 'download failed');
 		FullBackup.LastHash = hash;

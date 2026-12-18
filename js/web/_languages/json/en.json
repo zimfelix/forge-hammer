@@ -957,7 +957,7 @@
   "Boxes.FullBackup.Title": "All data (whole extension)",
   "Boxes.FullBackup.Save": "Save all data",
   "Boxes.FullBackup.Restore": "Restore all data…",
-  "Boxes.FullBackup.Info": "Settings and databases of all tools in one file. Automatically every 20 minutes to Downloads/ForgeHammer-Backup. The file can contain private data (e.g. Discord webhooks), do not share it.",
+  "Boxes.FullBackup.Info": "Settings and databases of all tools in one file. Automatically every 2 hours to Downloads/ForgeHammer-Backup/auto. The file can contain private data (e.g. Discord webhooks), do not share it.",
   "Boxes.FullBackup.Last": "Last full backup: __date__.",
   "Boxes.FullBackup.None": "No full backup yet.",
   "Boxes.FullBackup.Working": "Please wait …",

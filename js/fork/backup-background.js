@@ -1,5 +1,6 @@
 /*
- * Fork: backup files. The game tab sends a ZIP over a port named "fork-backup"; saved as Downloads/ForgeHammer-Backup/<name>.zip.
+ * Fork: backup files. The game tab sends a ZIP over a port named "fork-backup"; saved as Downloads/ForgeHammer-Backup/<name>.zip,
+ * automatic ones in the subfolder auto.
  * Every file has its own name, an existing file is never overwritten.
  */
 'use strict';
@@ -58,7 +59,7 @@ chrome.runtime.onConnect.addListener((port) => {
 	port.onMessage.addListener((msg) => {
 		if (msg?.type === 'downloadFull' && typeof msg.base64 === 'string') {
 			let name = String(msg.name || 'full').replace(/[^a-z0-9-]/gi, '');
-			ForkBackup.save(`${name}.zip`, 'application/zip', msg.base64)
+			ForkBackup.save(`${msg.auto ? 'auto/' : ''}${name}.zip`, 'application/zip', msg.base64)
 				.then(() => answer({ type: 'fullSaved', id: msg.id, ok: true }), (e) => answer({ type: 'fullSaved', id: msg.id, ok: false, error: e.message }));
 		}
 	});

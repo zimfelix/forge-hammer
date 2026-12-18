@@ -46,6 +46,17 @@ copy_new() {
 	fi
 }
 
+# copy_auto FROM TO: the automatic backups, kept in their own subfolder so they can be cleaned up by hand
+copy_auto() {
+	auto_failed=0
+	for file in "$1"/auto/*.zip; do
+		[ -s "$file" ] || continue
+		mkdir -p "$2/auto" || return 1
+		copy_new "$file" "$2/auto" "$3auto/" || auto_failed=1
+	done
+	return $auto_failed
+}
+
 copy_files() {
 	mkdir -p "$TARGET" || return 1
 	failed=0
@@ -56,6 +67,7 @@ copy_files() {
 		[ -s "$file" ] || continue
 		copy_new "$file" "$TARGET" "" || failed=1
 	done
+	copy_auto "$SOURCE/ForgeHammer-Backup" "$TARGET" "" || failed=1
 
 	# second copy outside this Mac, only if iCloud Drive is set up; its source is the complete folder in Documents
 	[ -n "$CLOUD" ] && [ -d "$(dirname "$CLOUD")" ] || return $failed
@@ -64,6 +76,7 @@ copy_files() {
 		[ -s "$file" ] || continue
 		copy_new "$file" "$CLOUD" "iCloud: " || failed=1
 	done
+	copy_auto "$TARGET" "$CLOUD" "iCloud: " || failed=1
 	return $failed
 }
 

@@ -4,7 +4,7 @@
  *
  * Fork module: mirror of all settings (every Hammer.* key: compass, marks, menu, box positions ...) in the extension's
  * own storage, updated every 20 seconds and restored automatically when the site data is gone. Databases are only in
- * the ZIP files of the fullbackup module, which are saved every 20 minutes and never overwritten.
+ * the ZIP files of the fullbackup module, which are saved every 2 hours and never overwritten.
  * If most categories and notes or most booked investments of the profit tracker are suddenly gone, mirror and files
  * keep the good state until the user decides.
  * Page side; the extension side is js/fork/backup-content.js and js/fork/backup-background.js.

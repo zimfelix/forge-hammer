@@ -32,7 +32,7 @@
 		}
 		else if (msg.type === 'downloadFull' && msg.blob instanceof Blob) {
 			const reader = new FileReader();
-			reader.onload = () => send({ type: 'downloadFull', id: msg.id, name: msg.name, base64: reader.result.split(',')[1] });
+			reader.onload = () => send({ type: 'downloadFull', id: msg.id, auto: msg.auto === true, name: msg.name, base64: reader.result.split(',')[1] });
 			reader.readAsDataURL(msg.blob);
 		}
 	});
