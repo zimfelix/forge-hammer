@@ -195,6 +195,17 @@
 	border-color: rgb(90, 180, 90);
 }
 
+/* the same tick as in the table below */
+#invest-news .invest-news-row.seen .invest-check::after {
+	content: "✓";
+	position: absolute;
+	left: 1px;
+	top: -3px;
+	font-size: 11px;
+	font-weight: bold;
+	color: #fff;
+}
+
 #invest-news .invest-news-list {
 	/* up to seven rows (wish of the user, 19.12.2026), the rest scrolls */
 	max-height: 150px;
@@ -553,24 +564,7 @@
 	display: none;
 }
 
-/* only a dot in the chosen colour, the names are in the open list */
-#InvestmentBody #invest-filter-mark {
-	appearance: none;
-	width: 26px;
-	color: transparent;
-	cursor: pointer;
-	background-image: radial-gradient(circle at center, #8a8a8a 5px, transparent 6px);
-}
 
-#InvestmentBody #invest-filter-mark option {
-	color: #000;
-}
-
-#InvestmentBody #invest-filter-mark[data-mark="any"] { background-image: radial-gradient(circle at center, #d96a00 5px, transparent 6px); }
-#InvestmentBody #invest-filter-mark[data-mark="red"] { background-image: radial-gradient(circle at center, rgb(200, 60, 60) 5px, transparent 6px); }
-#InvestmentBody #invest-filter-mark[data-mark="yellow"] { background-image: radial-gradient(circle at center, rgb(220, 180, 40) 5px, transparent 6px); }
-#InvestmentBody #invest-filter-mark[data-mark="green"] { background-image: radial-gradient(circle at center, rgb(70, 170, 70) 5px, transparent 6px); }
-#InvestmentBody #invest-filter-mark[data-mark="blue"] { background-image: radial-gradient(circle at center, rgb(70, 130, 220) 5px, transparent 6px); }
 
 #InvestmentBody #invest-filter-fp {
 	white-space: nowrap;
@@ -995,28 +989,31 @@
 #InvestmentBody .status-head { border: 1px solid #aaa; width: 7px; height: 7px; }
 
 /* marks: a switch like the compass, only the marked ones (19.12.2026) */
-#InvestmentBody #invest-filter-mark {
-	appearance: none;
-	width: 26px;
+/* "marked only": a normal button like ◆ (wish of the user, 19.12.2026) with a dot half red, half yellow = the two mark
+   colours, pale when off. Earlier the background of the button was replaced by a gradient and looked like a bar */
+#InvestmentBody #invest-filter #invest-filter-mark { min-width: 24px; }
+#InvestmentBody #invest-filter-mark::before {
+	content: "●";
+	font-size: 13px;
+	line-height: 1;
+	background: linear-gradient(90deg, rgb(200, 60, 60) 50%, rgb(220, 180, 40) 50%);
+	-webkit-background-clip: text;
+	background-clip: text;
 	color: transparent;
-	background-image: radial-gradient(circle at center, #8a8a8a 5px, transparent 6px);
-	background-repeat: no-repeat;
+	opacity: 0.45;
 }
-#InvestmentBody #invest-filter-mark.btn-active {
-	background-image: radial-gradient(circle at center, rgb(200, 60, 60) 5px, transparent 6px);
-	outline: 1px solid var(--text-highlight);
-}
+#InvestmentBody #invest-filter-mark.btn-active::before { opacity: 1; }
 
-/* special buildings (the Arc by default): light blue, the marks still show over it */
-#InvestmentBody table tbody tr.special td { background: rgba(70, 130, 220, 0.18); }
-#InvestmentBody table tbody tr.special.mark-red td { background: rgba(200, 60, 60, 0.28); }
-#InvestmentBody table tbody tr.special.mark-yellow td { background: rgba(220, 180, 40, 0.28); }
+/* special buildings (the Arc by default) are marked blue like a mark by hand (mark-blue, set in MarkOf / UpdateMark),
+   also the finished ones above the table; a colour set by hand wins */
+#invest-news .invest-news-row.mark-blue { background: rgba(70, 130, 220, 0.28); }
 #InvestmentBody #invest-special.btn-active { color: rgb(110, 160, 235); }
 #InvestmentBody #invest-filter { position: relative; }
 /* choice of the special buildings: right below ◆, search on top, all GBs with picture */
 #InvestmentBody #invest-special-list {
 	position: absolute;
-	z-index: 20;
+	/* above the sticky table head (210) */
+	z-index: 300;
 	top: 100%;
 	width: 230px;
 	padding: 4px;
@@ -1025,9 +1022,12 @@
 	border-radius: 3px;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
 }
-#InvestmentBody #invest-special-list .special-search {
+/* not the narrow search of the filter bar */
+#InvestmentBody #invest-filter #invest-special-list input.special-search {
 	box-sizing: border-box;
+	flex: none;
 	width: 100%;
+	min-width: 0;
 	margin-bottom: 4px;
 }
 #InvestmentBody #invest-special-list .special-items {

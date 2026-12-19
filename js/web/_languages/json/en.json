@@ -1147,6 +1147,7 @@
   "Boxes.Investment.Filter.MarkAny": "marked only",
   "Boxes.Investment.Gold": "Gold tier (from level 100)",
   "Boxes.Investment.Special.Desc": "Special buildings: always light blue",
+  "Boxes.Investment.Special.Search": "Find GB …",
   "Boxes.Investment.Special.Arc": "The Arc",
   "Boxes.Investment.Mark.Desc": "Colour and note. Cmd/Ctrl + click on the row",
   "Boxes.Investment.Mark.Note": "Note …",

@@ -349,7 +349,7 @@ let Investment = {
 
 			let status = Investment.GetStatus(isSafe, out[contribution.playerId + '_' + contribution.entity_id] === (Number(contribution['level']) || 0));
 			let markKey = contribution.playerId + '_' + contribution.entity_id;
-			let mark = Investment.MarkOf(marks, markKey, Number(contribution['level']) || 0);
+			let mark = Investment.MarkOf(marks, markKey, Number(contribution['level']) || 0, contribution.city_entity_id);
 			let searchBase = FH.HTML.escapeHtml((contribution['playerName'] + ' ' + contribution['gbname']).toLowerCase());
 			let searchText = searchBase + ' ' + FH.HTML.escapeHtml((mark.note || '').toLowerCase());
 

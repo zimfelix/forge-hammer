@@ -229,6 +229,8 @@ Object.assign(Investment, {
 		});
 
 		$('#invest-look').on('click', () => {
+			// by hand: no automatic start any more in this visit
+			Investment.LookPending = false;
 			Investment.OnlyChanged = !Investment.OnlyChanged;
 			Investment.Show();
 		});
@@ -257,7 +259,7 @@ Object.assign(Investment, {
 		FH.Storage.removeItem('InvestmentSort');
 		Investment.OnlyChanged = false;
 		// a new visit: the next list decides again whether "New" starts on and shows the contributions (ShowLook)
-		if (fresh) Investment.LookPending = true;
+		if (fresh) Investment.LookPending = Investment.JumpPending = true;
 		$('#invest-look').removeClass('btn-active');
 		$('#invest-filter-status').val('all');
 		$('#invest-filter-mark').removeClass('btn-active');
@@ -394,19 +396,37 @@ Object.assign(Investment, {
 			if ($th.hasClass('no-sort')) return;
 			let steps = $th.hasClass('is-number') ? ['descending', 'ascending'] : ['ascending', 'descending'],
 				dir = steps[steps.findIndex(s => $th.hasClass(s)) + 1];
-			if (dir) FH.Storage.setItem('InvestmentSort', JSON.stringify({ index: $heads.index($th), text: $th.text().trim(), dir: dir }));
+			// a chain: each sort keeps the order before it for equal values (wish of the user, 19.12.2026), so it is
+			// stored as a whole and played again on every new list. Neutral takes the column out of the chain.
+			let index = $heads.index($th),
+				chain = Investment.GetSortChain().filter(c => c.index !== index);
+			if (dir) chain.push({ index: index, text: $th.text().trim(), dir: dir });
+			if (chain.length) FH.Storage.setItem('InvestmentSort', JSON.stringify(chain));
 			else FH.Storage.removeItem('InvestmentSort');
-			Investment.SortBy($th, dir);
+			Investment.PlaySort($heads, chain);
 		});
 
-		Investment.ShowSpecial();
-		let saved = JSON.parse(FH.Storage.getItem('InvestmentSort') || 'null');
-		// without a sort the marked ones are on top
-		if (!saved) return $heads.length && Investment.SortBy($heads.first());
+		$('#invest-special').toggleClass('btn-active', Investment.GetSpecial().length > 0);
+		Investment.PlaySort($heads, Investment.GetSortChain());
+	},
+
+
+	// sorts clicked since the town hall was opened, oldest first; an older single sort is a chain of one
+	GetSortChain: () => [].concat(JSON.parse(FH.Storage.getItem('InvestmentSort') || 'null') || []),
+
+
+	/**
+	 * Order of the list (the marked ones on top), then every sort of the chain on top of the one before.
+	 */
+	PlaySort: ($heads, chain) => {
+		if (!$heads.length) return;
+		Investment.SortBy($heads.first());
 		// columns can move (settings, updates): only if it is still the same head, else the one with the same name
-		let same = th => th && !th.classList.contains('no-sort') && th.textContent.trim() === saved.text,
-			th = same($heads[saved.index]) ? $heads[saved.index] : saved.text ? $heads.toArray().find(same) : null;
-		if (th) Investment.SortBy($(th), saved.dir);
+		for (let saved of chain) {
+			let same = th => th && !th.classList.contains('no-sort') && th.textContent.trim() === saved.text,
+				th = same($heads[saved.index]) ? $heads[saved.index] : saved.text ? $heads.toArray().find(same) : null;
+			if (th) Investment.SortBy($(th), saved.dir);
+		}
 	},
 
 
@@ -423,9 +443,10 @@ Object.assign(Investment, {
 		if (dir) $th.addClass(dir);
 
 		$tbody.children('tr.markview').remove();
-		let rows = $tbody.children('tr').toArray().map(el => {
+		// equal values keep the order they had (stable), so an earlier sort stays below this one
+		let rows = $tbody.children('tr').toArray().map((el, i) => {
 			let td = el.children[column];
-			return { el: el, order: Number(el.id.replace('invhist', '')), safe: el.dataset.status === 'safe', profit: td.classList.contains('gbprofit'),
+			return { el: el, now: i, order: Number(el.id.replace('invhist', '')), safe: el.dataset.status === 'safe', profit: td.classList.contains('gbprofit'),
 				value: isNumber ? Number(td.dataset.number) || 0 : td.dataset.text || '' };
 		});
 		rows.sort((a, b) => {
@@ -433,7 +454,7 @@ Object.assign(Investment, {
 			if (!dir) return (b.el.dataset.mark ? 1 : 0) - (a.el.dataset.mark ? 1 : 0) || a.order - b.order;
 			// profit: only a safe one can be counted on, so those come first in both directions
 			if (a.profit && a.safe !== b.safe) return a.safe ? -1 : 1;
-			return sign * (isNumber ? a.value - b.value : a.value.localeCompare(b.value)) || a.order - b.order;
+			return sign * (isNumber ? a.value - b.value : a.value.localeCompare(b.value)) || a.now - b.now;
 		});
 		$tbody.append(rows.map(x => x.el));
 	},
@@ -448,24 +469,28 @@ Object.assign(Investment, {
 	 * The colour belongs to one level: when the GB comes back with another level it is gone, the note stays.
 	 * Marks from before 19.12.2026 have no level, they get the current one.
 	 */
-	MarkOf: (marks, key, level) => {
+	MarkOf: (marks, key, level, gb) => {
 		let mark = Object.assign({}, marks[key]);
 		if (mark.color && !Investment.MarkColors.includes(mark.color)) mark.color = '';
 		if (mark.color && mark.level !== undefined && mark.level !== level) mark.color = '';
 		if (mark.color) mark.level = level;
 		if (JSON.stringify(mark) !== JSON.stringify(marks[key] || {})) Investment.SaveMark(key, mark);
-		return mark;
+		// a special building counts as marked blue, only for the view: never saved, a colour set by hand wins
+		return Object.assign({}, mark, { color: Investment.ShownColor(mark.color, gb) });
 	},
 
 
-	// special buildings: always with a light blue background, the Arc by default
+	ShownColor: (color, gb) => color || (gb && Investment.GetSpecial().includes(gb) ? 'blue' : ''),
+
+
+	// special buildings: marked blue like a mark by hand (open and "New", filter "marked only", marked ones on top), the Arc by default
 	GetSpecial: () => JSON.parse(FH.Storage.getItem('InvestmentSpecial') || 'null') || ['X_FutureEra_Landmark1'],
 
 
+	// after the choice changed: rows, marked ones on top (only while there is no sort), filter and finished GBs at once
 	ShowSpecial: () => {
-		let special = Investment.GetSpecial();
-		$('#InvestmentTable tbody tr[data-gb]').each((i, el) => el.classList.toggle('special', special.includes(el.dataset.gb)));
-		$('#invest-special').toggleClass('btn-active', special.length > 0);
+		$('#InvestmentTable tbody tr[data-gb]').each((i, el) => Investment.UpdateMark($(el), {}));
+		$('#invest-special').toggleClass('btn-active', Investment.GetSpecial().length > 0);
 	},
 
 
@@ -487,7 +512,7 @@ Object.assign(Investment, {
 			items = Object.keys(gbs).sort((a, b) => (special.includes(b) - special.includes(a)) || gbs[a].name.localeCompare(gbs[b].name))
 				.map(id => `<label data-search="${esc(gbs[id].name.toLowerCase())}"><input type="checkbox" value="${esc(id)}"${special.includes(id) ? ' checked' : ''}><img src="${esc(picture(gbs[id]))}" alt="" loading="lazy"><span>${esc(gbs[id].name)}</span></label>`);
 		let $button = $('#invest-special'),
-			$list = $(`<div id="invest-special-list"><input type="text" class="special-search" placeholder="${esc(FH.t('Boxes.Investment.Filter.Search'))}"><div class="special-items">${items.join('')}</div></div>`)
+			$list = $(`<div id="invest-special-list"><input type="text" class="special-search" placeholder="${esc(FH.t('Boxes.Investment.Special.Search'))}"><div class="special-items">${items.join('')}</div></div>`)
 				.css({ left: $button.position().left }).appendTo('#invest-filter'),
 			$search = $list.find('.special-search'),
 			visible = () => $list.find('label:not(.hide)'),
@@ -496,6 +521,9 @@ Object.assign(Investment, {
 		$list.on('change', 'input[type=checkbox]', () => {
 			FH.Storage.setItem('InvestmentSpecial', JSON.stringify($list.find('input:checked').toArray().map(el => el.value)));
 			Investment.ShowSpecial();
+			if (!Investment.GetSortChain().length) Investment.PlaySort($('#InvestmentTable tr.sorter-header th'), []);
+			Investment.ApplyFilter();
+			Investment.ShowNews?.();
 		});
 		$search.on('input', () => {
 			let q = $search.val().trim().toLowerCase();
@@ -622,10 +650,11 @@ Object.assign(Investment, {
 		if (mark.color) mark.level = Number($row.attr('data-level')) || 0;
 		Investment.SaveMark(key, mark);
 
-		Investment.MarkColors.forEach(c => $row.removeClass('mark-' + c));
-		if (mark.color) $row.addClass('mark-' + mark.color);
-		$row.attr('data-mark', mark.color || '');
-		$row.find('td.gbmark').html(Investment.BuildMarkIcon(mark));
+		let shown = Object.assign({}, mark, { color: Investment.ShownColor(mark.color, $row.attr('data-gb')) });
+		[...Investment.MarkColors, 'blue'].forEach(c => $row.removeClass('mark-' + c));
+		if (shown.color) $row.addClass('mark-' + shown.color);
+		$row.attr('data-mark', shown.color || '');
+		$row.find('td.gbmark').html(Investment.BuildMarkIcon(shown));
 
 		$row.attr('data-search', $row.attr('data-search-base') + ' ' + (mark.note || '').toLowerCase());
 	}

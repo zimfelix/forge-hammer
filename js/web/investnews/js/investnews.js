@@ -275,6 +275,10 @@ Object.assign(Investment, {
 			t = key => FH.t('Boxes.Investment.News.' + key);
 		if (!list.length) return;
 
+		// special buildings blue like in the table; the news only know the name, the booking also the building
+		let ids = Investment.GetSpecial(),
+			special = { ids: ids, names: ids.map(id => FH.Main.CityEntities?.[id]?.name).filter(Boolean) };
+
 		// friends who do not snipe need no look: ticked off, pale until the town hall is closed
 		let quiet = list.filter(e => !e.w && !e.n.seen);
 		for (let e of quiet) e.n.seen = Date.now();
@@ -288,7 +292,8 @@ Object.assign(Investment, {
 				reward = b ? `<span>${b.rw ? FH.HTML.Format(b.rw) : 0}</span>` : `<span ${tip(t('OpenDesc'))}>?</span>`,
 				gain = b ? `<b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>` : '';
 			// same order as the columns of the table: # player | ✓ | category | building, gold | progress | invested | rest, × | ↩ | profit
-			return `<div class="invest-news-row${n.seen ? ' seen' : ''}" data-key="${esc(k)}">
+			let blue = special.ids.includes(b?.e) || special.names.includes(n.gb) ? ' mark-blue' : '';
+			return `<div class="invest-news-row${n.seen ? ' seen' : ''}${blue}" data-key="${esc(k)}">
 				<span class="news-player"><span class="news-place">${link}</span><span class="news-name">${Investment.BuildPlayerCell(k.split('_')[0], n.player, FH.Players.Dict[k.split('_')[0]]?.Avatar)}</span></span>
 				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
 				<span class="news-cat">${Investment.BuildCatChip(k.split('_')[0])}</span>
@@ -419,13 +424,19 @@ Object.assign(Investment, {
 			$rows = $('#InvestmentTable tbody tr[data-grown]'),
 			count = $rows.filter((i, el) => Number($(el).attr('data-grown')) > 0).length;
 
-		// a fresh visit starts with "New" when there is something new, once: switched off by hand it stays off
-		// also back to the contributions when the box was left on another tab
+		// a visit starts "New" as soon as there is something new, also when it shows up with a later list of the same
+		// visit (the game sends the list again after every GB). Once: switched off by hand it stays off (LookPending).
+		// Back to the contributions only with the first list, when the box was left on another tab.
 		if (Investment.LookPending && !keep && $rows.length) {
-			Investment.LookPending = false;
+			if (Investment.JumpPending) {
+				Investment.JumpPending = false;
+				$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-contributions:not(.active) > a').trigger('click');
+			}
 			let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {};
-			if (count > 0 || Object.values(news).some(n => !n.seen)) Investment.OnlyChanged = true;
-			$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-contributions:not(.active) > a').trigger('click');
+			if (count > 0 || Object.values(news).some(n => !n.seen)) {
+				Investment.LookPending = false;
+				Investment.OnlyChanged = true;
+			}
 		}
 
 		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).toggleClass('has-new', count > 0)
