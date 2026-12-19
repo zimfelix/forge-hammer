@@ -620,6 +620,31 @@ let FriendsCompass = {
 	},
 
 
+	/**
+	 * Opens the box if needed and shows the row of a friend (filter and search give way). Nothing happens for others.
+	 */
+	ShowPlayer: async (id) => {
+		let p = FriendsCompass.Load().players[id];
+		if (!p || p.removed || p.incoming && p.pending) return;
+		if ($('#FriendsCompass').length === 0) FriendsCompass.Show();
+		else if (!$('#FriendsCompass').hasClass('open')) $('#FriendsCompass .window-minimize').trigger('click');
+
+		FriendsCompass.Filter = 'all';
+		FriendsCompass.Search = '';
+		await FriendsCompass.BuildBody();
+		FriendsCompass.Flash(id);
+	},
+
+
+	Flash: (id) => {
+		let $row = $('#fc-row-' + id);
+		if (!$row.length) return;
+		$row[0].scrollIntoView({ block: 'center' });
+		$row.addClass('fc-flash');
+		setTimeout(() => $row.removeClass('fc-flash'), 1200);
+	},
+
+
 	RefreshIfOpen: () => {
 		if ($('#FriendsCompass').length > 0) FriendsCompass.BuildBody();
 	},
@@ -1102,11 +1127,7 @@ let FriendsCompass = {
 		});
 
 		$('#fc-compass .fc-dot').on('click', function () {
-			let $row = $('#fc-row-' + $(this).attr('data-id'));
-			if (!$row.length) return;
-			$row[0].scrollIntoView({ block: 'center' });
-			$row.addClass('fc-flash');
-			setTimeout(() => $row.removeClass('fc-flash'), 1200);
+			FriendsCompass.Flash($(this).attr('data-id'));
 		});
 	},
 

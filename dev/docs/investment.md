@@ -1,0 +1,16 @@
+# investment
+
+## Contributions: Spalten, Sortierung, Notizen (Wünsche des Nutzers, 19.12.2026)
+
+- **Status** nur sicher / unsicher (`GetStatus`), auch bei Verlust; Verlust = rote Zahl (`data-loss`, Filter „Minus“ zeigt beide).
+- **Gewinn** = Belohnung inkl. Arche-Bonus − eigene FP, also ohne weiteres Zutun bei gleichem Platz. **↩** = eigene FP + Gewinn = Belohnung. **×** = Gewinn / Rest-FP; der Gewinn nach eigenem Fertigzahlen steht im Tooltip der Zelle.
+- **% oben** (`CalcFPs`) = Gewinn / Einsatz derselben LGs: Mit „nur sicher“ zählen auch beim Einsatz nur die sicheren (`Counted`). Bis 19.12.2026 stand dort der Einsatz aller LGs, der Wert war dadurch zu klein. **×** bleibt ein Faktor: 1 = Rest-FP genau gedeckt = +0 %.
+- **Sortierköpfe** (`KeepSort`, `SortBy`): absteigend → aufsteigend → neutral (Text: erst aufsteigend), ersetzt hier den Klick des gemeinsamen `tableSorter`. Gewinn: sichere immer zuerst, in beiden Richtungen. Gespeichert in `InvestmentSort`, neutral = kein Eintrag.
+- **Notiz:** höchstens ein Editor offen. Cmd/Strg + Klick auf die Zeile öffnet ihn und zeigt Freunde im Kompass (`FriendsCompass.ShowPlayer`, sonst bleibt der Kompass zu); Pfeil links/rechts wandert durch × und die Farben (× = keine Farbe, die Notiz bleibt; nur der Klick auf × löscht beides), nach dem Tippen bewegen die Pfeile den Cursor und erst Pfeil rechts am Textende führt zurück zu den Farben; Enter speichert. Die Liste der Einzahlungen unter der Zeile ist entfernt (`fphistory` wird weiter gespeichert).
+- **Truhe:** Tooltip mit FP, Medaillen und Blaupausen des eigenen Platzes inkl. Arche-Bonus, alles aus der Antwort des Spiels (`reward`), nichts berechnet.
+- Abgeschlossene LGs: höchstens 3 Zeilen sichtbar, Rest scrollbar, damit die Tabelle darunter sichtbar bleibt (Wunsch des Nutzers, 19.12.2026).
+- Muss in 807 × 281 px ohne horizontales Scrollen passen; LG-Namen sind dafür auf 9em gekürzt.
+
+## Contributions, „Neu“ und abgeschlossene LGs
+
+Fork: Orange im Balken = FP, die der Nutzer noch nicht angeschaut hat, je LG gemerkt (`InvestmentLook`: `base` = Stand beim letzten Anschauen, `cur` = neuester Stand, `seen` = seit Öffnen des Rathauses angeschaut). Angeschaut ist ein LG beim Öffnen im Spiel (`SeeGB`) oder per Haken in der Spalte ✓ (`SeeOne`; Klick auf den Spaltenkopf hakt alle ab und sortiert nicht, `SeeAll`), **nie nach Zeit**. Einzige Ausnahme: sichere Plätze werden beim Eintreffen der Liste automatisch abgehakt (`SeeList`, Wunsch des Nutzers, 19.12.2026). Das Spiel fragt die Liste nach jedem geöffneten LG neu ab, eine Zeitgrenze löschte deshalb Orange mitten im Durchgehen. Angeschaute sind blass mit ✓, bis das Rathaus geschlossen wird (`LeaveList`, gemeldet von `AutoFold.Update`). Abgeschlossene LGs stehen als Zeilen über der Tabelle (`InvestmentNews`), bis der Nutzer sie abhakt; Ergebnis aus `ProfitTracker.done` (gleicher Schlüssel), ausgerichtet an den Spalten der Tabelle darunter (`AlignNews` misst deren Breite), LG-Name fett und rot; unter # nur Seite/Zeile des ersten anderen LGs desselben Spielers mit eigenen FP (Klick springt zur Zeile, alle im Tooltip), – = keines. Öffnet der Nutzer die LG-Liste des Spielers oder eines seiner LGs (`SeePlayer`), werden dessen bis dahin gemeldete Zeilen abgehakt: blass, bis das Rathaus geschlossen wird.

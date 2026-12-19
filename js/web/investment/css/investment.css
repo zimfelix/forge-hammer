@@ -76,9 +76,6 @@
 	position: relative;
 	top: 2px;
 }
-#InvestmentBody table tbody tr.fphistory {
-	position: relative;
-}
 #InvestmentBody table tbody td.inGuild, #InvestmentBody table tbody td.friend {
 	background-position: center right 10px;
     background-image: url('../../x_img/friendmarker.png');
@@ -87,18 +84,6 @@
 }
 #InvestmentBody table tbody td.inGuild {
     background-image: url('../../x_img/guildmarker.png');
-}
-
-#InvestmentBody table tbody tr.fphistory td:last-child {
-    background-image: url('../../../../images/hud/chevron-left.svg');
-    background-size: 20px 20px;
-	background-position: center right;
-	background-repeat: no-repeat;
-	min-width: 4px;
-}
-
-#InvestmentBody table tbody tr.fphistory.open td:last-child {
-	background-image: url('../../../../images/hud/chevron-down.svg');
 }
 
 #InvestmentBody table tbody td div.progbar {
@@ -155,13 +140,34 @@
 	text-align: left;
 }
 
+#invest-news .invest-news-head .news-num {
+	color: inherit;
+	font-size: 0.85em;
+	opacity: 0.8;
+}
+
 #invest-news .news-all {
-	justify-self: start;
-	padding: 0 6px;
+	text-align: center;
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+}
+
+#invest-news .news-all:hover {
+	color: rgb(90, 180, 90);
+}
+
+/* player opened since, gone when the town hall is closed */
+#invest-news .invest-news-row.seen {
+	opacity: 0.45;
+}
+
+#invest-news .invest-news-row.seen .invest-check {
+	background: rgb(90, 180, 90);
+	border-color: rgb(90, 180, 90);
 }
 
 #invest-news .invest-news-list {
-	max-height: 110px;
+	/* three rows, so the table below stays visible in a small box */
+	max-height: 64px;
 	overflow-x: hidden;
 	overflow-y: auto;
 }
@@ -177,14 +183,23 @@
 	text-align: left;
 }
 
-#invest-news .news-player b,
+#invest-news .news-name,
 #invest-news .news-gb span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-#invest-news .news-player b {
+#invest-news .news-name {
 	padding: 0 4px;
+}
+
+#invest-news .news-name img {
+	max-height: 18px;
+}
+
+#invest-news .news-gb span {
+	color: #ff4d4d;
+	font-weight: bold;
 }
 
 #invest-news .news-gb {
@@ -196,22 +211,22 @@
 	text-align: left;
 }
 
-#invest-news .news-more {
-	flex-shrink: 0;
-	margin-left: auto;
-	padding-right: 4px;
-}
-
 #invest-news .news-place {
 	flex-shrink: 0;
 	box-sizing: border-box;
-	min-width: var(--news-place, 40px);
-	padding-left: 4px;
+	width: var(--news-place, 40px);
+	text-align: center;
 }
 
 #invest-news .news-link {
-	color: #ffb45e;
+	font-size: 0.85em;
+	opacity: 0.7;
 	cursor: pointer;
+}
+
+#invest-news .news-link:hover {
+	color: #ffb45e;
+	opacity: 1;
 	text-decoration: underline;
 }
 
@@ -630,7 +645,7 @@
 
 #InvestmentBody .gbname-wrap {
 	display: flex;
-	max-width: 11em;
+	max-width: 9em;
 	white-space: nowrap;
 }
 
@@ -850,4 +865,46 @@
 	font-size: 11px;
 	font-weight: bold;
 	color: #fff;
+}
+
+/* FP coming back: same narrow column as Left */
+#InvestmentBody th.gbback,
+#InvestmentBody td.gbback {
+	width: 3em;
+	padding-left: 3px;
+	padding-right: 3px;
+}
+
+#InvestmentBody td.gbback {
+	opacity: 0.7;
+}
+
+/* reward of the own place (tooltip of the chest) */
+#InvestmentBody .invest-reward {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	text-align: left;
+	white-space: nowrap;
+}
+
+#InvestmentBody .invest-reward span {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+
+#InvestmentBody .invest-reward img {
+	width: 16px;
+	height: 16px;
+	object-fit: contain;
+}
+
+/* ends at the row and grows upwards, else the box cuts it off at the last rows */
+#InvestmentBody .tooltip:has(.invest-reward) .tooltip-inner {
+	transform: translateY(calc(16px - 50%));
+}
+
+#InvestmentBody .tooltip:has(.invest-reward) .tooltip-arrow {
+	display: none;
 }

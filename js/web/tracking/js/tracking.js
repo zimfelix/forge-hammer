@@ -6,6 +6,12 @@
  *  - friends:  every entry of the friends compass log
  *  - bookings: every investment booked by the profit tracker
  *  - scores:   points of every friend and the own city, one row per player and day
+ *  - levels:   contributors per level of the own GBs (written by the gblevels module)
+ *  - progress: level and paid FP of the own GBs over time (written by the gblevels module)
+ *  - wealth:   free FP, running investments and their safe profit, one row per half hour (the Σ of the investments box),
+ *              number of all (openN), number and FP of the safe ones (openSafeN, openSafeFp),
+ *              and the part of each with stakes of 1-10 FP (same names with Small)
+ *              and all FP ever spent by part (spOut, spOwn, spResearch, spOther, see fpspent)
  *  - daily:    one row per day with the latest totals (investments, profit, FP, friends)
  * Only copies what the other modules already know, nothing is requested. Goods and units per day are recorded by the
  * stats module; their automatic deletion is switched off here unless the user has chosen a period.
@@ -19,6 +25,7 @@ let Tracking = {
 	// entries the modules keep for their own view, older ones are only in the database
 	KeepLog: 500,
 	KeepDone: 300,
+	WealthEvery: 30 * 60000,
 
 
 	Init: async () => {
@@ -31,6 +38,15 @@ let Tracking = {
 		});
 		db.version(2).stores({
 			scores: '[player+date],player,date'
+		});
+		db.version(3).stores({
+			levels: '[gb+level],gb'
+		});
+		db.version(4).stores({
+			progress: '[gb+time],time'
+		});
+		db.version(5).stores({
+			wealth: 'slot'
 		});
 		Tracking.KeepStats();
 		setTimeout(Tracking.Sync, 60000);
@@ -48,7 +64,7 @@ let Tracking = {
 
 	Sync: async () => {
 		if (!Tracking.db) return;
-		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily]) {
+		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth]) {
 			try { await part(); }
 			catch (e) { console.warn('[Tracking]', e); }
 		}
@@ -113,6 +129,31 @@ let Tracking = {
 		// the own points come with the friends list
 		if (data.selfId) add(data.selfId, data.selfScore, listSeen);
 		await Tracking.db.scores.bulkPut(rows);
+	},
+
+
+	/**
+	 * The row of a half hour keeps its latest state. Nothing is recorded as long as the stock is unknown.
+	 */
+	SyncWealth: async () => {
+		let d = ProfitTracker.Load(), fp = Number(StrategyPoints.AvailableFP), now = Date.now();
+		if (!d || !isFinite(fp)) return;
+		let open = Object.values(d.open), small = InvestStats.OfSize(open, 0), spent = typeof FPSpent !== 'undefined' ? await FPSpent.Row(d) : {};
+		await Tracking.db.wealth.put(Object.assign({
+			slot: Math.floor(now / Tracking.WealthEvery) * Tracking.WealthEvery,
+			time: now,
+			fp: fp,
+			openFp: open.reduce((s, o) => s + o.fp, 0),
+			openSafeProfit: open.reduce((s, o) => s + (o.safe ? o.rw - o.fp : 0), 0),
+			openN: open.length,
+			openNSmall: small.length,
+			openFpSmall: small.reduce((s, o) => s + o.fp, 0),
+			openSafeProfitSmall: small.reduce((s, o) => s + (o.safe ? o.rw - o.fp : 0), 0),
+			openSafeN: open.filter(o => o.safe).length,
+			openSafeNSmall: small.filter(o => o.safe).length,
+			openSafeFp: open.reduce((s, o) => s + (o.safe ? o.fp : 0), 0),
+			openSafeFpSmall: small.reduce((s, o) => s + (o.safe ? o.fp : 0), 0)
+		}, spent));
 	},
 
 

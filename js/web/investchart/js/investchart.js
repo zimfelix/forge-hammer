@@ -3,85 +3,90 @@
  * Licensed under AGPL - See LICENSE.md for full license details.
  *
  * Fork module: charts of the statistics tab (investstats). Two sources:
- *  - bookings: finished investments with their time, so the curves are exact from the first day on
- *  - daily:    one state per day (tied up FP, stock, expected profit), the last point is the current state
- * The curves are meant to show the development, not every booking: the recorded time is divided into a limited number of
- * steps that grow with it (hours, days, weeks, months). Every point is a real value, only the line between is rounded.
+ *  - bookings: finished investments with their time
+ *  - states:   free FP, running investments and their safe profit, one per half hour (before 19.12.2026 one per day), the
+ *              last point is the current state. net = all three together = Σ of the top bar
+ * Every value has a level at any time. "Total" draws these levels on a limited number of steps that grow with the recorded
+ * time (hours, days, weeks, months), "day" / "week" draw how much the level has changed in each of them. All panels share
+ * the same times, so the line under the mouse shows the same moment everywhere.
  * Values of different kinds never share an axis (totals that only grow would flatten the stock): every kind gets a panel
- * of its own, side by side, or everything is shown in percent of its own highest value ("relative").
+ * of its own, side by side.
  */
 
 let InvestChart = {
 
-	// fixed colour per value, order checked for colour blindness on the dark box
+	// fixed colour per value, order checked for colour blindness on the dark box (also used by gblevels)
 	Colors: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
 	Rest: '#8f8a85',
-	// the order of the figures above the chart, color = fixed place in Colors
+	// the order of the figures above the chart, color = fixed place in Colors, sized = can be split by stake size,
+	// panel = drawn and switched together with that value, hidden = no figure, long = the figure has the name in full, rate = the total is drawn as what was added
+	// in each step (bars)
 	Metrics: {
-		fp: { unit: 'fp', kind: 'flow', color: 1 },
-		profit: { unit: 'fp', kind: 'flow', color: 0 },
-		percent: { unit: 'pct', kind: 'pct', color: 5 },
-		stock: { unit: 'fp', kind: 'state', color: 4, daily: true, field: 'fp' },
-		rw: { unit: 'fp', kind: 'flow', color: 2 },
-		openFp: { unit: 'fp', kind: 'state', color: 3, daily: true },
-		openSafeProfit: { unit: 'fp', kind: 'state', color: 6, daily: true },
-		n: { unit: 'n', kind: 'n', color: 7 }
+		// now, same as in the top bar: one panel with free, running and safe profit on top of each other = Σ
+		net: { kind: 'bank', color: 4, state: true },
+		openFp: { kind: 'bank', panel: 'net', color: 3, state: true, sized: true, long: true },
+		openSafeProfit: { kind: 'bank', panel: 'net', color: 6, state: true, sized: true, signed: true, long: true },
+		free: { kind: 'bank', panel: 'net', color: 2, state: true, hidden: true },
+		// made so far: finished investments and the running ones with a safe place. All three (with count) count the same investments
+		profit: { kind: 'flow', color: 0, sized: true, signed: true },
+		percent: { kind: 'pct', color: 5, sized: true, signed: true },
+		// everything ever spent (fpspent)
+		spent: { kind: 'spent', color: 2, state: true, rate: true },
+		// only on the button and in its view (ShowRatio)
+		count: { kind: 'count', color: 1, sized: true, hidden: true }
 	},
-	// steps of the running total: the first one that needs no more than MaxSteps points
+	// values that add up finished and safe investments: [part of the recorded state, part of InvestStats.Sum]
+	Made: { profit: ['openSafeProfit', 'profit'], count: ['openSafeN', 'n'] },
+	Kinds: ['bank', 'flow', 'pct', 'spent'],
+	// fan: stake sizes up to ... FP, the small ones are lighter
+	Bands: [{ max: 10, name: '1–10', color: '#9bb8de' }, { max: 100, name: '–100', range: '11–100', color: '#659dd8' }, { max: 500, name: '–500', range: '101–500', color: '#337fd3' }, { max: Infinity, name: '> 500', color: '#215ea2' }],
+	Modes: ['sum', 'day', 'week'],
+	// steps of the total: the first one that needs no more than MaxSteps points
 	Steps: [[1, 'hour'], [2, 'hour'], [4, 'hour'], [8, 'hour'], [1, 'day'], [2, 'day'], [4, 'day'], [1, 'week'], [2, 'week'], [1, 'month'], [2, 'month'], [3, 'month']],
 	MaxSteps: 30,
-	// the curves per day / week are an average over this many of them
-	Average: { day: 7, week: 4 },
-	Kinds: ['flow', 'pct', 'state', 'n'],
-	Modes: ['sum', 'day', 'week'],
-	Splits: ['none', 'size', 'gb', 'player'],
-	Top: 5,
+	// more days / weeks than this are a line, the bars would be too thin
+	MaxBars: 45,
+	// the return is always the one of the last days, a single finished investment says nothing yet
+	ReturnDays: 7,
+	ReturnMin: 2,
+	// Recorded completely since then. Everything older is partly reconstructed or estimated (Estimate, bookings with est) and the
+	// return is smoothed (Smooth). It is drawn like recorded data on purpose, see dev/docs/investstats.md.
+	LiveSince: +new Date(2026, 11, 18, 22),
+	SmoothTime: 12 * 3600000,
 
 	Charts: [],
-	// colour slot per group, so a group keeps its colour when others come and go
-	Slots: {},
-	Hidden: new Set(),
+	// recorded states, loaded with every refresh
+	Rows: [],
+	// data of the drawn chart and the point under the mouse
+	Data: null,
+	Active: null,
 	Observer: null,
+	// view of the button: { chart, points, active }, pinned = stays open until the next click
+	Open: null,
+	Pinned: false,
+	OpenTimer: null,
+	OpenDelay: 500,
+	CloseDelay: 250,
+	Timer: null,
 
 
-	Defaults: { metrics: ['fp', 'profit', 'percent', 'stock'], mode: 'sum', split: 'none', splitMetric: 'profit', relative: false, arc: true, design: 2 },
+	Defaults: { metrics: ['net', 'profit', 'percent', 'spent'], mode: 'sum', arc: true, design: 8 },
 
 
 	Color: (metric) => InvestChart.Colors[InvestChart.Metrics[metric].color],
 	Label: (metric) => FH.t('Boxes.InvestChart.Metric.' + metric),
-	Text: (value, unit) => value === null ? '–' : unit === 'n' ? InvestStats.Num(value) : InvestStats.Signed(value).replace(unit === 'fp' ? /^\+/ : /^$/, '') + (unit === 'pct' ? '%' : ' FP'),
+	// pale: the chosen stake size does not apply to this value
+	Pale: (metric, s) => s.size >= 0 && !InvestChart.Metrics[metric].sized,
 
 
 	/**
-	 * Groups of the split: the biggest ones by absolute value, everything else together.
+	 * A level or, with change, the difference to the day / week before (return: percentage points).
 	 */
-	Groups: (list, split, metric) => {
-		let groups = {};
-		for (let o of list) {
-			let g = InvestStats.GroupOf(o, split);
-			(groups[g.key] = groups[g.key] || { key: split + '|' + g.key, name: g.name, size: g.size, list: [] }).list.push(o);
-		}
-		let all = Object.values(groups);
-		if (split === 'size') return all.sort((a, b) => a.size - b.size).map(g => Object.assign(g, { color: InvestChart.Colors[g.size] }));
-
-		all.sort((a, b) => Math.abs(InvestStats.Sum(b.list)[metric]) - Math.abs(InvestStats.Sum(a.list)[metric]));
-		let top = all.slice(0, InvestChart.Top), rest = all.slice(InvestChart.Top), used = new Set();
-		for (let g of top) {
-			let slot = InvestChart.Slots[g.key];
-			if (slot === undefined || used.has(slot)) delete InvestChart.Slots[g.key];
-			else used.add(slot);
-		}
-		for (let g of top) {
-			if (InvestChart.Slots[g.key] === undefined) {
-				let slot = 0;
-				while (used.has(slot)) slot++;
-				used.add(slot);
-				InvestChart.Slots[g.key] = slot;
-			}
-			g.color = InvestChart.Colors[InvestChart.Slots[g.key]];
-		}
-		if (rest.length) top.push({ key: split + '|rest', name: FH.t('Boxes.InvestChart.Rest') + ' (' + rest.length + ')', color: InvestChart.Rest, list: rest.flatMap(g => g.list) });
-		return top;
+	Text: (value, metric, change) => {
+		if (value === null || value === undefined) return '–';
+		if (metric === 'percent') return InvestStats.Signed(value) + (change ? ' ' + FH.t('Boxes.InvestChart.Points') : '%');
+		if (change || InvestChart.Metrics[metric].signed) return InvestStats.Signed(value);
+		return (metric === 'spent' ? '≥ ' : '') + InvestStats.Num(value);
 	},
 
 
@@ -92,144 +97,364 @@ let InvestChart = {
 
 
 	/**
-	 * Points in time of the chart. Running total: ends of the steps and now; otherwise every day / week without a gap.
+	 * Start of the chosen period, whole days / weeks if those are shown.
+	 */
+	From: (s) => {
+		let from = s.days ? Date.now() - s.days * InvestStats.Day : 0;
+		return from && s.chart.mode !== 'sum' ? InvestChart.Bucket(from, s.chart.mode) : from;
+	},
+
+
+	/**
+	 * Points in time of the chart: { xs, ends, days }. Total: ends of the steps and now; otherwise the start of every day / week
+	 * without a gap. ends = until when a point counts.
 	 */
 	Axis: (start, mode) => {
 		let now = Date.now(), xs = [];
 		if (mode !== 'sum') {
 			for (let m = moment(InvestChart.Bucket(start, mode)); +m <= now; m.add(1, mode)) xs.push(+m);
-			return { xs: xs, days: true };
+			return { xs: xs, ends: xs.map((x, i) => (xs[i + 1] ?? now + 1) - 1), days: true };
 		}
 		let length = ([n, unit]) => +moment.duration(n, unit),
 			step = InvestChart.Steps.find(x => (now - start) / length(x) <= InvestChart.MaxSteps) || InvestChart.Steps.at(-1),
 			m = moment(start).startOf(step[1] === 'week' ? 'isoWeek' : step[1]);
 		xs.push(start);
-		while (+m.add(step[0], step[1]) < now) xs.push(+m);
+		while (+m.add(step[0], step[1]) < now) if (+m > start) xs.push(+m);
 		// a tiny last step would look like a kink
 		if (xs.length > 2 && now - xs.at(-1) < length(step) * 0.3) xs.pop();
 		xs.push(now);
-		return { xs: xs, days: step[1] !== 'hour' };
+		return { xs: xs, ends: xs, days: step[1] !== 'hour' };
 	},
 
 
-	Value: (s, metric, days = 1) => metric === 'percent' ? (s.fp ? (s.rw - s.fp) / s.fp * 100 : null) : (metric === 'profit' ? s.rw - s.fp : s[metric]) / days,
+	/**
+	 * Return of the investments finished in the last days before a time and of the safe ones at that time ({ n, fp, profit }),
+	 * null with too few of them.
+	 */
+	Recent: (list, time, safe) => {
+		let s = InvestChart.RecentSum(list, time), fp = s.fp + safe.fp;
+		return s.n + safe.n < InvestChart.ReturnMin || !fp ? null : (s.profit + safe.profit) / fp * 100;
+	},
+
+	/**
+	 * Return in the reconstructed time (before LiveSince) as a calm curve: invested FP and profit are averaged over the time around
+	 * each point, then divided, so many FP count more than a few. Close to LiveSince the time gets shorter, from there on only
+	 * real values are drawn, like in all other curves.
+	 */
+	Smooth: (list, states, size) => {
+		let parts = states.map(r => {
+				let safe = InvestChart.Safe(r, size), done = InvestChart.RecentSum(list, r.time);
+				return safe && done.n + safe.n >= InvestChart.ReturnMin ? { time: r.time, fp: done.fp + safe.fp, profit: done.profit + safe.profit } : null;
+			}).filter(p => p?.fp),
+			// between two states in proportion to the time
+			at = time => {
+				let i = parts.findLastIndex(p => p.time <= time), a = parts[Math.max(i, 0)], b = parts[i + 1] || a,
+					part = b.time > a.time ? Math.min(Math.max((time - a.time) / (b.time - a.time), 0), 1) : 0;
+				return [a.fp + (b.fp - a.fp) * part, a.profit + (b.profit - a.profit) * part];
+			};
+		return time => {
+			if (!parts.length) return null;
+			let width = Math.min(InvestChart.SmoothTime, Math.max(InvestChart.LiveSince - time, 0) / 2.5), fp = 0, profit = 0;
+			for (let k = -2.5; k <= 2.5; k += 0.25) {
+				let weight = Math.exp(-k * k / 2), [a, b] = at(time + k * width);
+				fp += a * weight;
+				profit += b * weight;
+			}
+			return profit / fp * 100;
+		};
+	},
+
+
+	RecentSum: (list, time) => InvestStats.Sum(list.filter(o => o.date <= time && o.date > time - InvestChart.ReturnDays * InvestStats.Day)),
 
 
 	/**
-	 * Values of one booking metric on the axis: { values, exact }. The curve per day / week is the average of the last ones
-	 * (return: profit by stake of all of them), exact = the value of the day / week itself.
+	 * Safe investments of a state or of this moment: { n, fp, profit }, null if they were not recorded.
 	 */
-	BookingValues: (list, metric, xs, mode) => {
-		let add = (s, o) => { s.n += o.n ?? 1; s.fp += o.fp; s.rw += o.rw; return s; },
-			empty = () => ({ n: 0, fp: 0, rw: 0 }),
-			one = o => ({ n: 1, fp: o.fp, rw: o.rw });
-		if (mode !== 'sum') {
-			let sums = {};
-			for (let o of list) add(sums[InvestChart.Bucket(o.date, mode)] ||= empty(), one(o));
-			let exact = xs.map(x => InvestChart.Value(sums[x] || empty(), metric));
-			return { exact: exact, values: xs.map((x, i) => {
-				let last = xs.slice(Math.max(0, i - InvestChart.Average[mode] + 1), i + 1);
-				return InvestChart.Value(last.reduce((s, y) => sums[y] ? add(s, sums[y]) : s, empty()), metric, last.length);
-			}) };
+	Safe: (row, size) => {
+		let [n, fp, profit] = ['openSafeN', 'openSafeFp', 'openSafeProfit'].map(key => InvestChart.StateOf(row, key, size));
+		return n === null || fp === null || profit === null ? null : { n: n, fp: fp, profit: profit };
+	},
+
+
+	/**
+	 * Recorded states, oldest first: one per half hour, before the first of them one per day.
+	 */
+	States: async (d, all) => {
+		if (typeof Tracking === 'undefined' || !Tracking.db) return [];
+		let wealth = await Tracking.db.wealth.toArray(), from = wealth[0]?.time ?? Infinity;
+		let rows = (await Tracking.db.daily.toArray()).filter(r => r.time < from).concat(wealth)
+			.map(r => Object.assign({}, r, { free: r.fp, net: typeof r.fp === 'number' ? r.fp + r.openFp + r.openSafeProfit : null }));
+		if (typeof FPSpent !== 'undefined') rows = FPSpent.Fill(rows, d, all);
+		return InvestChart.Estimate(rows.sort((a, b) => a.time - b.time), all);
+	},
+
+
+	/**
+	 * States from before all parts were recorded (number and FP of the safe ones, part of the small stakes): the missing ones are
+	 * estimated with the shares of the next complete state, going back in time, so they run as smooth as the known total.
+	 * What was made so far (finished + safe) is split on its own: it must never be higher than later (made = [small, big]).
+	 * guess = the estimated parts. Only for the chart, never stored.
+	 */
+	Estimate: (rows, all) => {
+		let sizes = [0, 1].map(size => InvestStats.OfSize(all, size)),
+			isNum = v => typeof v === 'number',
+			clamp = (v, min, max) => Math.round(Math.max(Math.min(Math.max(v, min), max), 0));
+		for (let [key, part] of [['openFp'], ['openSafeProfit', 'profit'], ['openSafeN', 'n'], ['openSafeFp']]) {
+			let small = key + 'Small', full = r => isNum(r[key]) && isNum(r[small]),
+				ref = rows.findLast(r => full(r) && r.openFp), next = [Infinity, Infinity];
+			if (!ref) continue;
+			for (let i = rows.length - 1; i >= 0; i--) {
+				let r = rows[i], known = full(r),
+					done = part ? sizes.map(list => InvestStats.Sum(list.filter(o => (o.date || 0) <= r.time))[part]) : [0, 0];
+				if (known && r.openFp) ref = r;
+				if (!known) {
+					r.guess = r.guess || {};
+					if (!isNum(r[key])) {
+						r[key] = clamp((r.openFp || 0) * ref[key] / ref.openFp, 0, next[0] + next[1] - done[0] - done[1]);
+						r.guess[key] = true;
+					}
+					r[small] = clamp(ref[key] ? r[key] * ref[small] / ref[key] : 0, 0, r[key]);
+					r.guess[small] = true;
+				}
+				if (!part) continue;
+				let made = known ? r[small] : clamp(r[small], done[1] + r[key] - next[1], Math.min(r[key], next[0] - done[0]));
+				next = [done[0] + made, done[1] + r[key] - made].map((v, n) => known ? v : Math.min(v, next[n]));
+				if (!known) (r.made = r.made || {})[part] = next;
+			}
 		}
-		let sorted = list.slice().sort((a, b) => a.date - b.date), s = empty(), i = 0;
-		return { values: xs.map(x => {
-			while (i < sorted.length && sorted[i].date <= x) add(s, one(sorted[i++]));
-			return InvestChart.Value(s, metric);
-		}) };
+		return rows;
 	},
 
 
 	/**
-	 * State per day: a point only where one was recorded, the line connects them. known = last state for the tooltip.
+	 * Loads the states, before the figures and the chart are drawn.
 	 */
-	DailyValues: (daily, field, xs, mode, current) => {
-		let rows = daily.filter(r => typeof r[field] === 'number').map(r => ({ time: r.time, value: r[field] }));
-		if (typeof current === 'number') rows.push({ time: Date.now(), value: current });
-		let last = null, known = [],
-			values = xs.map((x, i) => {
-				let from = mode === 'sum' ? (i ? xs[i - 1] : -Infinity) : x - 1,
-					to = mode === 'sum' ? (i === xs.length - 1 ? Infinity : x) : (xs[i + 1] ?? Infinity) - 1,
-					hit = rows.filter(r => r.time > from && r.time <= to).pop();
-				if (hit) last = hit.value;
-				known.push(last);
-				return hit ? hit.value : null;
-			});
-		return { values: values, known: known };
+	Load: async (d, all) => {
+		try { InvestChart.Rows = await InvestChart.States(d, all); }
+		catch (e) { console.warn('[InvestChart]', e); }
+	},
+
+
+	/**
+	 * Made in a state or at this moment (time): profit or number of the finished and the safe investments together. So it grows
+	 * as soon as a place is safe and stays the same when that investment is finished. null if it was not recorded.
+	 */
+	MadeOf: (row, metric, size, list, time = row.time) => {
+		let [state, part] = InvestChart.Made[metric], safe = InvestChart.StateOf(row, state, size);
+		if (size >= 0 && row.made?.[part]) return row.made[part][size];
+		return safe === null ? null : InvestStats.Sum(list.filter(o => (o.date || 0) <= time))[part] + safe;
+	},
+
+
+	/**
+	 * What had been made before the chosen period.
+	 */
+	MadeBefore: (metric, size, list, from) => {
+		let row = from ? InvestChart.Rows.findLast(r => r.time <= from) : null;
+		return row ? InvestChart.MadeOf(row, metric, size, list, from) || 0 : 0;
+	},
+
+
+	/**
+	 * All values of this moment.
+	 */
+	Now: (list, d, s) => {
+		let open = Object.values(d.open), current = InvestChart.Current(open, s.size), from = InvestChart.From(s);
+		for (let m in InvestChart.Made) current[m] = InvestChart.MadeOf(InvestChart.Current(open, s.size), m, -1, list(m), Date.now()) - InvestChart.MadeBefore(m, s.size, list(m), from);
+		current.percent = InvestChart.Recent(list('percent'), Date.now(), InvestChart.Safe(current, -1));
+		return current;
+	},
+
+
+	/**
+	 * How many investments a value is made of at a time: finished (return: in the last days) and safe, safe = number at that time.
+	 */
+	CountText: (metric, list, from, time, safe, unsafe) => FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Counted'), {
+		done: InvestStats.Num((metric === 'percent' ? InvestChart.RecentSum(list, time) : InvestStats.Sum(list.filter(o => (o.date || 0) >= from && (o.date || 0) <= time))).n),
+		safe: InvestStats.Num(safe)
+	// not part of the value, so not with a plus
+	}) + (unsafe === null ? '' : ' · ' + FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Unsafe'), { n: InvestStats.Num(unsafe) })),
+
+
+	/**
+	 * Value of a recorded state, null if it was not recorded. Only the part up to the first limit is stored by stake size,
+	 * the bigger ones are the rest.
+	 */
+	StateOf: (row, metric, size) => {
+		let all = row[metric] ?? null;
+		if (size < 0 || metric in InvestChart.Metrics && !InvestChart.Metrics[metric].sized || all === null) return all;
+		let small = row[metric + 'Small'];
+		return typeof small !== 'number' ? null : size === 0 ? small : all - small;
 	},
 
 
 	/**
 	 * States of this moment, for the figures and the last point of the curves.
 	 */
-	Current: (open) => {
-		let stock = typeof StrategyPoints !== 'undefined' ? Number(StrategyPoints.AvailableFP) : NaN;
+	Current: (open, size) => {
+		let stock = typeof StrategyPoints !== 'undefined' ? Number(StrategyPoints.AvailableFP) : NaN,
+			sums = list => ({ fp: InvestStats.Sum(list).fp, n: InvestStats.Sum(list).n, safe: InvestStats.Sum(list.filter(o => o.safe)) }),
+			all = sums(open), chosen = sums(InvestStats.OfSize(open, size));
 		return {
-			openFp: InvestStats.Sum(open).fp,
-			openSafeProfit: InvestStats.Sum(open.filter(o => o.safe)).profit,
-			stock: isFinite(stock) ? stock : null
+			openFp: chosen.fp, openN: chosen.n, free: isFinite(stock) ? stock : null, openSafeProfit: chosen.safe.profit, openSafeN: chosen.safe.n, openSafeFp: chosen.safe.fp,
+			net: isFinite(stock) ? stock + all.fp + all.safe.profit : null,
+			spent: typeof FPSpent !== 'undefined' && FPSpent.Now ? FPSpent.Now.total : null
 		};
 	},
 
 
-	Series: (all, daily, d, s, c) => {
-		let split = c.split !== 'none',
-			// a split by size compares the sizes, so the size filter must not apply
-			list = InvestStats.Filter(all, s, split && c.split === 'size').filter(o => o.date),
-			from = s.days ? Date.now() - s.days * InvestStats.Day : 0,
-			start = Math.max(from, list.reduce((t, o) => Math.min(t, o.date), d.since || Date.now()));
-		// states from before the period are not part of it
-		daily = daily.filter(r => r.time >= start).sort((a, b) => a.time - b.time);
-		let metrics = split ? [c.splitMetric] : c.metrics,
-			{ xs, days } = InvestChart.Axis(start, c.mode),
-			current = InvestChart.Current(Object.values(d.open)),
-			series;
-		if (split) {
-			series = InvestChart.Groups(list, c.split, c.splitMetric).map(g => ({
-				key: g.key, name: g.name, color: g.color, unit: InvestChart.Metrics[c.splitMetric].unit, kind: InvestChart.Metrics[c.splitMetric].kind,
-				total: InvestStats.Sum(g.list)[c.splitMetric], ...InvestChart.BookingValues(g.list, c.splitMetric, xs, c.mode)
-			}));
+	/**
+	 * One value on the axis: { values, levels, rate }, levels = the level at each point, values = what is drawn.
+	 * Total of a state: a point only where one was recorded, the line connects them.
+	 */
+	Values: (metric, axis, s, list, states, current) => {
+		let mode = s.chart.mode, size = s.size, index = time => rows.findLastIndex(r => r.time <= time);
+		// finished and safe are only added up at the times of the states, in between they would not belong together
+		let from = InvestChart.From(s), made = InvestChart.Made[metric] ? InvestChart.MadeBefore(metric, size, list, from) : 0,
+			value = r => {
+				if (metric === 'percent') {
+					let safe = InvestChart.Safe(r, size);
+					return safe && InvestChart.Recent(list, r.time, safe);
+				}
+				if (!InvestChart.Made[metric]) return InvestChart.StateOf(r, metric, size);
+				let value = InvestChart.MadeOf(r, metric, size, list);
+				return value === null ? null : r.time < from ? 0 : value - made;
+			},
+			rows = states.map(r => ({ time: r.time, value: value(r) }));
+		// return: with too few investments at the beginning the first known one counts
+		if (metric === 'percent') {
+			let first = rows.findIndex(r => r.value !== null);
+			for (let i = 0; i < first; i++) rows[i].value = rows[first].value;
 		}
-		else {
-			series = metrics.map(m => {
-				let def = InvestChart.Metrics[m];
-				return {
-					key: m, name: InvestChart.Label(m), color: InvestChart.Color(m), unit: def.unit, kind: def.kind, daily: !!def.daily,
-					...(def.daily ? InvestChart.DailyValues(daily, def.field || m, xs, c.mode, current[m]) : InvestChart.BookingValues(list, m, xs, c.mode))
-				};
+		rows = rows.filter(r => typeof r.value === 'number');
+		if (current !== null) rows.push({ time: axis.ends.at(-1), value: current });
+		let old = metric === 'percent' && mode === 'sum' ? InvestChart.Smooth(list, states, size) : null,
+			// until the first live state
+			isOld = time => !!old && (rows[index(time)]?.time ?? 0) < InvestChart.LiveSince,
+			level = time => isOld(time) ? old(time) : rows[index(time)]?.value ?? null,
+			levels = axis.ends.map(level),
+			isNew = i => !rows.length || !i || isOld(axis.ends[i]) || index(axis.ends[i]) !== index(axis.ends[i - 1]);
+		if (mode === 'sum' && InvestChart.Metrics[metric].rate) return {
+			levels: levels, rate: true,
+			values: levels.map((v, i) => i && v !== null && levels[i - 1] !== null && v > levels[i - 1] ? v - levels[i - 1] : null)
+		};
+		if (mode === 'sum') return { levels: levels, values: levels.map((v, i) => isNew(i) ? v : null) };
+		// the first recorded state is where the changes begin
+		let before = level(axis.xs[0] - 1) ?? rows[0]?.value ?? null;
+		return { levels: levels, values: levels.map((v, i) => {
+			let last = i ? levels[i - 1] ?? (rows.length ? before : null) : before;
+			return v === null || last === null || !isNew(i) ? null : v - last;
+		}) };
+	},
+
+
+	/**
+	 * Layers of the first panel, from the bottom. Free FP have no stake size; changes: only the sum, if it is known.
+	 */
+	Layers: (s) => s.size >= 0 ? ['openFp', 'openSafeProfit'] : s.chart.mode === 'sum' ? ['openFp', 'openSafeProfit', 'free'] : ['net'],
+
+
+	/**
+	 * Where a curve is drawn: the layers of the first panel stand on each other.
+	 */
+	Stack: (series) => {
+		let drawn = series[0].levels.map((x, i) => series.some(v => v.values[i] !== null)), sum = drawn.map(() => 0);
+		for (let x of series) {
+			sum = sum.map((v, i) => v + (x.levels[i] ?? 0));
+			x.drawn = sum.map((v, i) => drawn[i] ? v : null);
+		}
+	},
+
+
+	Series: (all, states, d, s) => {
+		let c = s.chart, from = InvestChart.From(s),
+			dated = all.filter(o => o.date),
+			list = m => InvestStats.OfSize(dated, s.size),
+			// the same start everywhere and for every stake size, so the curves can be compared
+			start = Math.max(from, Math.min(d.since || Date.now(), ...dated.map(o => o.date), ...states.map(r => r.time))),
+			axis = InvestChart.Axis(start, c.mode),
+			current = InvestChart.Now(list, d, s),
+			one = m => ({
+				key: m, name: InvestChart.Label(m), color: InvestChart.Color(m), kind: InvestChart.Metrics[m].kind, pale: InvestChart.Pale(m, s),
+				...InvestChart.Values(m, axis, s, list(m), states, current[m] ?? null)
 			});
-		}
-		return { xs: xs, days: days, series: series, empty: !list.length && !series.some(x => x.daily && x.values.some(v => v !== null)) };
+		return {
+			axis: axis, mode: c.mode,
+			// the investments behind a value at each point, for the tooltip
+			counted: (m, i) => {
+				let time = axis.ends[i], last = i === axis.ends.length - 1,
+					row = last ? InvestChart.Current(Object.values(d.open), s.size) : states.findLast(r => r.time <= time),
+					// the current ones are already of the chosen size
+					part = key => row ? InvestChart.StateOf(row, key, last ? -1 : s.size) : null, safe = part('openSafeN') || 0, open = part('openN');
+				return InvestChart.CountText(m, list(m), from, time, safe, open === null ? null : open - safe);
+			},
+			series: c.metrics.flatMap(m => m === 'net' ? InvestChart.Layers(s) : m).map(one),
+			fan: InvestChart.Fan(list('profit'), d, s),
+			ratio: () => InvestChart.Ratio(list('profit'), states, current, start, s)
+		};
+	},
+
+
+	/**
+	 * What came back per stake size: { name, range, color, n, done, safe, fp, rw }. The same investments as in the profit: finished ones
+	 * (of the chosen period) and the running ones with a safe place.
+	 */
+	Fan: (list, d, s) => {
+		let from = InvestChart.From(s), done = list.filter(o => (o.date || 0) >= from),
+			safe = InvestStats.OfSize(Object.values(d.open).filter(o => o.safe), s.size),
+			of = (list, i) => InvestStats.Sum(list.filter(o => InvestChart.Bands.findIndex(x => o.fp / (o.c || 1) <= x.max) === i));
+		return InvestChart.Bands.map((x, i) => {
+			let a = of(done, i), b = of(safe, i);
+			return { name: x.name, range: x.range || x.name, color: x.color, n: a.n + b.n, done: a.n, safe: b.n, fp: a.fp + b.fp, rw: a.rw + b.rw };
+		}).filter(x => x.n);
+	},
+
+
+	/**
+	 * Profit over the number of investments, always as a total: [{ x, y }] from 0 to now, at most about 16 points.
+	 */
+	Ratio: (list, states, current, start, s) => {
+		let total = { ...s, chart: { ...s.chart, mode: 'sum' } }, axis = InvestChart.Axis(start, 'sum'),
+			[n, profit] = ['count', 'profit'].map(m => InvestChart.Values(m, axis, total, list, states, current[m] ?? null).levels),
+			end = { x: n.at(-1), y: profit.at(-1) }, points = [{ x: 0, y: 0 }];
+		if (!(end.x > 0)) return [];
+		n.forEach((x, i) => {
+			if (x !== null && profit[i] !== null && x - points.at(-1).x >= end.x / 16 && end.x - x >= end.x / 32) points.push({ x: x, y: profit[i] });
+		});
+		return points.concat(end);
 	},
 
 
 	/**
 	 * Buttons of the chart, they continue the row with the filters.
 	 */
-	Controls: (c) => {
-		let t = key => FH.t('Boxes.InvestChart.' + key),
-			group = (attr, values, active, label, title) => `<span class="btn-group"${title ? ` title="${FH.HTML.Tooltip(title)}"` : ''}>${values.map(v => `<button class="btn btn-slim${v === active ? ' btn-active' : ''}" data-chart-${attr}="${v}">${label(v)}</button>`).join('')}</span>`,
-			toggle = (attr, key) => `<button class="btn btn-slim${c[attr] ? ' btn-active' : ''}" data-chart-toggle="${attr}" title="${FH.HTML.Tooltip(t(key + 'Desc'))}">${t(key)}</button>`;
-		return group('mode', InvestChart.Modes, c.mode, v => t('Mode.' + v))
-			+ group('split', InvestChart.Splits, c.split, v => v === 'none' ? '–' : t('Split.' + v), t('SplitDesc'))
-			+ `<span>${toggle('relative', 'Relative')}${toggle('arc', 'Arc')}</span>`;
+	Controls: (all, d, s) => {
+		let t = key => FH.t('Boxes.InvestChart.' + key), c = s.chart, count = InvestChart.Now(() => InvestStats.OfSize(all, s.size), d, s).count;
+		return `<span class="btn-group" title="${FH.HTML.Tooltip(t('ModeDesc'))}">${InvestChart.Modes.map(v => `<button class="btn btn-slim${v === c.mode ? ' btn-active' : ''}" data-chart-mode="${v}">${t('Mode.' + v)}</button>`).join('')}</span>
+			<button class="btn btn-slim${c.arc ? ' btn-active' : ''}" data-chart-arc title="${FH.HTML.Tooltip(t('ArcDesc'))}">${t('Arc')}</button>
+			<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned ? ' btn-active' : ''}" data-chart-ratio style="--line:${InvestChart.Color('count')}">${InvestChart.Label('count')} <b>${InvestChart.Text(count, 'count')}</b></button>`;
 	},
 
 
 	/**
-	 * Figures above the chart: total, legend and switch in one. Comparing: choice of the value, the legend is below.
+	 * Figures above the chart: current value, legend and switch in one.
 	 */
-	Html: (c, sum, open) => {
-		let split = c.split !== 'none',
-			now = Object.assign({}, sum, InvestChart.Current(open)),
-			text = m => now[m] === null ? '–' : InvestChart.Metrics[m].unit === 'pct' ? InvestStats.Signed(now[m]) + '%' : /profit/i.test(m) ? InvestStats.Signed(now[m]) : InvestStats.Num(now[m]),
-			figures = Object.keys(InvestChart.Metrics).filter(m => !split || !InvestChart.Metrics[m].daily).map(m => {
-				let on = split ? c.splitMetric === m : c.metrics.includes(m);
-				return `<span class="is-figure clickable${on ? ' on' : ''}" data-chart-metric="${m}" style="--line:${split ? 'var(--text-highlight)' : InvestChart.Color(m)}"${InvestChart.Metrics[m].daily ? ` title="${FH.HTML.Tooltip(FH.t('Boxes.InvestChart.DailyDesc'))}"` : ''}><small>${InvestChart.Label(m)}</small><b>${text(m)}</b></span>`;
-			}).join('');
-		return `<div class="is-figures">${figures}</div>
-			${split ? '<div class="is-legend" id="invest-chart-legend"></div>' : ''}
-			<div id="invest-chart"></div>`;
+	Html: (all, d, s) => {
+		let from = InvestChart.From(s),
+			list = m => InvestStats.OfSize(all, s.size),
+			now = InvestChart.Now(list, d, s),
+			open = InvestChart.Current(Object.values(d.open), s.size),
+			counted = m => InvestChart.CountText(m, list(m), from, Date.now(), open.openSafeN, open.openN - open.openSafeN),
+			title = m => {
+				if (m === 'spent' && typeof FPSpent !== 'undefined') return FPSpent.Title();
+				let text = FH.t('Boxes.InvestChart.Desc.' + m);
+				return InvestChart.Made[m] || m === 'percent' ? text + '\n\n' + counted(m) : text;
+			};
+		return `<div class="is-figures">${Object.keys(InvestChart.Metrics).filter(m => !InvestChart.Metrics[m].hidden).map(m => {
+			let classes = (s.chart.metrics.includes(InvestChart.Metrics[m].panel ?? m) ? ' on' : '') + (InvestChart.Pale(m, s) ? ' is-pale' : '') + (m === 'profit' || m === 'spent' ? ' is-done' : '');
+			return `<span class="is-figure clickable${classes}" data-chart-metric="${m}" style="--line:${InvestChart.Color(m)}" title="${FH.HTML.escapeHtml(title(m))}"><small>${InvestChart.Metrics[m].long ? FH.t('Boxes.InvestChart.Figure.' + m) : InvestChart.Label(m)}</small><b>${InvestChart.Text(now[m], m)}</b></span>`;
+		}).join('')}</div><div id="invest-chart"></div>`;
 	},
 
 
@@ -238,22 +463,185 @@ let InvestChart = {
 	 * box scrolls. In a narrow box they are below each other.
 	 */
 	Fit: () => {
-		let body = $('#InvestmentBody')[0], box = $('#invest-chart')[0], $panels = $('#invest-chart .is-panel > div');
+		let body = $('#InvestmentBody')[0], box = $('#invest-chart')[0], $panels = $('#invest-chart').find('.is-panel > div, .is-fan > div');
 		if (!body || !box?.offsetWidth || !$panels.length) return;
 		let row = box.offsetWidth >= 600;
-		box.style.gridTemplateColumns = row && $panels.length > 1 ? `minmax(0, ${$panels.length > 2 ? 1.6 : 1.3}fr) repeat(${$panels.length - 1}, minmax(0, 1fr))` : 'minmax(0, 1fr)';
+		box.style.gridTemplateColumns = row && $panels.length > 1 ? `repeat(${$panels.length}, minmax(0, 1fr))` : 'minmax(0, 1fr)';
 		let free = Math.floor(body.clientHeight - (box.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop) - 4);
 		$panels.css('height', Math.max(105, row ? free : Math.floor(free / $panels.length)) + 'px');
+		InvestChart.DrawFan();
 	},
 
 
-	// names only with several panels, a single one is explained by the figures above
-	PanelHtml: (series, named) => `<div class="is-panel">${named ? `<span>${series.map(x => `<i style="background:${x.color}"></i>${FH.HTML.escapeHtml(x.name)}`).join(' ')}</span>` : ''}<div><canvas></canvas></div></div>`,
+	/**
+	 * Names of the values in the line above the plot; with the mouse over a chart their values at that time.
+	 */
+	Heads: () => {
+		let i = InvestChart.Active, data = InvestChart.Data;
+		$('#invest-chart .is-panel').each((n, panel) => {
+			let series = InvestChart.Charts[n].investSeries;
+			$(panel).children('span').html(series.map(x => `<i style="background:${x.color}"></i>${i === null ? FH.HTML.escapeHtml(x.name)
+				: `<b>${x.rate ? InvestChart.Text(x.values[i] ?? 0, x.key, true) : InvestChart.Text(data.mode === 'sum' ? x.levels[i] : x.values[i], x.key, data.mode !== 'sum')}</b>`}`).join(' '));
+		});
+	},
+
+
+	/**
+	 * Same time in all panels, details next to the mouse. index = null: mouse is gone
+	 */
+	Hover: (index, panel) => {
+		if (!InvestChart.Data || index === null && InvestChart.Active === null) return;
+		InvestChart.Active = index;
+		InvestChart.Heads();
+		for (let chart of InvestChart.Charts) chart.draw();
+		let $tip = $('#invest-chart .is-tip').toggle(index !== null);
+		if (index === null) return;
+
+		let { axis, mode, counted } = InvestChart.Data, n = $(panel).index('#invest-chart .is-panel'), chart = InvestChart.Charts[n], series = chart.investSeries,
+			x = axis.xs[index],
+			time = InvestChart.TimeText(index),
+			lines = series.map(v => `<i style="background:${v.color}"></i>${FH.HTML.escapeHtml(v.name)}: ` + (mode === 'sum' && !v.rate ? `<b>${InvestChart.Text(v.levels[index], v.key)}</b>`
+				: `<b>${InvestChart.Text(v.values[index] ?? (v.rate ? 0 : null), v.key, true)}</b> → ${InvestChart.Text(v.levels[index], v.key)}`));
+		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.levels[index] ?? 0), 0))}</b>`);
+		for (let v of series) if (InvestChart.Made[v.key] || v.key === 'percent') lines.push(counted(v.key, index));
+		$tip.html([`<strong>${time}</strong>`].concat(lines).join('<br>'));
+
+		InvestChart.PlaceTip($tip, panel, chart.scales.x.getPixelForValue(x));
+	},
+
+
+	/**
+	 * Beside the line, inside of the box, and not on top of the names and values.
+	 */
+	PlaceTip: ($tip, panel, x) => {
+		let box = $('#invest-chart')[0], at = panel.offsetLeft + x, width = $tip.outerWidth();
+		$tip.css({ left: Math.max(4, at + 10 + width > box.clientWidth ? at - 10 - width : at + 10), top: panel.offsetTop + 20 });
+	},
+
+
+	/**
+	 * Bands from the invested FP (left) to the reward (right), both sides have the same scale and stand on the same line as the
+	 * curves beside it, so the part that rises is the profit. The values are spread evenly like the ones of an axis, the mark
+	 * next to them has the colour of the band.
+	 */
+	DrawFan: () => {
+		let box = $('#invest-chart .is-fan > div')[0], fan = InvestChart.Data?.fan;
+		if (!box || !fan) return;
+		let w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], gap = 2, left = 38, right = w - 38,
+			// same height as the plot of the other panels
+			top = near?.chartArea?.top ?? 15, bottom = h - (near?.chartArea ? near.height - near.chartArea.bottom : 15), zero = Math.round(bottom) - 0.5,
+			sum = key => fan.reduce((n, x) => n + x[key], 0),
+			scale = (bottom - top - gap * fan.length) / Math.max(sum('fp'), sum('rw'), 1),
+			column = key => {
+				let y = bottom - gap * fan.length - sum(key) * scale;
+				return fan.map(x => {
+					let from = y, size = x[key] * scale;
+					y += size + gap;
+					return [from, from + Math.max(size, 1)].map(v => v.toFixed(1));
+				});
+			},
+			a = column('fp'), b = column('rw'), mid = (left + right) / 2,
+			text = (x, y, value, anchor) => `<text x="${x}" y="${y.toFixed(1)}" text-anchor="${anchor}">${value}</text>`,
+			mark = (x, y, color) => `<line x1="${x}" x2="${x + 5}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="2"/>`;
+		box.innerHTML = `<svg width="${w}" height="${h}">` + fan.map((x, i) => {
+			let [a0, a1] = a[i], [b0, b1] = b[i], y = top + (bottom - top) * (i + 0.5) / fan.length;
+			return `<path data-band="${i}" fill="${x.color}" d="M${left},${a0} C${mid},${a0} ${mid},${b0} ${right},${b0} L${right},${b1} C${mid},${b1} ${mid},${a1} ${left},${a1}Z"/>`
+				+ mark(left - 9, y, x.color) + text(left - 12, y + 3, InvestChart.Short(Math.round(x.fp), 1), 'end')
+				+ mark(right + 4, y, x.color) + text(right + 12, y + 3, InvestChart.Short(Math.round(x.rw), 1), 'start');
+		}).join('') + `<line x1="${left}" x2="${right}" y1="${zero}" y2="${zero}" stroke="rgba(255,255,255,0.2)"/>`
+			+ text(left, bottom + 11, FH.t('Boxes.InvestChart.Fan.In'), 'start') + text(right, bottom + 11, FH.t('Boxes.InvestChart.Fan.Out'), 'end') + '</svg>';
+	},
+
+
+	HoverFan: (index, panel, x) => {
+		InvestChart.Hover(null);
+		let band = InvestChart.Data?.fan[index], $tip = $('#invest-chart .is-tip').toggle(!!band);
+		if (!band) return;
+		let profit = band.rw - band.fp;
+		$tip.html([`<strong>${FH.HTML.escapeHtml(band.range)} FP</strong>`,
+			`${InvestStats.Num(band.fp)} → <b>${InvestStats.Num(band.rw)}</b>`,
+			`${InvestChart.Label('profit')}: <b>${InvestStats.Signed(profit)}</b>${band.fp ? ` (${InvestStats.Signed(profit / band.fp * 100)}%)` : ''}`,
+			FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Counted'), { done: InvestStats.Num(band.done), safe: InvestStats.Num(band.safe) })].join('<br>'));
+		InvestChart.PlaceTip($tip, panel, x);
+	},
+
+
+	TimeText: (index) => {
+		let { axis, mode } = InvestChart.Data, x = axis.xs[index];
+		// the points are the ends of the steps: midnight belongs to the day before
+		return mode === 'sum' ? moment(x - (axis.days && index ? 1 : 0)).format(axis.days ? 'DD.MM.YYYY' : 'DD.MM.YYYY HH:mm')
+			: moment(x).format('DD.MM.YYYY') + (mode === 'week' ? ' – ' + moment(axis.ends[index]).format('DD.MM.YYYY') : '');
+	},
+
+
+	/**
+	 * Small box below the button: profit over the number of investments. Straight = every investment earns the same, bent
+	 * upwards = the new ones earn more than the old ones.
+	 */
+	ShowRatio: () => {
+		clearTimeout(InvestChart.OpenTimer);
+		let button = $('#invest-stats [data-chart-ratio]')[0], points = InvestChart.Data?.ratio();
+		if (InvestChart.Open || !button || !points?.length) return;
+		let $stats = $('#invest-stats'), $view = $('<div class="is-ratio"><span></span><div><canvas></canvas></div></div>').appendTo($stats),
+			body = $('#InvestmentBody')[0].getBoundingClientRect(), stats = $stats[0].getBoundingClientRect(), at = button.getBoundingClientRect(),
+			size = Math.max(120, Math.min(180, body.bottom - at.bottom - 10));
+		$view.css({ width: size, height: size, top: at.bottom - stats.top + 4, left: Math.max(4, Math.min(at.left - stats.left, stats.width - size - 4)) });
+		InvestChart.Open = { points: points, active: null };
+		InvestChart.Open.chart = new Chart($view.find('canvas')[0], InvestChart.RatioConfig(points));
+		InvestChart.RatioHead();
+	},
+
+
+	HideRatio: () => {
+		clearTimeout(InvestChart.OpenTimer);
+		InvestChart.Open?.chart.destroy();
+		InvestChart.Open = null;
+		$('#invest-stats .is-ratio').remove();
+	},
+
+
+	/**
+	 * Name and average profit per investment, with the mouse over the curve the values of that point.
+	 */
+	RatioHead: () => {
+		let { points, active, chart } = InvestChart.Open, p = points[active ?? points.length - 1], each = p.x ? InvestStats.Num(p.y / p.x) : '–';
+		$('#invest-stats .is-ratio > span').attr('title', FH.t('Boxes.InvestChart.Desc.ratio'))
+			.html(`<i style="background:${InvestChart.Color('count')}"></i>` + (active === null ? `${FH.HTML.escapeHtml(InvestChart.Label('ratio'))} <b>ø ${each}</b>`
+				: `${InvestStats.Num(p.x)} → <b>${InvestStats.Signed(p.y)}</b> (ø ${each})`));
+		chart.draw();
+	},
+
+
+	RatioConfig: (points) => {
+		let ink = 'rgba(216,207,196,0.75)', end = points.at(-1), color = InvestChart.Color('count'),
+			axis = { beginAtZero: true, bounds: 'data', border: { display: false }, afterBuildTicks: InvestChart.ValueTicks },
+			ticks = { color: ink, font: { size: 9 }, autoSkip: false, maxRotation: 0, callback: v => InvestChart.Short(v) };
+		return {
+			type: 'line',
+			data: { datasets: [
+				{ data: points, borderColor: color, borderWidth: 2, cubicInterpolationMode: 'monotone', clip: 8, pointBackgroundColor: color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5,
+					pointRadius: ctx => ctx.dataIndex === (InvestChart.Open?.active ?? points.length - 1) ? 4 : 0 },
+				// all investments as good as the average
+				{ data: [{ x: 0, y: 0 }, end], borderColor: 'rgba(216,207,196,0.45)', borderWidth: 1, borderDash: [2, 3], pointRadius: 0 }
+			] },
+			options: {
+				animation: false, responsive: true, maintainAspectRatio: false, events: [],
+				layout: { padding: { top: 6, right: 8 } },
+				plugins: { legend: { display: false }, tooltip: { enabled: false } },
+				scales: {
+					x: { type: 'linear', ...axis, ticks: { ...ticks, padding: 2 }, grid: { display: false, drawTicks: false } },
+					y: { ...axis, ticks: ticks, grid: { drawTicks: false, color: ctx => ctx.tick.value === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.055)' } }
+				}
+			}
+		};
+	},
 
 
 	Destroy: () => {
+		InvestChart.HideRatio();
 		for (let chart of InvestChart.Charts) chart.destroy();
 		InvestChart.Charts = [];
+		InvestChart.Data = InvestChart.Active = null;
 	},
 
 
@@ -261,32 +649,31 @@ let InvestChart = {
 	 * @param id render id of the tab, a newer rendering cancels this one
 	 */
 	Draw: async (all, d, s, id) => {
-		let c = s.chart, daily = [];
-		try {
-			await FH.helper.loadChartJS();
-			if (typeof Tracking !== 'undefined' && Tracking.db) daily = await Tracking.db.daily.toArray();
-		}
+		try { await FH.helper.loadChartJS(); }
 		catch (e) { console.warn('[InvestChart]', e); }
 		let $box = $('#invest-chart');
 		if (id !== InvestStats.RenderId || !$box.length || typeof Chart === 'undefined') return;
 
-		let data = InvestChart.Series(all, daily, d, s, c);
-		if (data.empty) {
-			$box.html(`<p class="text-center">${FH.t('Boxes.InvestStats.Empty')}</p>`);
-			return;
-		}
-
-		if (c.split !== 'none') {
-			$('#invest-chart-legend').html(data.series.map(x => `<span class="is-line clickable${InvestChart.Hidden.has(x.key) ? '' : ' on'}" data-chart-line="${FH.HTML.escapeHtml(x.key)}"><i style="background:${x.color}"></i><span title="${FH.HTML.escapeHtml(x.name)}">${FH.HTML.escapeHtml(x.name)}</span> <b>${InvestChart.Text(x.total, x.unit).replace(' FP', '')}</b></span>`).join(''));
-			data.series = data.series.filter(x => !InvestChart.Hidden.has(x.key));
-		}
-
-		let panels = c.relative ? [data.series] : InvestChart.Kinds.map(k => data.series.filter(x => x.kind === k)).filter(p => p.length);
-		for (let p of panels) $box.append(InvestChart.PanelHtml(p, panels.length > 1));
+		let data = InvestChart.Data = InvestChart.Series(all, InvestChart.Rows, d, s),
+			panels = InvestChart.Kinds.map(k => data.series.filter(x => x.kind === k)).filter(p => p.length),
+			// the names in the first panel need the whole line, so the Arc marks have their labels above the profit
+			labels = Math.max(0, panels.findIndex(p => p[0].kind === 'flow'));
+		$box.html(panels.map(p => `<div class="is-panel${p[0].pale ? ' is-pale' : ''}"><span></span><div><canvas></canvas></div></div>`
+			// where the profit comes from, switched together with it
+			+ (p[0].kind === 'flow' ? `<div class="is-fan"><span title="${FH.HTML.escapeHtml(FH.t('Boxes.InvestChart.Desc.fan') + (s.days ? '\n' + FH.t('Boxes.InvestChart.Desc.fanDays') : ''))}">${FH.t('Boxes.InvestChart.Metric.fan')}</span><div></div></div>` : '')).join('') + '<div class="is-tip"></div>');
 		InvestChart.Fit();
+		if (data.mode === 'sum' && panels[0]?.[0].kind === 'bank') InvestChart.Stack(panels[0]);
 		panels.forEach((p, i) => {
-			InvestChart.Charts.push(new Chart($box.find('canvas')[i], InvestChart.Config(data, p, c.relative ? 'rel' : p[0].unit, c, d.boosts || [], i === 0, panels.length > 1)));
+			let chart = new Chart($box.find('canvas')[i], InvestChart.Config(data.axis, p, s.chart, d.boosts || [], i === labels));
+			chart.investSeries = p;
+			InvestChart.Charts.push(chart);
 		});
+		// now the height of the plots is known
+		InvestChart.DrawFan();
+		InvestChart.Heads();
+		// the names take room from the labels of the Arc marks
+		InvestChart.Charts[labels]?.draw();
+		if (InvestChart.Pinned) InvestChart.ShowRatio();
 	},
 
 
@@ -304,11 +691,10 @@ let InvestChart = {
 	/**
 	 * Three or four round values including 0, the curve uses the whole height (the built-in ones waste up to half of it).
 	 */
-	ValueTicks: (axis, whole) => {
+	ValueTicks: (axis) => {
 		let raw = (axis.max - axis.min) / 3.5,
 			power = 10 ** Math.floor(Math.log10(raw)),
 			step = [1, 2, 2.5, 5, 10].map(n => n * power).find(n => n >= raw) || raw;
-		if (whole) step = Math.max(1, Math.round(step));
 		axis.ticks = [];
 		for (let i = Math.ceil(axis.min / step); i * step <= axis.max; i++) axis.ticks.push({ value: +(i * step).toPrecision(12) });
 	},
@@ -326,66 +712,50 @@ let InvestChart = {
 	},
 
 
-	Short: (v) => Math.abs(v) >= 1000 ? (v / 1000).toLocaleString(FH.t('Local'), { maximumFractionDigits: 1 }) + 'k' : v.toLocaleString(FH.t('Local')),
+	Short: (v, digits = 2) => Math.abs(v) >= 1000 ? (v / 1000).toLocaleString(FH.t('Local'), { maximumFractionDigits: digits }) + 'k' : v.toLocaleString(FH.t('Local')),
 
 
-	// first = with the labels of the Arc marks, named = the names of the values stand above the plot
-	Config: ({ xs, days }, series, unit, c, boosts, first, named) => {
+	// labels = with the labels of the Arc marks
+	Config: ({ xs, days }, series, c, boosts, labels) => {
 		let sum = c.mode === 'sum',
+			// never more than MaxSteps, so the bars of a total do not get thinner and thinner
+			rate = sum && series[0].rate,
+			bars = rate || !sum && xs.length <= InvestChart.MaxBars,
 			ink = 'rgba(216,207,196,0.75)',
-			point = values => xs.map((x, i) => ({ x: x, y: values[i] })),
-			datasets = series.map(x => {
-				let max = unit === 'rel' ? Math.max(...x.values.map(v => Math.abs(v || 0))) || 1 : 100,
-					scale = v => v === null || unit !== 'rel' ? v : v / max * 100,
-					few = x.values.filter(v => v !== null).length < 3;
+			stack = sum && series[0].kind === 'bank',
+			start = xs[0],
+			datasets = series.map((x, n) => {
+				let data = xs.map((t, i) => ({ x: t, y: (x.drawn ?? x.values)[i] }));
+				if (bars) return { type: 'bar', data: data, backgroundColor: ctx => x.color + (InvestChart.Active === null || ctx.dataIndex === InvestChart.Active ? 'ff' : 'b0'), borderRadius: 2, barThickness: rate ? 'flex' : undefined, maxBarThickness: 16, categoryPercentage: 0.8, barPercentage: 0.9 };
+				if (stack) return {
+					type: 'line', data: data, borderColor: '#2d2825', borderWidth: 1, cubicInterpolationMode: 'monotone', spanGaps: true,
+					backgroundColor: x.color + 'c8', fill: n ? '-1' : 'origin', pointRadius: 0
+				};
+				let few = x.values.filter(v => v !== null).length < 3;
 				return {
-					type: 'line', label: x.name, series: x, data: point(x.values.map(scale)),
+					type: 'line', data: data,
 					borderColor: x.color, borderWidth: 2, borderCapStyle: 'round', borderJoinStyle: 'round',
 					// monotone: rounded, but never above or below the real values
 					cubicInterpolationMode: 'monotone', spanGaps: true,
-					backgroundColor: InvestChart.Fill(x.color, series.length > 1 ? '38' : '66'), fill: series.length <= 3 ? 'origin' : false,
+					backgroundColor: InvestChart.Fill(x.color, series.length > 1 ? '38' : '66'), fill: 'origin',
 					// only the current end is marked
 					pointRadius: ctx => few && ctx.raw?.y !== null || ctx.dataIndex === xs.length - 1 ? 3.5 : 0,
-					pointHoverRadius: 4.5, pointHitRadius: 0, pointBackgroundColor: x.color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5, clip: 8
+					pointBackgroundColor: x.color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5, clip: 8
 				};
 			});
-		// the days themselves, pale behind the average; only for a single value, else it gets restless
-		if (series.length === 1 && series[0].exact && xs.length <= 120 && unit !== 'rel') {
-			datasets.push({ type: 'bar', label: '', bars: true, data: point(series[0].exact), backgroundColor: series[0].color + '40', borderRadius: 3, maxBarThickness: 14, order: 1 });
-		}
 		return {
 			data: { datasets: datasets },
 			options: {
-				animation: false, responsive: true, maintainAspectRatio: false,
+				// the mouse is handled for all panels together (Hover)
+				animation: false, responsive: true, maintainAspectRatio: false, events: [],
 				layout: { padding: { top: 15, right: 10 } },
-				interaction: { mode: 'index', intersect: false },
-				plugins: {
-					legend: { display: false },
-					tooltip: {
-						filter: item => !item.dataset.bars && (item.raw.y !== null || item.dataset.series.known?.[item.dataIndex] != null),
-						backgroundColor: 'rgba(20,16,14,0.94)', borderColor: 'rgba(255,255,255,0.15)', borderWidth: 1, padding: 8, cornerRadius: 6,
-						usePointStyle: true, boxWidth: 7, boxHeight: 7, boxPadding: 4,
-						callbacks: {
-							// the points are the ends of the steps: midnight belongs to the day before
-							title: items => !items.length ? '' : sum
-								? moment(xs[items[0].dataIndex] - (days && items[0].dataIndex ? 1 : 0)).format(days ? 'DD.MM.YYYY' : 'DD.MM.YYYY HH:mm')
-								: moment(xs[items[0].dataIndex]).format(c.mode === 'week' ? '[≥] DD.MM.YYYY' : 'DD.MM.YYYY'),
-							labelColor: item => ({ borderColor: item.dataset.borderColor, backgroundColor: item.dataset.borderColor }),
-							labelPointStyle: () => ({ pointStyle: 'circle', rotation: 0 }),
-							label: item => {
-								let x = item.dataset.series, i = item.dataIndex, text = v => InvestChart.Text(v, x.unit);
-								if (!x.exact) return `${x.name}: ${text(x.values[i] ?? x.known?.[i] ?? null)}`;
-								return `${x.name}: ${text(x.exact[i])} (ø ${FH.helper.str.Replacer(FH.t('Boxes.InvestStats.Days'), { n: InvestChart.Average[c.mode] * (c.mode === 'week' ? 7 : 1) })}: ${text(x.values[i])})`;
-							}
-						}
-					}
-				},
+				plugins: { legend: { display: false }, tooltip: { enabled: false } },
 				scales: {
 					x: {
-						type: 'time', min: xs[0], max: xs[xs.length - 1], offset: !sum,
+						type: 'time', min: start, max: xs[xs.length - 1], offset: bars,
 						afterBuildTicks: InvestChart.TimeTicks,
-						ticks: { color: ink, font: { size: 11 }, maxRotation: 0, autoSkip: false, callback: v => moment(v).format(xs.at(-1) - xs[0] > 300 * InvestStats.Day ? 'MM.YY' : xs.at(-1) - xs[0] > 3 * InvestStats.Day ? 'DD.MM.' : 'HH:mm') },
-						grid: { display: false }, border: { display: false }
+						ticks: { color: ink, font: { size: 9 }, padding: 2, maxRotation: 0, autoSkip: false, callback: v => moment(v).format(xs.at(-1) - start > 300 * InvestStats.Day ? 'MM.YY' : days || xs.at(-1) - start > 3 * InvestStats.Day ? 'DD.MM.' : 'HH:mm') },
+						grid: { display: false, drawTicks: false }, border: { display: false }
 					},
 					y: {
 						afterDataLimits: axis => {
@@ -393,26 +763,43 @@ let InvestChart = {
 							axis.max += room;
 							if (axis.min < 0) axis.min -= room;
 						},
-						afterBuildTicks: axis => InvestChart.ValueTicks(axis, unit === 'n'),
+						afterBuildTicks: InvestChart.ValueTicks,
 						beginAtZero: true, bounds: 'data', border: { display: false },
-						ticks: { color: ink, font: { size: 11 }, autoSkip: false, callback: v => InvestChart.Short(v) + (unit === 'pct' || unit === 'rel' ? '%' : '') },
+						ticks: { color: ink, font: { size: 9 }, autoSkip: false, callback: v => InvestChart.Short(v) + (series[0].key === 'percent' ? '%' : '') },
 						grid: { drawTicks: false, color: ctx => ctx.tick.value === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.055)' }
 					}
 				}
 			},
-			plugins: [InvestChart.Crosshair].concat(c.arc ? [InvestChart.ArcMarks(xs, boosts, c.mode, first, named)] : [])
+			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(c.arc ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
 		};
 	},
 
 
-	Crosshair: {
+	/**
+	 * Line at the time under the mouse, with a dot on every curve that has a value there.
+	 */
+	Crosshair: (xs, series) => ({
 		id: 'investCrosshair',
-		beforeDatasetsDraw: (chart) => {
-			let point = chart.tooltip?.getActiveElements()[0]?.element;
-			if (!point) return;
-			InvestChart.VLine(chart, point.x, 'rgba(255,255,255,0.3)', []);
+		afterDatasetsDraw: (chart) => {
+			let i = InvestChart.Active;
+			if (i === null) return;
+			let x = chart.scales.x.getPixelForValue(xs[i]), ctx = chart.ctx;
+			InvestChart.VLine(chart, x, 'rgba(255,255,255,0.4)', []);
+			for (let v of series) {
+				let y = (v.drawn ?? v.values)[i];
+				if (y === null) continue;
+				ctx.save();
+				ctx.beginPath();
+				ctx.arc(x, chart.scales.y.getPixelForValue(y), 4, 0, 2 * Math.PI);
+				ctx.fillStyle = v.color;
+				ctx.strokeStyle = '#2a2522';
+				ctx.lineWidth = 1.5;
+				ctx.fill();
+				ctx.stroke();
+				ctx.restore();
+			}
 		}
-	},
+	}),
 
 
 	VLine: (chart, x, color, dash) => {
@@ -431,7 +818,7 @@ let InvestChart = {
 	/**
 	 * Vertical marks where the own Arc bonus has changed; marks close to each other share the label of the last one.
 	 */
-	ArcMarks: (xs, boosts, mode, labels, named) => ({
+	ArcMarks: (xs, boosts, mode, labels) => ({
 		id: 'investArc',
 		afterDatasetsDraw: (chart) => {
 			let marks = boosts.slice(1).filter((b, i) => b.c !== boosts[i].c).map(b => ({
@@ -445,9 +832,10 @@ let InvestChart = {
 				ctx.save();
 				ctx.fillStyle = '#ffb539';
 				ctx.font = '10px sans-serif';
-				ctx.textAlign = m.x > chart.chartArea.right - 60 ? 'right' : 'left';
+				let right = m.x > chart.chartArea.right - 60;
+				ctx.textAlign = right ? 'right' : 'left';
 				// the names of the values sit at the left end
-				ctx.fillText(m.text, Math.max(m.x, named ? chart.canvas.parentNode.previousElementSibling.offsetWidth + 14 : 0), chart.chartArea.top - 4);
+				ctx.fillText(m.text, Math.max(m.x, chart.canvas.parentNode.previousElementSibling.offsetWidth + 10 + (right ? ctx.measureText(m.text).width : 0)), chart.chartArea.top - 4);
 				ctx.restore();
 			});
 		}
@@ -458,30 +846,63 @@ let InvestChart = {
 
 
 	Bind: ($box) => {
+		// new states while the chart is open
+		clearInterval(InvestChart.Timer);
+		InvestChart.Timer = setInterval(() => {
+			if ($('#invest-chart').is(':visible') && !$('#invest-stats:hover').length) InvestStats.Refresh();
+		}, 60000);
 		InvestChart.Observer?.disconnect();
 		InvestChart.Observer = new ResizeObserver(() => InvestChart.Fit());
 		InvestChart.Observer.observe($('#InvestmentBody')[0]);
 		InvestChart.Observer.observe($box[0]);
 		$box.on('click', '[data-chart-mode]', function () { InvestChart.Set({ mode: this.dataset.chartMode }); })
-			.on('click', '[data-chart-split]', function () {
-				InvestChart.Hidden.clear();
-				InvestChart.Set({ split: this.dataset.chartSplit });
-			})
-			.on('click', '[data-chart-toggle]', function () {
-				let key = this.dataset.chartToggle;
-				InvestChart.Set({ [key]: !InvestStats.Load().chart[key] });
-			})
+			.on('click', '[data-chart-arc]', () => InvestChart.Set({ arc: !InvestStats.Load().chart.arc }))
 			.on('click', '[data-chart-metric]', function () {
-				let m = this.dataset.chartMetric, c = InvestStats.Load().chart;
-				if (c.split !== 'none') return InvestChart.Set({ splitMetric: m });
-				let metrics = c.metrics.includes(m) ? c.metrics.filter(x => x !== m) : c.metrics.concat(m);
+				let m = InvestChart.Metrics[this.dataset.chartMetric].panel ?? this.dataset.chartMetric, c = InvestStats.Load().chart,
+					metrics = c.metrics.includes(m) ? c.metrics.filter(x => x !== m) : c.metrics.concat(m);
 				// at least one value stays
 				if (metrics.length) InvestChart.Set({ metrics: Object.keys(InvestChart.Metrics).filter(x => metrics.includes(x)) });
 			})
-			.on('click', '[data-chart-line]', function () {
-				let key = this.dataset.chartLine;
-				if (!InvestChart.Hidden.delete(key)) InvestChart.Hidden.add(key);
-				InvestStats.Refresh();
-			});
+			.on('mousemove', '.is-panel', function (e) {
+				let chart = InvestChart.Charts[$(this).index('#invest-chart .is-panel')], xs = InvestChart.Data?.axis.xs;
+				if (!chart || !xs) return;
+				let time = chart.scales.x.getValueForPixel(e.clientX - chart.canvas.getBoundingClientRect().left),
+					near = xs.reduce((best, x, i) => Math.abs(x - time) < Math.abs(xs[best] - time) ? i : best, 0);
+				InvestChart.Hover(near, this);
+			})
+			.on('mouseleave', '#invest-chart', () => InvestChart.Hover(null))
+			.on('click', '[data-chart-ratio]', function () {
+				InvestChart.Pinned = !InvestChart.Pinned;
+				$(this).toggleClass('btn-active', InvestChart.Pinned);
+				InvestChart[InvestChart.Pinned ? 'ShowRatio' : 'HideRatio']();
+			})
+			// a short stay on the button opens the view, it stays while the mouse is on one of the two
+			.on('mouseenter', '[data-chart-ratio]', () => {
+				clearTimeout(InvestChart.OpenTimer);
+				InvestChart.OpenTimer = setTimeout(InvestChart.ShowRatio, InvestChart.OpenDelay);
+			})
+			.on('mouseenter', '.is-ratio', () => clearTimeout(InvestChart.OpenTimer))
+			.on('mouseleave', '[data-chart-ratio], .is-ratio', () => {
+				clearTimeout(InvestChart.OpenTimer);
+				if (!InvestChart.Pinned) InvestChart.OpenTimer = setTimeout(InvestChart.HideRatio, InvestChart.CloseDelay);
+			})
+			.on('mousemove', '.is-ratio', (e) => {
+				let open = InvestChart.Open;
+				if (!open) return;
+				let n = open.chart.scales.x.getValueForPixel(e.clientX - open.chart.canvas.getBoundingClientRect().left);
+				open.active = open.points.reduce((best, p, i) => Math.abs(p.x - n) < Math.abs(open.points[best].x - n) ? i : best, 0);
+				open.chart.update('none');
+				InvestChart.RatioHead();
+			})
+			.on('mouseleave', '.is-ratio', () => {
+				if (!InvestChart.Open) return;
+				InvestChart.Open.active = null;
+				InvestChart.Open.chart.update('none');
+				InvestChart.RatioHead();
+			})
+			.on('mousemove', '.is-fan', function (e) {
+				InvestChart.HoverFan(e.target.dataset?.band ?? -1, this, e.clientX - this.getBoundingClientRect().left);
+			})
+			.on('mouseleave', '.is-fan', function () { InvestChart.HoverFan(-1, this); });
 	}
 };

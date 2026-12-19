@@ -255,8 +255,24 @@
 }
 
 #FriendsCompassBody .fc-page-pending {
-	padding-left: 6px;
+	position: relative;
+	flex-wrap: wrap;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding-left: 23px;
 	border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* beside the dots, so further lines start below the first dot */
+#FriendsCompassBody .fc-page-pending .fc-label {
+	position: absolute;
+	top: 0;
+	left: 6px;
+	line-height: 1;
+}
+
+#FriendsCompassBody .fc-page-pending .fc-dot {
+	flex-shrink: 0;
 }
 
 /* unknown: not decided yet, moves down in working mode */
