@@ -73,7 +73,12 @@ let InvestChart = {
 	Observer: null,
 	// view of the button: { chart, points, active }, pinned = stays open until the next click
 	Open: null,
+	// the small view that stays open: 'ratio', a key of OwnViews or false
 	Pinned: false,
+	// own points and battles (tracking, table own), blueprints (bookings) and goods (stats), oldest first, one value per row
+	Own: [],
+	// small views beside "Invests": own points, won battles, blueprints and goods over time
+	OwnViews: { score: { color: 4 }, battles: { color: 7 }, bp: { color: 6 }, goods: { color: 3 } },
 	OpenTimer: null,
 	OpenDelay: 500,
 	CloseDelay: 250,
@@ -245,6 +250,73 @@ let InvestChart = {
 	Load: async (d, all) => {
 		try { InvestChart.Rows = await InvestChart.States(d, all); }
 		catch (e) { console.warn('[InvestChart]', e); }
+		let own = [];
+		try { own = typeof Tracking !== 'undefined' && Tracking.db ? await Tracking.db.own.orderBy('slot').toArray() : []; }
+		catch (e) { console.warn('[InvestChart]', e); }
+		let goods = [];
+		try { goods = await InvestChart.Goods(); }
+		catch (e) { console.warn('[InvestChart]', e); }
+		InvestChart.Own = own.concat(InvestChart.BlueprintRows(all || []), goods).sort((a, b) => a.time - b.time);
+	},
+
+
+	/**
+	 * Blueprints won with finished investments, added up at the time of the booking: the number the booking knows (since
+	 * 19.12.2026), else BpEach per finished investment (the user, 19.12.2026), drawn the same.
+	 */
+	BpEach: 3,
+	BlueprintRows: (all) => {
+		let sum = 0;
+		return all.filter(o => o.date).sort((a, b) => a.date - b.date)
+			.map(o => ({ time: o.date, bp: sum += typeof o.bp === 'number' ? o.bp : InvestChart.BpEach * (o.c || 1), est: typeof o.bp === 'number' ? 0 : 1 }));
+	},
+
+
+	/**
+	 * All goods of the eras together, as the stats module records them (hourly, older days daily). Only what was recorded:
+	 * the user traded most of them in jumps at unknown times (19.12.2026), so nothing is reconstructed.
+	 */
+	Goods: async () => {
+		if (typeof IndexDB === 'undefined') return [];
+		await IndexDB.getDB();
+		let db = IndexDB.db,
+			ids = typeof Stats !== 'undefined' && Stats.goodsSubTypes?.length ? Stats.goodsSubTypes : (FH.Goods?.List || []).map(g => g.id);
+		if (!db || !ids.length) return [];
+		let hours = await db.statsTreasurePlayerH.orderBy('date').toArray(),
+			first = hours[0] ? +hours[0].date : Infinity,
+			// a day row is written over all day long: its amounts are those at the end of the day
+			end = r => +r.date + InvestStats.Day - 1,
+			days = (await db.statsTreasurePlayerD.orderBy('date').toArray()).filter(r => end(r) < first),
+			sum = r => ids.reduce((n, id) => n + (Number(r.resources?.[id]) || 0), 0);
+		let rows = days.map(r => ({ time: end(r), goods: sum(r) })).concat(hours.map(r => ({ time: +r.date, goods: sum(r) })));
+		return (await InvestChart.GoodsBefore(rows[0], ids)).concat(rows);
+	},
+
+
+	/**
+	 * Goods before the recording, only drawn, never stored (est). The user got them by trading in jumps (19.12.2026). The
+	 * events of the town hall know the trades others accepted (time, goods received and given), but not the own accepted
+	 * ones nor what was used up: counted backwards they end below 0. So they give the form only: from 0 at the start of
+	 * the reconstructed points (16.12.2026), every trade adds the goods received, scaled so the curve ends exactly at the
+	 * first recorded amount. Without trades in that time there is nothing to draw.
+	 */
+	GoodsBefore: async (first, ids) => {
+		let start = typeof Tracking !== 'undefined' && Tracking.OwnBefore?.[0]?.[0];
+		if (!first || !start || first.time <= start || typeof EventHandler === 'undefined' || !EventHandler.db) return [];
+		let goods = new Set(ids),
+			trades = (await EventHandler.db.Events.where('eventtype').equals('trade_accepted').toArray())
+				.map(e => ({ t: +e.date, n: goods.has(e.need?.good_id) ? Number(e.need.value) || 0 : 0 }))
+				.filter(e => e.n > 0 && e.t >= start && e.t < first.time).sort((a, b) => a.t - b.t),
+			total = trades.reduce((n, e) => n + e.n, 0);
+		if (!total) return [];
+		let rows = [{ time: start, goods: 0, est: 1 }], sum = 0;
+		for (let e of trades) {
+			// one row just before and one after, so each trade is a jump
+			rows.push({ time: e.t - 1, goods: Math.round(first.goods * sum / total), est: 1 });
+			sum += e.n;
+			rows.push({ time: e.t, goods: Math.round(first.goods * sum / total), est: 1 });
+		}
+		return rows;
 	},
 
 
@@ -470,7 +542,11 @@ let InvestChart = {
 		let t = key => FH.t('Boxes.InvestChart.' + key), c = s.chart, count = InvestChart.Now(() => InvestStats.OfSize(all, s.size), d, s).count;
 		return `<span class="btn-group" title="${FH.HTML.Tooltip(t('ModeDesc'))}">${InvestChart.Modes.map(v => `<button class="btn btn-slim${v === c.mode ? ' btn-active' : ''}" data-chart-mode="${v}">${t('Mode.' + v)}</button>`).join('')}</span>
 			<button class="btn btn-slim${c.arc ? ' btn-active' : ''}" data-chart-arc title="${FH.HTML.Tooltip(t('ArcDesc'))}">${t('Arc')}</button>
-			<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned ? ' btn-active' : ''}" data-chart-ratio style="--line:${InvestChart.Color('count')}">${InvestChart.Label('count')} <b>${InvestChart.Text(count, 'count')}</b></button>`;
+			<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === 'ratio' ? ' btn-active' : ''}" data-chart-ratio="ratio" style="--line:${InvestChart.Color('count')}">${InvestChart.Label('count')} <b>${InvestChart.Text(count, 'count')}</b></button>`
+			+ Object.keys(InvestChart.OwnViews).map(key => {
+				let last = InvestChart.Own.findLast(r => typeof r[key] === 'number');
+				return `<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === key ? ' btn-active' : ''}" data-chart-ratio="${key}" title="${FH.HTML.Tooltip(t('Desc.' + key))}" style="--line:${InvestChart.OwnColor(key)}">${t('Metric.' + key)} <b>${last ? InvestChart.OwnText(last[key]) : '–'}</b></button>`;
+			}).join('');
 	},
 
 
@@ -645,16 +721,18 @@ let InvestChart = {
 	 * Small box below the button: profit over the number of investments. Straight = every investment earns the same, bent
 	 * upwards = the new ones earn more than the old ones.
 	 */
-	ShowRatio: () => {
+	ShowRatio: (kind = 'ratio') => {
 		clearTimeout(InvestChart.OpenTimer);
-		let button = $('#invest-stats [data-chart-ratio]')[0], points = InvestChart.Data?.ratio();
-		if (InvestChart.Open || !button || !points?.length) return;
+		if (InvestChart.Open?.kind === kind) return;
+		InvestChart.HideRatio();
+		let button = $(`#invest-stats [data-chart-ratio="${kind}"]`)[0], points = kind === 'ratio' ? InvestChart.Data?.ratio() : InvestChart.OwnPoints(kind);
+		if (!button || !points?.length) return;
 		let $stats = $('#invest-stats'), $view = $('<div class="is-ratio"><span></span><div><canvas></canvas></div></div>').appendTo($stats),
 			body = $('#InvestmentBody')[0].getBoundingClientRect(), stats = $stats[0].getBoundingClientRect(), at = button.getBoundingClientRect(),
 			size = Math.max(120, Math.min(180, body.bottom - at.bottom - 10));
 		$view.css({ width: size, height: size, top: at.bottom - stats.top + 4, left: Math.max(4, Math.min(at.left - stats.left, stats.width - size - 4)) });
-		InvestChart.Open = { points: points, active: null };
-		InvestChart.Open.chart = new Chart($view.find('canvas')[0], InvestChart.RatioConfig(points));
+		InvestChart.Open = { points: points, active: null, kind: kind };
+		InvestChart.Open.chart = new Chart($view.find('canvas')[0], kind === 'ratio' ? InvestChart.RatioConfig(points) : InvestChart.OwnConfig(points, kind));
 		InvestChart.RatioHead();
 	},
 
@@ -671,6 +749,7 @@ let InvestChart = {
 	 * Name and average profit per investment, with the mouse over the curve the values of that point.
 	 */
 	RatioHead: () => {
+		if (InvestChart.Open.kind !== 'ratio') return InvestChart.OwnHead();
 		let { points, active, chart } = InvestChart.Open, p = points[active ?? points.length - 1], each = p.x ? InvestStats.Num(p.y / p.x) : '–';
 		$('#invest-stats .is-ratio > span').attr('title', FH.t('Boxes.InvestChart.Desc.ratio'))
 			.html(`<i style="background:${InvestChart.Color('count')}"></i>` + (active === null ? `${FH.HTML.escapeHtml(InvestChart.Label('ratio'))} <b>ø ${each}</b>`
@@ -698,6 +777,83 @@ let InvestChart = {
 				scales: {
 					x: { type: 'linear', ...axis, ticks: { ...ticks, padding: 2 }, grid: { display: false, drawTicks: false } },
 					y: { ...axis, ticks: ticks, grid: { drawTicks: false, color: ctx => ctx.tick.value === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.055)' } }
+				}
+			}
+		};
+	},
+
+
+	OwnColor: (key) => InvestChart.Colors[InvestChart.OwnViews[key].color],
+
+
+	// at most three digits: 1,2M, 950K, 210
+	OwnText: (v) => {
+		let a = Math.abs(v), local = FH.t('Local'), f = (n, d) => n.toLocaleString(local, { maximumFractionDigits: d });
+		return a >= 1e9 ? f(v / 1e9, a >= 1e10 ? 0 : 1) + 'B' : a >= 1e6 ? f(v / 1e6, a >= 1e7 ? 0 : 1) + 'M' : a >= 1e4 ? f(v / 1e3, 0) + 'K' : f(v, 0);
+	},
+
+
+	/**
+	 * Own points, battles, blueprints or goods over time: the rows themselves (not the time steps of the big curves), so a
+	 * jump stays a jump (19.12.2026: the user saw a straight line). From the value at the start of the period on, up to the
+	 * last row; more than MaxOwn rows keep the last row of each step. The time before the recording is reconstructed
+	 * (tracking, est, or Goods) and drawn the same.
+	 */
+	MaxOwn: 400,
+	OwnPoints: (key) => {
+		let rows = InvestChart.Own.filter(r => typeof r[key] === 'number'),
+			s = InvestStats.Load();
+		if (!rows.length) return [];
+		let start = Math.max(rows[0].time, s.days ? Date.now() - s.days * InvestStats.Day : 0),
+			before = rows.findLast(r => r.time <= start) || rows[0],
+			points = [{ x: start, y: before[key] }].concat(rows.filter(r => r.time > start).map(r => ({ x: r.time, y: r[key] })));
+		if (points.length > InvestChart.MaxOwn) {
+			let step = (points.at(-1).x - start) / InvestChart.MaxOwn, kept = new Map();
+			for (let p of points) kept.set(Math.floor((p.x - start) / step), p);
+			points = [points[0], ...[...kept.values()].filter(p => p !== points[0])];
+		}
+		return points;
+	},
+
+
+	OwnHead: () => {
+		let { points, active, chart, kind } = InvestChart.Open, p = points[active ?? points.length - 1],
+			first = points[0], growth = p.y - first.y, t = key => FH.t('Boxes.InvestChart.' + key);
+		$('#invest-stats .is-ratio > span').attr('title', t('Desc.' + kind))
+			.html(`<i style="background:${InvestChart.OwnColor(kind)}"></i>${FH.HTML.escapeHtml(t('Metric.' + kind))} <b>${InvestStats.Num(p.y)}</b>`
+				+ (active === null ? ` (${growth >= 0 ? '+' : ''}${InvestChart.OwnText(growth)})` : ` · ${moment(p.x).format('DD.MM. HH:mm')}`));
+		chart.draw();
+	},
+
+
+	OwnConfig: (points, kind) => {
+		let ink = 'rgba(216,207,196,0.75)', color = InvestChart.OwnColor(kind), days = points.at(-1).x - points[0].x > 3 * InvestStats.Day,
+			ticks = { color: ink, font: { size: 9 }, autoSkip: false, maxRotation: 0 };
+		return {
+			type: 'line',
+			data: { datasets: [{
+				// straight lines between the rows: a jump in 30 minutes must look like one
+				data: points, borderColor: color, borderWidth: 2, tension: 0, clip: 8,
+				backgroundColor: InvestChart.Fill(color, '50'), fill: 'origin',
+				pointBackgroundColor: color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5,
+				pointRadius: ctx => ctx.dataIndex === (InvestChart.Open?.active ?? points.length - 1) ? 4 : 0
+			}] },
+			options: {
+				animation: false, responsive: true, maintainAspectRatio: false, events: [],
+				layout: { padding: { top: 6, right: 8 } },
+				plugins: { legend: { display: false }, tooltip: { enabled: false } },
+				scales: {
+					x: { type: 'time', min: points[0].x, max: points.at(-1).x, border: { display: false }, afterBuildTicks: InvestChart.TimeTicks,
+						ticks: { ...ticks, padding: 2, callback: v => moment(v).format(days ? 'DD.MM.' : 'HH:mm') }, grid: { display: false, drawTicks: false } },
+					y: { bounds: 'data', border: { display: false }, afterBuildTicks: InvestChart.ValueTicks,
+						// fitted to the curve like the other ones, 0 does not have to be in it
+						afterDataLimits: axis => {
+							let room = (axis.max - axis.min) * InvestChart.Room || Math.abs(axis.max) * InvestChart.Room || 1;
+							axis.max += room;
+							axis.min -= room;
+						},
+						ticks: { ...ticks, callback: v => InvestChart.OwnText(v) },
+						grid: { drawTicks: false, color: 'rgba(255,255,255,0.055)' } }
 				}
 			}
 		};
@@ -750,7 +906,7 @@ let InvestChart = {
 		InvestChart.Heads();
 		// the names take room from the labels of the Arc marks
 		InvestChart.Charts[labels]?.draw();
-		if (InvestChart.Pinned) InvestChart.ShowRatio();
+		if (InvestChart.Pinned) InvestChart.ShowRatio(InvestChart.Pinned);
 	},
 
 
@@ -982,24 +1138,29 @@ let InvestChart = {
 			})
 			.on('mouseleave', '#invest-chart', () => InvestChart.Hover(null))
 			.on('click', '[data-chart-ratio]', function () {
-				InvestChart.Pinned = !InvestChart.Pinned;
-				$(this).toggleClass('btn-active', InvestChart.Pinned);
-				InvestChart[InvestChart.Pinned ? 'ShowRatio' : 'HideRatio']();
+				let kind = this.dataset.chartRatio;
+				InvestChart.Pinned = InvestChart.Pinned === kind ? false : kind;
+				$('#invest-stats [data-chart-ratio]').each((i, el) => el.classList.toggle('btn-active', el.dataset.chartRatio === InvestChart.Pinned));
+				if (InvestChart.Pinned) InvestChart.ShowRatio(kind);
+				else InvestChart.HideRatio();
 			})
 			// a short stay on the button opens the view, it stays while the mouse is on one of the two
-			.on('mouseenter', '[data-chart-ratio]', () => {
+			.on('mouseenter', '[data-chart-ratio]', function () {
+				let kind = this.dataset.chartRatio;
 				clearTimeout(InvestChart.OpenTimer);
-				InvestChart.OpenTimer = setTimeout(InvestChart.ShowRatio, InvestChart.OpenDelay);
+				InvestChart.OpenTimer = setTimeout(() => InvestChart.ShowRatio(kind), InvestChart.OpenDelay);
 			})
 			.on('mouseenter', '.is-ratio', () => clearTimeout(InvestChart.OpenTimer))
 			.on('mouseleave', '[data-chart-ratio], .is-ratio', () => {
 				clearTimeout(InvestChart.OpenTimer);
-				if (!InvestChart.Pinned) InvestChart.OpenTimer = setTimeout(InvestChart.HideRatio, InvestChart.CloseDelay);
+				// a pinned view comes back when another one was only looked at
+				InvestChart.OpenTimer = setTimeout(() => InvestChart.Pinned ? InvestChart.ShowRatio(InvestChart.Pinned) : InvestChart.HideRatio(), InvestChart.CloseDelay);
 			})
 			.on('mousemove', '.is-ratio', (e) => {
 				let open = InvestChart.Open;
 				if (!open) return;
 				let n = open.chart.scales.x.getValueForPixel(e.clientX - open.chart.canvas.getBoundingClientRect().left);
+				if (n === undefined || n === null) return;
 				open.active = open.points.reduce((best, p, i) => Math.abs(p.x - n) < Math.abs(open.points[best].x - n) ? i : best, 0);
 				open.chart.update('none');
 				InvestChart.RatioHead();

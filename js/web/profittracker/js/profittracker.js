@@ -39,6 +39,8 @@ let ProfitTracker = {
 	 * { since, open: { key: entry }, wait: [ entry ], done: [ entry ], places: { event: { r, t } }, boosts: [ { t, c, g } ], players: { id: { n, fp, rw } } }
 	 * entry = { k, p, fp, rw, b, g, t, safe, sure, e, n, l }: key player_entity_level, player, own FP, reward with Arc bonus, city entity id,
 	 * building name, level, b = reward without boost, g = gold tier, t = last seen. Booked ones also have a = boost used, d = date.
+	 * Since 19.12.2026 also r = own place and bb = blueprints of it without boost as last seen; booked: bp = blueprints with boost,
+	 * only if the final place is that place (a sure one always), else unknown. Collected for later, older ones have none.
 	 * places = final place and time of the level-up, boosts = own boost (copper, gold) since t. wait = levelled, final place unknown. done holds the last bookings only (older ones: tracking module), the sums are complete.
 	 */
 	Load: () => JSON.parse(FH.Storage.getItem(ProfitTracker.Key) || 'null'),
@@ -98,6 +100,10 @@ let ProfitTracker = {
 	IsSure: (fp, current, max) => fp >= max - current && fp * 2 >= max,
 
 
+	// blueprints of a place without boost, as the game sends them; null if not known
+	Blueprints: (reward, isGold) => typeof Parts !== 'undefined' && reward?.blueprintRewards ? Parts.GetBlueprintReward(reward, isGold ? 'gold' : null) : null,
+
+
 	Read: (gb) => {
 		let isGold = gb.currentTier ? gb.currentTier.value === 'gold' : GreatBuildings.IsGoldTier(gb.city_entity_id, gb.level),
 			arc = 1 + ProfitTracker.Boost(isGold) / 100;
@@ -106,6 +112,8 @@ let ProfitTracker = {
 			fp: gb.forge_points,
 			rw: FH.Main.round((gb.reward?.strategy_point_amount || 0) * arc),
 			b: gb.reward?.strategy_point_amount || 0,
+			r: gb.rank,
+			bb: ProfitTracker.Blueprints(gb.reward, isGold),
 			g: isGold,
 			t: Date.now(),
 			safe: gb.forge_points >= gb.max_progress - (gb.current_progress || 0),
@@ -140,6 +148,8 @@ let ProfitTracker = {
 			fp: own,
 			rw: FH.Main.round((list[index].reward?.strategy_point_amount || 0) * (1 + ProfitTracker.Boost(gb.Tier === 'gold') / 100)),
 			b: list[index].reward?.strategy_point_amount || 0,
+			r: list[index].rank,
+			bb: ProfitTracker.Blueprints(list[index].reward, gb.Tier === 'gold'),
 			g: gb.Tier === 'gold',
 			t: Date.now(),
 			safe: own >= rest,
@@ -241,6 +251,8 @@ let ProfitTracker = {
 				o.a = boost;
 				o.rw = FH.Main.round(o.b * (1 + boost / 100));
 			}
+			// blueprints only where the place is known to be the one they were read for
+			if (typeof o.bb === 'number' && (o.sure || (place && place === o.r))) o.bp = FH.Main.round(o.bb * (1 + boost / 100));
 			o.d = event?.t || Date.now();
 			ProfitTracker.Add(d, o, 1);
 			d.done.push(o);

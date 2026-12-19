@@ -9,3 +9,5 @@ Fork: Rendite (%) und Gewinn (Belohnung inkl. Arche-Bonus − Einsatz) je Spiele
 - Laufende Investments (⧗ und %): Anzeige bei einem Spieler mit 6 LGs gegen die Backup-Datei nachgerechnet, stimmt; nur „sichere“ zählen mit.
 - Verbuchen nach dem Aufstieg: Galataturm 37→38, Platz 3, 30 FP Einsatz, 49 FP Belohnung inkl. Arche-Bonus (19 %), Gewinn +19; vom Nutzer im Spiel bestätigt.
 - Schutz der Tracker-Summen (`55d14acab`): Kompass lädt normal, kein Fehlalarm. Die Warnung und das Wiederherstellen sind nur simuliert getestet (greift erst ab 5 verbuchten Investments).
+
+**Blaupausen** (seit 19.12.2026, erst einmal Sammelstelle): Jeder Eintrag merkt Platz `r` und Blaupausen dieses Platzes ohne Bonus `bb` (aus `reward.blueprintRewards`, wie das Spiel sie schickt). Beim Verbuchen `bp` = `bb` mit dem Bonus des Aufstiegs, nur wenn der Platz feststeht (sicher, oder Endplatz = `r`), sonst ohne `bp`. Nie schätzen; ältere Buchungen haben keinen Wert.

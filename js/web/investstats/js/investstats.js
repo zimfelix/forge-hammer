@@ -59,7 +59,7 @@ let InvestStats = {
 		for (let o of d.done) if (o.k) all[o.k] = o;
 		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
 		return Object.values(all).map(o => ({
-			fp: o.fp, rw: o.rw,
+			fp: o.fp, rw: o.rw, bp: o.bp,
 			// without the day of the level-up: last time it was seen running
 			date: o.d || o.t || o.date || null,
 			// reconstructed from before the tracker; c = several investments in one booking

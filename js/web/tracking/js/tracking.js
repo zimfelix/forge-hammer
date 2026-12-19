@@ -38,6 +38,26 @@ let Tracking = {
 	WealthEvery: 30 * 60000,
 	// answers of the BlueprintService not in the database yet
 	Blueprints: [],
+	// own points and won battles before the recording, [time, points, battles] every 2 hours and around each jump, told by
+	// the user on 19.12.2026: slow at first (about 100,000 to 200,000 up to 17.12. midday), then four jumps from upgrading
+	// one building to about 1 million within 8 hours (17.12., times guessed), then a little faster every day. Exact from
+	// ForgeDB (foestats.com, once): 18.12. and 19.12. at midnight; its readings of 16./17.12. did not fit and were dropped.
+	// The battles follow the ForgeDB charts. ForgeDB is a day behind: the gap up to the first own row grows the same way.
+	// Never requested by the extension (rule "data sources" in AGENTS.md).
+	OwnBefore: [
+		[1797375600000, 100000, 56], [1797382800000, 103766, 58], [1797390000000, 107674, 60], [1797397200000, 111729, 62],
+		[1797404400000, 115936, 64], [1797411600000, 120303, 66], [1797418800000, 124833, 68], [1797426000000, 129534, 70],
+		[1797433200000, 134412, 71], [1797440400000, 139474, 72], [1797447600000, 144727, 74], [1797454800000, 150177, 75],
+		[1797462000000, 155833, 76], [1797469200000, 161702, 76], [1797476400000, 167791, 77], [1797483600000, 174110, 78],
+		[1797490800000, 180667, 78], [1797498000000, 187471, 78], [1797505200000, 194531, 78], [1797510600000, 200000, 78],
+		[1797512400000, 392851, 78], [1797517800000, 401650, 79], [1797519600000, 594668, 79], [1797525000000, 603980, 79],
+		[1797526800000, 797173, 80], [1797534000000, 810406, 80], [1797539400000, 820834, 80], [1797541200000, 1014410, 80],
+		[1797548400000, 1029230, 81], [1797555600000, 1042762, 85], [1797562800000, 1056472, 89], [1797570000000, 1070362, 98],
+		[1797577200000, 1084435, 106], [1797584400000, 1098693, 118], [1797591600000, 1113138, 131], [1797598800000, 1127773, 144],
+		[1797606000000, 1142601, 158], [1797613200000, 1157624, 172], [1797620400000, 1172844, 186], [1797627600000, 1188264, 198],
+		[1797634800000, 1203887, 210]
+	],
+	OwnStep: 4 * 3600000,
 
 
 	Init: async () => {
@@ -80,7 +100,7 @@ let Tracking = {
 
 	Sync: async () => {
 		if (!Tracking.db) return;
-		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth, Tracking.SyncOwn, Tracking.SyncBlueprints]) {
+		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth, Tracking.SyncOwn, Tracking.SeedOwn, Tracking.SyncBlueprints]) {
 			try { await part(); }
 			catch (e) { console.warn('[Tracking]', e); }
 		}
@@ -190,6 +210,35 @@ let Tracking = {
 			score: typeof score === 'number' ? score : null,
 			battles: typeof battles === 'number' ? battles : null,
 			era: FH.CurrentEra || null
+		});
+	},
+
+
+	/**
+	 * The time before the recording, est = reconstructed. Recorded rows are never touched; reconstructed ones are written
+	 * again, so a corrected reconstruction replaces the old one. The straight line up to the first recorded row follows as soon as there is one.
+	 */
+	SeedOwn: async () => {
+		let row = ([time, score, battles]) => ({ slot: Math.floor(time / Tracking.WealthEvery) * Tracking.WealthEvery, time: time, score: score, battles: battles, era: null, est: 1 }),
+			rows = Tracking.OwnBefore.map(row),
+			last = Tracking.OwnBefore.at(-1),
+			all = await Tracking.db.own.toArray(),
+			first = all.filter(r => !r.est && typeof r.score === 'number' && r.time > last[0]).sort((a, b) => a.time - b.time)[0];
+		if (first) {
+			// the points grow a little faster every day (geometric), the battles in a straight line
+			let battles = typeof first.battles === 'number' ? first.battles : last[2];
+			for (let t = last[0] + Tracking.OwnStep; t < first.time; t += Tracking.OwnStep) {
+				let f = (t - last[0]) / (first.time - last[0]);
+				rows.push(row([t, Math.round(last[1] * Math.pow(first.score / last[1], f)), Math.round(last[2] + (battles - last[2]) * f)]));
+			}
+		}
+		// the reconstruction of an earlier version goes, recorded rows stay and win over a reconstructed one in their slot
+		let taken = new Set(all.filter(r => !r.est).map(r => r.slot)),
+			old = all.filter(r => r.est).map(r => r.slot);
+		rows = rows.filter(r => !taken.has(r.slot));
+		await Tracking.db.transaction('rw', Tracking.db.own, async () => {
+			if (old.length) await Tracking.db.own.bulkDelete(old);
+			if (rows.length) await Tracking.db.own.bulkPut(rows);
 		});
 	},
 
