@@ -9,6 +9,7 @@
 - **Notiz:** höchstens ein Editor offen. Cmd/Strg + Klick auf die Zeile öffnet ihn und zeigt Freunde im Kompass (`FriendsCompass.ShowPlayer`, sonst bleibt der Kompass zu); Pfeil links/rechts wandert durch × und die Farben (× = keine Farbe, die Notiz bleibt; nur der Klick auf × löscht beides), nach dem Tippen bewegen die Pfeile den Cursor und erst Pfeil rechts am Textende führt zurück zu den Farben; Enter speichert. Die Liste der Einzahlungen unter der Zeile ist entfernt (`fphistory` wird weiter gespeichert).
 - **Truhe:** Tooltip mit FP, Medaillen und Blaupausen des eigenen Platzes inkl. Arche-Bonus, alles aus der Antwort des Spiels (`reward`), nichts berechnet.
 - Abgeschlossene LGs: höchstens 3 Zeilen sichtbar, Rest scrollbar, damit die Tabelle darunter sichtbar bleibt (Wunsch des Nutzers, 19.12.2026).
+- **Hover-Texte** (19.12.2026): höchstens zwei kurze Zeilen, auf einen Blick lesbar. `<br>` nur in Tooltips mit `invest-tooltip`, sonst Punkt.
 - Muss in 807 × 281 px ohne horizontales Scrollen passen; LG-Namen sind dafür auf 9em gekürzt.
 
 ## Contributions, „Neu“ und abgeschlossene LGs

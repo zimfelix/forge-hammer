@@ -46,7 +46,17 @@ PAIRS = {
     "Feste feiern, wie sie fallen": "Celebrate Good Times", "Stark gefragt": "High Demand", "Raumschiff-Flotte": "Fleet of Spaceships",
     "Verbesserung": "Upgrade", "Ryans Ziel": "Ryan's Goal", "Die nächsten bitte": "Next In Line", "Kinderleicht": "Like Taking Candy",
     'Faustkampf in "The Archives"': "Fistfight In The Archives", "Ein tolles Angebot": "Quite The Offer", "Der Dank einer Prinzessin": "A Princess' Gratitude",
+    "Oh nein! Ein Reim!": "A Dime for a Rhyme", "Errichte eine Salzmühle": "Build Saltworks", "Die Laborratte": "Lab Rat",
+    "Plündertruppen-Panik": "Defeat the Raiding Parties", "Eine gute Zeit fürs Geschäft": "A Good Time for Business",
     "Investitionen in die Zukunft": "Future Investments", "Mehr Investitionen in die Zukunft": "More Future Investments",
+}
+# German titles of pages that only exist in English, seen in the game on 19.12.2026 (same reward, same order)
+GAME_TITLES = {
+    "Wheel of Fortune": "Glücksrad", "Game of Chance": "Ein Glücksspiel",
+    "Build Brownstone Houses": "Errichte Sandsteinhäuser", "Research Guilds": "Gilden erforschen", "Research Expansions": "Mehr Platz für die Bürger",
+    "Research Medicine": "Medizin erforschen", "Research Town Houses": "Stadthäuser erforschen", "Center of the World": "Das Zentrum der Welt",
+    "Research Hospitals and Water Wheels": "Erforsche Krankenhäuser und Wasserräder", "Army of All Arms": "Armee aller Arten",
+    "Research the Whole High Middle Ages": "Das gesamte Hochmittelalter erforschen",
 }
 # series without numbers in the title
 LEADS = {"Investitionen in die Zukunft": "Even More Future Investments", "Mehr Investitionen in die Zukunft": "Even More Future Investments"}
@@ -90,6 +100,32 @@ def load(lang, template, cache):
     if file:
         file.write_text(json.dumps(pages, ensure_ascii=False), "utf-8")
     return pages
+
+
+def listing(page, cache):
+    """Order of an overview page of the English edition: [(age, [title, other title the player may get instead])]"""
+    file = cache / f"list-{page}.json" if cache else None
+    if file and file.exists():
+        return [(age, names) for age, names in json.loads(file.read_text("utf-8"))]
+    text = re.sub(r"<!--.*?-->", "", ask("en", action="parse", page=page, prop="wikitext")["parse"]["wikitext"], flags=re.S)
+    parts, steps = re.split(r"^==\s*\[*([^=\]]+?)\]*\s*==\s*$", text, flags=re.M), []
+    for head, body in zip(parts[1::2], parts[2::2]):
+        if head.strip() not in ERAS_EN_LONG:
+            continue
+        for line in body.split("\n"):
+            # "Researching [[Crossbows]] unlocks:" names no quest
+            names = [n.replace("_", " ").strip() for n in re.findall(r"\[\[([^\]|#]+)", re.sub(r"^.*\bunlocks:?", "", line))] if re.match(r"\s*[#*]", line) else []
+            if names:
+                steps.append((ERAS_EN_LONG.index(head.strip()) + 1, names))
+    # renamed pages
+    names, moved = sorted({n for _, group in steps for n in group}), {}
+    for i in range(0, len(names), 50):
+        query = ask("en", action="query", redirects=1, titles="|".join(names[i:i + 50]))["query"]
+        moved.update({r["from"]: r["to"] for key in ("normalized", "redirects") for r in query.get(key, [])})
+    steps = [(age, list(dict.fromkeys(moved.get(moved.get(n, n), moved.get(n, n)) for n in group))) for age, group in steps]
+    if file:
+        file.write_text(json.dumps(steps, ensure_ascii=False), "utf-8")
+    return steps
 
 
 def fields(text, start):
@@ -163,6 +199,10 @@ def e_kind(english, title):
 
 
 def listed(value):
+    # icon in front of the task: "Coins Pay 4,444 coins", "HMA Guilds" = technology
+    value = re.sub(r"(^|& )\s*(?:Coins|Supplies|Deco|Road|Farm \d+h)\s+(?=(?:Pay|Build|Produce)\b)", r"\1", value)
+    value = re.sub(r"(^|& |\* )\s*:?(?:" + "|".join(ERAS_EN) + r") (?=[A-Z][a-z])", r"\1Research ", value)
+    value = re.sub(r"Forge Points (Forge-Punkte)", r"\1", value)
     value = re.sub(r"\s*(?:&\s*)?\*+\s*", " & ", value).strip(" &")
     return re.sub(r"\b(OR|ODER|oder|or) & ", r"\1 ", value)
 
@@ -173,7 +213,10 @@ def brief(reward):
     value = re.sub(r"(?:(\d+)x?\s+)?(?:zuf.llige belohnung(?:en)?|random rewards?)\s*(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?", lambda m: "🎲" * min(int(m.group(1) or 1), 4) + " ", value, flags=re.I)
     value = re.sub(r"versteckte belohnung\s*\((?:d\. ?h\.\s*)?([^()]*(?:\([^()]*\)[^()]*)*)\)", r"🔒 \1", value, flags=re.I)
     value = re.sub(r"(?:\d+\s+)?hidden:\s*", "🔒 ", value)
-    return re.sub(r"\s+", " ", re.sub(r"\s*\(d\. ?h\.[^()]*\)", "", value)).strip()
+    # icon and word: "Ropes 10 Rope", "10 Backstein Backsteine", "Coins 3,000"
+    value = re.sub(r"\b(\w{3,}?)s? ([\d.,]+) \1s?\b", r"\2 \1", re.sub(r"\b(\w{4,}) \1\w{1,2}\b", r"\1", value))
+    value = re.sub(r"^(Coins|Supplies) ([\d.,]+)$", r"\2 \1", value)
+    return re.sub(r"\s+", " ", re.sub(r"\s*\(d\. ?h\.[^()]*\)", "", value)).strip(" :")
 
 
 def judge(reward):
@@ -315,7 +358,7 @@ def leads(quests):
 
 
 def number(quests):
-    """Position within the kind and age, from the links between the pages. Quests that come in every age get none."""
+    """First position within the kind and age, from the links between the pages (main quests: see arrange). Quests that come in every age get none."""
     by_de = {q["de"]: q for q in quests if q["de"]}
     for kind in ("side", "story", "bonus"):
         for age in range(1, len(ERAS_DE) + 1):
@@ -366,19 +409,178 @@ def number(quests):
                 queue = after[name] + [n for n in queue if n != name]
 
 
+def signature(quest):
+    """Kinds and amounts of the reward, the same in both languages."""
+    kinds = (("coin", r"m[üu]nze|coin"), ("supply", r"vorr[äa]te|suppl"), ("medal", r"medail|medal"), ("dia", r"diamant|diamond"), ("fp", r"forge"), ("bp", r"blaupause|blueprint"))
+    found = []
+    for part in brief(quest["reward"]["de"].strip("? ") or quest["reward"]["en"]).split(" & "):
+        if "🎲" in part:
+            found.append("dice")
+            continue
+        amount = re.search(r"\d{1,3}(?:[.,]\d{3})+|\d+", part)
+        if amount or part.strip():
+            kind = next((k for k, pattern in kinds if re.search(pattern, part, re.I)), "other")
+            found.append(kind + (re.sub(r"\D", "", amount.group(0)) if amount else ""))
+    return tuple(sorted(found))
+
+
+def amounts(quest):
+    """All numbers of the task, without separators."""
+    return tuple(sorted(re.findall(r"\d+", re.sub(r"(?<=\d)[.,](?=\d{3})", "", quest["task"]["de"] or quest["task"]["en"]))))
+
+
+def merge(quests, german, english):
+    """The page without a link to the German edition turns out to be the same quest."""
+    german["en"], german["reward"]["en"], german["task"]["en"], german["date"]["en"] = english["en"], english["reward"]["en"], english["task"]["en"], english["date"]["en"]
+    if german["diamonds"] is None:
+        german["diamonds"] = english["diamonds"]
+    german["dice"], german["known"] = max(german["dice"], english["dice"]), german["known"] or english["known"]
+    if german["abort"] is None:
+        german["abort"] = english["abort"]
+    quests[:] = [q for q in quests if q is not english]
+
+
+def arrange(quests, steps):
+    """Main quests: age and position of the English overview page. Quests that only the German edition has follow the
+    quest before them in the links of their pages."""
+    number(quests)
+    by_de, by_en = {q["de"]: q for q in quests if q["de"]}, {q["en"]: q for q in quests if q["en"]}
+    place = {}  # id(quest): (age, step, distance behind it, old number)
+    for n, (age, names) in enumerate(steps):
+        for name in names:
+            quest = by_en.get(name)
+            if quest and id(quest) not in place and quest["kind"] in ("story", None):
+                quest["kind"] = "story"
+                place[id(quest)] = (age, n, 0, 0)
+    story = [q for q in quests if q["kind"] == "story"]
+    before = collections.defaultdict(list)
+    for q in quests:
+        for name in q["follow"]:
+            if name in by_de:
+                before[name].append(q)
+
+    def walk(quest, near):
+        """Nearest placed quest along the links: (quest, distance)"""
+        row, seen = [quest], {id(quest)}
+        for distance in range(1, 40):
+            row = [n for q in row for n in near(q) if id(n) not in seen]
+            seen |= {id(n) for n in row}
+            for n in row:
+                if id(n) in place and place[id(n)][2] == 0:
+                    return place[id(n)], distance
+        return None, 0
+
+    # the age of the German page counts between two placed quests, but never beyond them
+    fixed = sorted({(n, age) for age, n, _, _ in place.values()})
+
+    def age_of(quest, step, after, distance):
+        """Age of a quest that stands behind (after) or in front of a placed step, None = the links lead astray."""
+        i = next(i for i, (n, _) in enumerate(fixed) if n == step)
+        low, high = (fixed[i][1], fixed[min(i + 1, len(fixed) - 1)][1]) if after else (fixed[max(i - 1, 0)][1], fixed[i][1])
+        own = (quest["eras"] or [low if after else high])[0]
+        age = min(max(own, low), high)
+        return age if age == own or (distance <= 3 and abs(age - own) == 1) else None
+
+    late = {}
+    for q in story:
+        if id(q) in place or not q["de"]:
+            continue
+        old = q.get("number") or 999
+        found, distance = walk(q, lambda n: before[n["de"]])
+        age = found and age_of(q, found[1], True, distance)
+        if age:
+            late[id(q)] = (age, found[1], distance, old)
+            continue
+        found, distance = walk(q, lambda n: [by_de[x] for x in n["follow"] if x in by_de])
+        age = found and age_of(q, found[1], False, distance)
+        if age:
+            late[id(q)] = (age, found[1] - 1, 100 - distance, old)
+    place.update(late)
+
+    # German and English pages without a link between them: same gap, same reward, same order
+    anchors = sorted({place[id(q)][1] for q in story if q["de"] and id(q) in place and not place[id(q)][2]})
+    gap = lambda q: sum(a <= place[id(q)][1] for a in anchors)
+    gaps = collections.defaultdict(lambda: ([], []))
+    for q in sorted((q for q in story if id(q) in place), key=lambda q: place[id(q)]):
+        if not q["en"] or not q["de"]:
+            gaps[gap(q)][1 if q["en"] else 0].append(q)
+    joined = 0
+    for german, english in gaps.values():
+        for g in list(german):
+            e = next((e for e in english if signature(g) and signature(e) == signature(g) and amounts(e) == amounts(g) and place[id(e)][0] in (g["eras"] or [place[id(e)][0]])), None)
+            if e:
+                place[id(g)] = place[id(e)]
+                merge(quests, g, e)
+                german.remove(g)
+                # the order has to stay
+                english[:] = english[english.index(e) + 1:]
+                joined += 1
+    # what is left over on both sides is mostly the same quest with another reward
+    for german, english in gaps.values():
+        for e in [e for e in english if any(q is e for q in quests)][:len(german)]:
+            e["twin"] = True
+
+    # English pages the overview does not name are side branches
+    known = {age for age, _, _, _ in place.values()}
+    for q in quests:
+        if q["kind"] == "story":
+            q.pop("number", None)
+            if id(q) not in place and not q["de"] and q["eras"][:1] and q["eras"][0] in known:
+                q["twin"] = True
+    count = collections.Counter()
+    for age in range(1, len(ERAS_DE) + 1):
+        group = [q for q in quests if q["kind"] == "story" and not q.get("twin") and (place[id(q)][0] if id(q) in place else (q["eras"] or [0])[0]) == age]
+        last = None
+        for q in sorted(group, key=lambda q: place.get(id(q), (age, 1e6, 0, 999))):
+            where = place.get(id(q))
+            # alternatives share a step
+            if not where or where[2] or where != last:
+                count[age] += 1
+            last = where
+            q["number"] = count[age]
+            q["eras"] = [age]
+    listed = collections.Counter(age for age, _ in steps)
+    print("age: numbered/listed", {age: f"{count[age]}/{listed[age]}" for age in sorted(listed)})
+    print(joined, "main quests joined,", sum(bool(q.get("twin")) for q in quests), "twins")
+
+
+def side_ages(quests, steps):
+    """Side quests: the age of the overview page where none is known, and pages of both editions with one candidate each."""
+    by_en = {q["en"]: q for q in quests if q["en"]}
+    for age, names in steps:
+        for name in names:
+            quest = by_en.get(name)
+            if quest and quest["kind"] in ("side", None) and not quest["eras"]:
+                quest["kind"], quest["eras"] = "side", [age]
+    groups = collections.defaultdict(lambda: ([], []))
+    for q in quests:
+        if q["kind"] == "side" and len(q["eras"]) == 1 and (not q["de"] or not q["en"]) and signature(q):
+            groups[q["eras"][0], signature(q), amounts(q)][1 if q["en"] else 0].append(q)
+    joined = 0
+    for german, english in groups.values():
+        if len(german) == len(english) == 1 and signature(german[0]) != ("dice",):
+            merge(quests, german[0], english[0])
+            joined += 1
+    for q in quests:
+        if q["en"] in GAME_TITLES and not q["de"]:
+            q["game"] = GAME_TITLES[q["en"]]
+    print(joined, "side quests joined")
+
+
 def main():
     cache = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
     quests = collect(cache)
     leads(quests)
-    number(quests)
-    quests.sort(key=lambda q: (q["eras"] or [99], q["kind"] or "", q["de"] or q["en"]))
+    side_ages(quests, listing("Side_Quests", cache))
+    arrange(quests, listing("Story_Quests", cache))
+    quests.sort(key=lambda q: (q["eras"] or [99], q["kind"] or "", q.get("number") or 999, q["de"] or q["en"]))
     today = datetime.date.today().isoformat()
     full = ROOT / "dev/data/quests.json"
     full.parent.mkdir(exist_ok=True)
     full.write_text(json.dumps({"source": SOURCE, "date": today, "quests": quests}, ensure_ascii=False, indent="\t") + "\n", "utf-8")
     small = []
     for q in quests:
-        o = {"t": sorted({short(x) for x in (q["de"], q["en"]) if x}), "n": q["de"] or q["en"], "k": q["kind"], "e": q["eras"], "y": max(q["date"]["de"] or "", q["date"]["en"] or "")[:4]}
+        o = {"t": sorted({short(x) for x in (q["de"], q["en"], q.get("game")) if x}), "n": q["de"] or q.get("game") or q["en"], "k": q["kind"], "e": q["eras"], "y": max(q["date"]["de"] or "", q["date"]["en"] or "")[:4]}
         if q["diamonds"] is not None: o["d"] = q["diamonds"]
         if q["dice"]: o["r"] = q["dice"]
         if q["conflict"]: o["c"] = 1
@@ -389,7 +591,9 @@ def main():
             o["w"] = brief(q["reward"]["de"].strip("? ") or q["reward"]["en"])[:160]
             o["a"] = listed(q["task"]["de"] or q["task"]["en"])[:220]
             if q["follow"]: o["x"] = q["follow"]
-            if q.get("number"): o["i"] = q["number"]
+            # the order of side quests depends on research, buildings and provinces
+            if q.get("number") and q["kind"] != "side": o["i"] = q["number"]
+            if q.get("twin"): o["z"] = 1  # the same quest stands there with its German page, or a branch without a place
             if q["abort"] is False: o["s"] = 0  # cannot be skipped
         small.append(o)
     target = ROOT / "js/web/questguide/data/quests.json"

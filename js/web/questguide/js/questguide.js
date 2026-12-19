@@ -6,7 +6,8 @@
  *  - the way to the next quest that can still give diamonds: aborts needed, learned from the order the game offers them
  *  - an overview of the diamonds left in this age
  *  - completed tries per quest and the own hit rate
- *  - side, main and bonus quests: which ones give diamonds (data/quests.json, built by dev/quest-data.py)
+ *  - main and bonus quests in their fixed order, side quests that are still possible, and which ones give diamonds
+ *    (data/quests.json, built by dev/quest-data.py)
  * Only reads what the game sends and what the player does, quests are never aborted or completed from here.
  *
  * Player reports, not confirmed by InnoGames: every recurring quest gives diamonds once per age, medals take their
@@ -23,7 +24,8 @@ let QuestGuide = {
 	Active: null,
 	Collected: null,
 	// quest collection of the wiki: { date, quests: [{ t: titles, n: name, k: kind, e: ages, d: fixed diamonds,
-	// r: random rewards, l: later quests of the series with fixed diamonds, c: sources disagree, u: reward not known, y: year, a: task, w: reward as text, x: follow-up quests, i: position within kind and age, s: 0 = cannot be aborted }] }
+	// r: random rewards, l: later quests of the series with fixed diamonds, c: sources disagree, u: reward not known, y: year, a: task, w: reward as text, x: follow-up quests, i: step within kind and age (none for side quests, alternatives share one), z: stands there twice,
+	// s: 0 = cannot be aborted }] }
 	Wiki: null,
 	Titles: {},
 	Names: {},
@@ -31,7 +33,7 @@ let QuestGuide = {
 	Others: [],
 	Opened: {},
 	Products: null,
-	Counts: null,
+	SeenNow: null,
 
 
 	/**
@@ -167,15 +169,45 @@ let QuestGuide = {
 
 
 	/**
-	 * Diamonds of one hit: the last real one, else the base value with the quest reward boost of the own Château.
+	 * Boost of quest rewards (Château Frontenac): as seen on an offered quest, else the one of the own Château, else the
+	 * last known one. 0 = not known, amounts are base values then.
 	 */
-	Diamonds: () => {
-		let latest = Object.values(QuestGuide.Load().quests).find(q => q.dia);
-		if (latest) return latest.dia;
-		let castle = Object.values(FH.Main.CityMapData || {}).find(e => e.cityentity_id === 'X_ProgressiveEra_Landmark2'),
-			boost = Number(castle?.bonus?.value ?? castle?.bonuses?.[0]?.value) || 0;
-		return Math.round(QuestGuide.BaseDiamonds * (1 + boost / 100));
+	Boost: () => {
+		let data = QuestGuide.Load(),
+			castle = Object.values(FH.Main.CityMapData || {}).find(e => e.cityentity_id === 'X_ProgressiveEra_Landmark2'),
+			own = 1 + (Number(castle?.bonus?.value ?? castle?.bonuses?.[0]?.value) || 0) / 100,
+			seen = [];
+		for (let quest of QuestGuide.Others) {
+			let base = QuestGuide.FromWiki(QuestGuide.Resolve(quest)?.w).filter(c => !c.hidden);
+			for (let reward of (quest.genericRewards || []).filter(r => !QuestGuide.Covered(r) && [].concat(r.flags || []).includes('boosted'))) {
+				let kind = QuestGuide.Kinds[reward.subType],
+					same = kind && base.find(c => c.kind === kind);
+				if (same && reward.amount >= same.amount) seen.push({ amount: reward.amount, factor: reward.amount / same.amount });
+			}
+		}
+		// the wiki can be wrong about a single quest
+		let best = seen.find(s => Math.abs(s.factor - own) < 0.02) || (own === 1 && seen.sort((x, y) => y.amount - x.amount)[0]),
+			factor = Math.round((best?.factor || (own > 1 ? own : data.boost) || 0) * 1000) / 1000;
+		if (factor && factor !== data.boost) {
+			data.boost = factor;
+			QuestGuide.Save();
+		}
+		return factor;
 	},
+
+
+	/**
+	 * Rewards of the wiki with the own boost: goods, coins, supplies, medals and diamonds, but no FP, blueprints, units
+	 * or buildings.
+	 */
+	Boosted: (rewards) => {
+		let factor = QuestGuide.Boost() || 1;
+		return rewards.map(c => ['dia', 'coins', 'supplies', 'medals'].includes(c.kind) || (c.kind === 'other' && c.amount >= 5)
+			? { ...c, amount: Math.round(c.amount * factor) } : c);
+	},
+
+
+	Diamonds: () => Math.round(QuestGuide.BaseDiamonds * (QuestGuide.Boost() || 1)),
 
 
 	LoadWiki: async () => {
@@ -212,6 +244,22 @@ let QuestGuide = {
 	Plain: (title) => String(title || '').toLowerCase().replace(/\([^)]*\)\s*$/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(),
 
 
+	Kinds: { premium: 'dia', strategy_points: 'fp', money: 'coins', supplies: 'supplies', medals: 'medals' },
+
+
+	/**
+	 * The one quest of the collection behind an offered or recorded quest. Main quests can be some ages behind, so the
+	 * nearest age counts.
+	 */
+	Resolve: (quest, era = FH.CurrentEraID) => {
+		let kind = QuestGuide.Kind(quest),
+			found = (QuestGuide.Titles[QuestGuide.Plain(quest.title)] || QuestGuide.Titles[QuestGuide.Plain(quest.windowTitle)] || [])
+				.filter(q => q.e.length && (!kind || q.k === kind) && !q.z),
+			away = q => Math.min(...q.e.map(e => Math.abs(e - era) + (e > era ? 0.5 : 0)));
+		return found.sort((a, b) => away(a) - away(b))[0];
+	},
+
+
 	/**
 	 * Same title in several ages: the current age counts, else all of them.
 	 */
@@ -230,6 +278,7 @@ let QuestGuide = {
 		if (!Array.isArray(list)) return;
 		let data = QuestGuide.Load(),
 			skip = /event|season|rival|challenge|daily|outpost|settlement|milestone/i;
+		QuestGuide.SeenNow = null;
 		QuestGuide.Others = list.filter(q => !QuestGuide.IsRecurring(q) && (q.title || q.windowTitle) && !skip.test([q.type, q.category, q.questGiver?.id].join(' ')));
 		for (let quest of QuestGuide.Others) {
 			data.others[quest.id] ||= { title: quest.title || quest.windowTitle, type: [quest.type, quest.category].filter(Boolean).join('/'), era: FH.CurrentEraID, first: QuestGuide.Raw(quest) };
@@ -251,6 +300,7 @@ let QuestGuide = {
 			entry = QuestGuide.Load().others[id];
 		if (!entry || !quest || (end === 'done' && quest.state !== 'collectReward')) return;
 		entry.end = end;
+		QuestGuide.SeenNow = null;
 		if (end === 'done') entry.last = QuestGuide.Raw(quest);
 		QuestGuide.Save();
 	},
@@ -274,13 +324,13 @@ let QuestGuide = {
 			wiki = QuestGuide.Find(quest),
 			visible = shown.filter(r => r.subType === 'premium').reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
 			hidden = wiki.filter(q => q.d !== undefined),
-			later = [...new Set(wiki.flatMap(q => q.l || []))],
+			later = [...new Set(wiki.flatMap(QuestGuide.Later))],
 			out = { kind: wiki[0]?.k, year: wiki[0]?.y, check: wiki.some(q => q.c) };
 
 		if (visible) return { ...out, result: 'fixed', amount: visible };
 		// everything is shown by the game and there are no diamonds: the wiki cannot know better
 		let open = rewards.length > 0 && shown.length === rewards.length;
-		if (hidden.length && !open) return { ...out, result: 'fixed', amount: Math.max(...hidden.map(q => q.d)), wiki: true };
+		if (hidden.length && !open) return { ...out, result: 'fixed', amount: Math.round(Math.max(...hidden.map(q => q.d)) * (QuestGuide.Boost() || 1)), wiki: true };
 		if (hidden.length) out.check = true;
 		if (later.length) return { ...out, result: 'lead', later: later };
 		if (dice || (!open && wiki.some(q => q.r))) return { ...out, result: 'dice' };
@@ -317,14 +367,13 @@ let QuestGuide = {
 	 * Same for an offered quest: the game first, covered rewards from the wiki.
 	 */
 	FromGame: (quest) => {
-		let names = { premium: 'dia', strategy_points: 'fp', money: 'coins', supplies: 'supplies', medals: 'medals' },
-			secrets = QuestGuide.FromWiki(QuestGuide.Find(quest)[0]?.w).filter(c => c.hidden);
+		let secrets = QuestGuide.Boosted(QuestGuide.FromWiki(QuestGuide.Find(quest)[0]?.w).filter(c => c.hidden));
 		return (quest.genericRewards || []).map(r => {
 			if ([].concat(r.flags || []).includes('random')) return { kind: 'dice' };
 			if (QuestGuide.Covered(r)) return secrets.shift() || { kind: 'secret' };
 			if (r.type === 'forgepoint_package') return { kind: 'fp', amount: Number(r.subType) * (Number(r.amount) || 1) };
 			if (r.type === 'blueprint') return { kind: 'bp', amount: Number(r.amount) || 1 };
-			return { kind: names[r.subType] || 'other', amount: Number(r.amount) || 1, name: FH.Goods?.Data?.[r.subType]?.name || r.name || r.subType };
+			return { kind: QuestGuide.Kinds[r.subType] || 'other', amount: Number(r.amount) || 1, name: FH.Goods?.Data?.[r.subType]?.name || r.name || r.subType };
 		});
 	},
 
@@ -390,9 +439,19 @@ let QuestGuide = {
 	},
 
 
+	/**
+	 * Reward in words for the tooltip, with the own boost.
+	 */
+	Words: (q) => {
+		let t = key => FH.t('Boxes.QuestGuide.' + key),
+			name = c => c.kind === 'dice' ? '🎲' : FH.HTML.Format(c.amount) + ' ' + (c.kind === 'dia' ? '💎' : c.kind === 'other' ? FH.HTML.escapeHtml(c.name) : t('Chip_' + c.kind));
+		return (QuestGuide.Boosted(QuestGuide.FromWiki(q.w)).map(c => (c.hidden ? '🔒 ' : '') + name(c)).join(' & ') || '?') + (QuestGuide.Boost() ? '' : ' (' + t('Base') + ')');
+	},
+
+
 	WikiRow: (q, note) => {
 		let esc = FH.HTML.escapeHtml;
-		return QuestGuide.Row(q.n, QuestGuide.Chips(QuestGuide.FromWiki(q.w), q.l), q.a, (note || '') + ' ' + QuestGuide.Number(q) + (q.c ? ' ⚠️' : ''), `<b>${esc(q.n)}</b><br>${esc(q.a || '')}<br>➜ ${esc(q.w || '?')}${q.c ? '<br>⚠️ ' + FH.t('Boxes.QuestGuide.Check') : ''}`);
+		return QuestGuide.Row(q.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(q.w)), QuestGuide.Later(q)), q.a, (note || '') + ' ' + QuestGuide.Number(q) + (q.c ? ' ⚠️' : ''), `<b>${esc(q.n)}</b><br>${esc(q.a || '')}<br>➜ ${QuestGuide.Words(q)}${q.c ? '<br>⚠️ ' + FH.t('Boxes.QuestGuide.Check') : ''}`);
 	},
 
 
@@ -401,7 +460,7 @@ let QuestGuide = {
 	 */
 	Cell: (name, chips, task, info, now, q) => {
 		let esc = FH.HTML.escapeHtml;
-		return `<div class="qg-cell${now ? ' qg-now' : ''}"${!now && q?.k === 'side' ? ` data-e="${q.e[0]}" data-i="${q.i}"` : ''} title="${QuestGuide.Tip(`<b>${esc(name)}</b>${task ? '<br>' + esc(task) : ''}${info ? '<br>' + info : ''}`)}"><span class="qg-chips">${chips}<u>${QuestGuide.Number(q)}</u></span><span class="qg-task">${esc(QuestGuide.Brief(task) || name)}</span></div>`;
+		return `<div class="qg-cell${now ? ' qg-now' : ''}" title="${QuestGuide.Tip(`<b>${esc(name)}</b>${task ? '<br>' + esc(task) : ''}${info ? '<br>' + info : ''}`)}"><span class="qg-chips">${chips}<u>${QuestGuide.Number(q)}</u></span><span class="qg-task">${esc(QuestGuide.Brief(task) || name)}</span></div>`;
 	},
 
 
@@ -418,38 +477,43 @@ let QuestGuide = {
 		// fixed diamonds the game covers and the reward text did not show
 		if (row.result === 'fixed' && !chips.some(c => c.kind === 'dia')) chips.unshift({ kind: 'dia', amount: row.amount, hidden: true });
 		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(chips, row.later) + (row.check ? '⚠️' : ''), QuestGuide.LiveTask(quest),
-			text + (row.wiki ? ' · ' + t('FromWiki', { year: row.year || '?' }) : '') + (row.check ? ' · ' + t('Check') : ''), true, QuestGuide.Find(quest).find(q => q.e[0] === FH.CurrentEraID));
+			text + (row.wiki ? ' · ' + t('FromWiki', { year: row.year || '?' }) : '') + (row.check ? ' · ' + t('Check') : ''), true, QuestGuide.Resolve(quest));
 	},
 
 
-	Kind: (quest) => ({ story: 'story', bonus: 'bonus', normal: 'side' })[quest.type],
+	// recorded quests have "type/category"
+	Kind: (quest) => ({ story: 'story', bonus: 'bonus', normal: 'side' })[String(quest.type).split('/')[0]],
 
 
 	/**
-	 * Overview without scrolling: one column per kind, the offered quest on top, the next five below.
+	 * Overview without scrolling: one column per kind, the offered quest on top. Below the next five main and bonus
+	 * quests. The order of side quests cannot be foreseen, so only the possible ones stand there, diamonds first.
 	 */
 	BuildOthers: () => {
 		let t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
-			over = QuestGuide.States().over,
 			offered = { story: [], side: [], bonus: [] },
 			next = {},
 			h = [];
+		QuestGuide.SeenNow = null;
 		for (let quest of QuestGuide.Others) offered[QuestGuide.Kind(quest) || 'side'].push(quest);
-		for (let kind of ['story', 'side']) next[kind] = QuestGuide.Next(kind, over, 50);
-		if (offered.bonus.length) next.bonus = QuestGuide.Next('bonus', over, 50);
+		next.story = QuestGuide.Next('story', 50);
+		next.side = QuestGuide.Possible();
+		if (offered.bonus.length) next.bonus = QuestGuide.Next('bonus', 50);
 
 		h.push('<section class="qg-others">');
 		if (QuestGuide.Wiki.failed) h.push(`<p>${t('NoData')}</p>`);
 		h.push('<div class="qg-columns">');
 		for (let kind in next) {
-			let unknown = next[kind][0]?.steps === null,
-				line = QuestGuide.Line(kind),
-				last = line[QuestGuide.Position(kind, line)],
-				total = line.filter(q => q.e[0] === (last?.e[0] || FH.CurrentEraID)).length,
-				info = t(unknown ? 'SideDesc' : 'NextDesc') + (kind === 'side' ? '<br>' + t('ClickDesc') : '') + '<br>' + t('Symbols') + '<br><br>' + t('OthersDesc', { date: QuestGuide.Wiki.date || '?' });
-			h.push(`<div><h4 title="${QuestGuide.Tip(info)}">${t('Next_' + kind)}${total ? ` ${last?.i || '?'}/${total}` : ''}${QuestGuide.Load().pos?.[kind] ? ` <a class="qg-reset" data-kind="${kind}">↺</a>` : ''}</h4>`);
+			let { line, position } = QuestGuide.Line(kind),
+				last = line[position],
+				count = kind === 'side' ? (next.side.length ? ' · ' + t('Possible', { count: next.side.length }) : '')
+					: last ? ` ${last.i}/${Math.max(...line.filter(q => q.e[0] === last.e[0]).map(q => q.i))}` : '',
+				info = t(kind === 'side' ? 'SideDesc' : last ? 'NextDesc' : 'NextUnknown') + '<br>' + t('Symbols') + '<br><br>' + t('OthersDesc', { date: QuestGuide.Wiki.date || '?' });
+			h.push(`<div><h4 title="${QuestGuide.Tip(info)}">${t('Next_' + kind)}${count}</h4>`);
 			h.push(offered[kind].map(QuestGuide.LiveCell).join('') || `<div class="qg-cell qg-now"><span class="qg-task">–</span></div>`);
-			for (let { quest } of next[kind].slice(0, 5)) h.push(QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.FromWiki(quest.w), quest.l) + (quest.c ? '⚠️' : ''), quest.a, '➜ ' + FH.HTML.escapeHtml(quest.w || '?'), false, quest));
+			for (let { quest } of next[kind].slice(0, 5)) {
+				h.push(QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(quest.w)), QuestGuide.Later(quest)) + (quest.c ? '⚠️' : ''), quest.a, '➜ ' + QuestGuide.Words(quest), false, quest));
+			}
 			h.push('</div>');
 		}
 		h.push('</div>' + QuestGuide.BuildPrepare(next) + QuestGuide.BuildList() + '</section>');
@@ -511,7 +575,7 @@ let QuestGuide = {
 
 
 	/**
-	 * Productions and aids within the offered and the next 50 main and side quests.
+	 * Productions and aids within the offered, the next 50 main and the possible side quests (time open, so last).
 	 */
 	BuildPrepare: (next) => {
 		let esc = FH.HTML.escapeHtml,
@@ -526,9 +590,9 @@ let QuestGuide = {
 			let wiki = QuestGuide.Find(quest)[0],
 				live = QuestGuide.LiveTask(quest);
 			// the joke texts of the jester only make sense in the wiki entry
-			add(0, QuestGuide.Kind(quest) || 'side', quest.title || quest.windowTitle, QuestGuide.Prepare(live).length ? live : quest.successConditions ? '' : wiki?.a, QuestGuide.Chips(QuestGuide.FromGame(quest)), QuestGuide.Find(quest).find(q => q.e[0] === FH.CurrentEraID), QuestGuide.Judge(quest).result !== 'none');
+			add(0, QuestGuide.Kind(quest) || 'side', quest.title || quest.windowTitle, QuestGuide.Prepare(live).length ? live : quest.successConditions ? '' : wiki?.a, QuestGuide.Chips(QuestGuide.FromGame(quest)), QuestGuide.Resolve(quest), QuestGuide.Judge(quest).result !== 'none');
 		}
-		for (let kind in next) for (let n of next[kind]) add(n.steps, kind, n.quest.n, n.quest.a, QuestGuide.Chips(QuestGuide.FromWiki(n.quest.w), n.quest.l), n.quest, n.quest.d !== undefined || n.quest.l || n.quest.r || n.quest.u);
+		for (let kind in next) for (let n of next[kind]) add(n.steps, kind, n.quest.n, n.quest.a, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(n.quest.w)), QuestGuide.Later(n.quest)), n.quest, n.quest.d !== undefined || QuestGuide.Later(n.quest).length || n.quest.r || n.quest.u);
 		list.sort((a, b) => (a.steps ?? 999) - (b.steps ?? 999));
 
 		let rows = list.map(row => {
@@ -538,7 +602,7 @@ let QuestGuide = {
 			}).join(' ');
 			let number = QuestGuide.Number(row.q),
 				when = row.steps === null ? t('InAge') : row.steps ? t('In', { steps: row.steps }) : t('InNow');
-			return `<tr title="${QuestGuide.Tip(`<b>${esc(row.title)}</b> · ${t('Kind_' + row.kind)} ${number} · ${when} · ${t('Skip_' + row.skip)}<br>${row.needs.map(n => esc(n.text)).join('<br>')}`)}"><td>${row.steps === null ? number : row.steps ? '+' + row.steps : '▶'}</td><td>${t('Short_' + row.kind)}</td><td>${{ must: '❗', keep: '', skip: '⏭' }[row.skip]}</td><td>${needs}</td><td><span class="qg-chips">${row.chips}</span></td></tr>`;
+			return `<tr title="${QuestGuide.Tip(`<b>${esc(row.title)}</b> · ${t('Kind_' + row.kind)} ${number} · ${when} · ${t('Skip_' + row.skip)}<br>${row.needs.map(n => esc(n.text)).join('<br>')}`)}"><td>${row.steps === null ? '?' : row.steps ? '+' + row.steps : '▶'}</td><td>${t('Short_' + row.kind)}</td><td>${{ must: '❗', keep: '', skip: '⏭' }[row.skip]}</td><td>${needs}</td><td><span class="qg-chips">${row.chips}</span></td></tr>`;
 		});
 		let table = part => `<table class="qg-prepare">${part.join('')}</table>`;
 		return `<h4 class="qg-head" title="${QuestGuide.Tip(t('PrepareDesc'))}">${t('Prepare')}</h4>`
@@ -548,60 +612,77 @@ let QuestGuide = {
 
 
 	/**
-	 * Which quests of the wiki are done, aborted or offered, as far as the recording knows.
+	 * Quests of the collection the recording knows: Map(quest => 'now'|'done'|'aborted').
 	 */
-	States: () => {
-		let titles = list => new Set(list.map(o => QuestGuide.Plain(o.title || o.windowTitle))),
-			past = Object.values(QuestGuide.Load().others).filter(o => o.era === FH.CurrentEraID),
-			sets = { done: titles(past.filter(o => o.end === 'done')), aborted: titles(past.filter(o => o.end === 'aborted')), now: titles(QuestGuide.Others) },
-			has = (key, q) => q.t.some(title => sets[key].has(QuestGuide.Plain(title)));
-		return { has: has, over: q => has('done', q) || has('now', q) || has('aborted', q) };
-	},
-
-
-	/**
-	 * Numbered quests of one kind in the current and the next age, in the order of the wiki.
-	 */
-	Line: (kind) => QuestGuide.Wiki.quests.filter(q => q.k === kind && q.i && [FH.CurrentEraID, FH.CurrentEraID + 1].includes(q.e[0])).sort((a, b) => a.e[0] - b.e[0] || a.i - b.i),
-
-
-	/**
-	 * Index in the line of the last quest the player had: offered, done or aborted since the recording, or clicked
-	 * as done by hand (Pos). -1 = not known.
-	 */
-	Position: (kind, line) => {
-		let { has } = QuestGuide.States(),
-			pos = QuestGuide.Load().pos?.[kind],
-			last = -1;
-		line.forEach((q, i) => {
-			if (has('now', q) || has('done', q) || has('aborted', q) || (pos && pos.e === q.e[0] && pos.i === q.i)) last = i;
-		});
-		return last;
-	},
-
-
-	/**
-	 * The next quests of one kind: { quest, steps }, steps = quests until then, null = own position not known.
-	 * A forecast: research, the map and decisions of the player change which quests really come.
-	 */
-	Next: (kind, skip, max) => {
-		let line = QuestGuide.Line(kind),
-			position = QuestGuide.Position(kind, line);
-		return line.map((q, i) => ({ quest: q, steps: position < 0 ? null : i - position })).filter((n, i) => i > position && !skip(n.quest)).slice(0, max);
-	},
-
-
-	/**
-	 * Number over all ages: "#90", for quests without a place in the order ''.
-	 */
-	Number: (q) => {
-		if (!q?.i) return '';
-		if (!QuestGuide.Counts) {
-			QuestGuide.Counts = {};
-			for (let o of QuestGuide.Wiki.quests) if (o.i) (QuestGuide.Counts[o.k] ||= [])[o.e[0]] = Math.max(QuestGuide.Counts[o.k][o.e[0]] || 0, o.i);
+	Seen: () => {
+		if (QuestGuide.SeenNow) return QuestGuide.SeenNow;
+		let seen = new Map();
+		for (let old of Object.values(QuestGuide.Load().others)) {
+			let q = old.end && QuestGuide.Resolve(old, old.era);
+			// some side quests come once in every age
+			if (q && (q.e.length < 3 || old.era === FH.CurrentEraID)) seen.set(q, old.end);
 		}
-		return '#' + (QuestGuide.Counts[q.k].slice(0, q.e[0]).reduce((sum, n) => sum + (n || 0), 0) + q.i);
+		for (let quest of QuestGuide.Others) {
+			let q = QuestGuide.Resolve(quest);
+			if (q) seen.set(q, 'now');
+		}
+		return QuestGuide.SeenNow = seen;
 	},
+
+
+	/**
+	 * Main or bonus quests in their order and the index of the last one the player had: the offered one, else the last
+	 * one done or aborted. It can be in an earlier age. -1 = not known, the line starts with the current age then.
+	 */
+	Line: (kind) => {
+		if (kind === 'side') return { line: [], position: -1 };
+		let seen = QuestGuide.Seen(),
+			line = QuestGuide.Wiki.quests.filter(q => q.k === kind && q.i && !q.z && q.e[0] <= FH.CurrentEraID + 1).sort((a, b) => a.e[0] - b.e[0] || a.i - b.i || (b.g || 0) - (a.g || 0)),
+			position = line.findLastIndex(q => seen.get(q) === 'now');
+		if (position < 0) position = line.findLastIndex(q => seen.has(q));
+		return { line: position < 0 ? line.filter(q => q.e[0] >= FH.CurrentEraID) : line, position: position };
+	},
+
+
+	/**
+	 * The next main or bonus quests: { quest, steps }, steps = quests until then, null = own position not known.
+	 * Alternatives depend on decisions of the player and count as one step.
+	 */
+	Next: (kind, max) => {
+		let { line, position } = QuestGuide.Line(kind),
+			step = q => q.e[0] + '/' + q.i,
+			last = line[position],
+			out = [];
+		for (let q of line.slice(position + 1)) {
+			if (last && step(q) === step(last)) continue;
+			last = q;
+			out.push({ quest: q, steps: position < 0 ? null : out.length + 1 });
+		}
+		return out.slice(0, max);
+	},
+
+
+	/**
+	 * Side quests of the current age that were not seen yet: diamonds, series with diamonds, dice, the rest. They can be
+	 * locked or over as well, so they have no number.
+	 */
+	Possible: () => {
+		let seen = QuestGuide.Seen();
+		return QuestGuide.Wiki.quests.filter(q => q.k === 'side' && !q.z && q.e.includes(FH.CurrentEraID) && !seen.has(q))
+			.sort((a, b) => QuestGuide.Rank(a) - QuestGuide.Rank(b) || b.e[0] - a.e[0])
+			.map(q => ({ quest: q, steps: null }));
+	},
+
+
+	// later quests of the series with diamonds that are still to come
+	Later: (q) => (q.l || []).filter(name => !(QuestGuide.Names[name] || []).some(o => ['done', 'aborted'].includes(QuestGuide.Seen().get(o)))),
+
+
+	Rank: (q) => q.d !== undefined ? 0 : QuestGuide.Later(q).length ? 1 : q.r ? 2 : 3,
+
+
+	// step within its age
+	Number: (q) => q?.i ? '#' + q.i : '',
 
 
 	/**
@@ -609,8 +690,8 @@ let QuestGuide = {
 	 */
 	BuildList: () => {
 		let t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
-			{ has } = QuestGuide.States(),
-			rank = q => q.d !== undefined ? 0 : q.l ? 1 : q.r ? 2 : 3,
+			seen = QuestGuide.Seen(),
+			rank = QuestGuide.Rank,
 			quests = QuestGuide.Wiki.quests.filter(q => ['side', 'story', 'bonus'].includes(q.k) && !q.z && q.e.includes(FH.CurrentEraID)).sort((a, b) => rank(a) - rank(b) || a.n.localeCompare(b.n)),
 			views = {
 				diamonds: quests.filter(q => rank(q) < 2),
@@ -625,7 +706,7 @@ let QuestGuide = {
 		h.push(`<details data-key="list"><summary>${t('List', { count: quests.length })}</summary><div class="qg-filter">`);
 		for (let key in views) h.push(`<button class="btn btn-slim${key === active ? ' btn-active' : ''}" data-filter="${key}">${t('Filter_' + key)} (${views[key].length})</button>`);
 		h.push('</div>');
-		for (let q of views[active]) h.push(QuestGuide.WikiRow(q, t('Kind_' + q.k) + (has('done', q) ? ' ✓' : has('now', q) ? ' ▶' : has('aborted', q) ? ' ✕' : '')));
+		for (let q of views[active]) h.push(QuestGuide.WikiRow(q, t('Kind_' + q.k) + ({ done: ' ✓', now: ' ▶', aborted: ' ✕' }[seen.get(q)] || '')));
 		h.push('</details>');
 		return h.join('');
 	},
@@ -647,20 +728,6 @@ let QuestGuide = {
 			this.open = !!QuestGuide.Opened[this.dataset.key];
 		}).on('toggle', function () {
 			QuestGuide.Opened[this.dataset.key] = this.open;
-		});
-		// a click on a later side quest: the player had it already, the forecast goes on behind it
-		let setPos = (kind, pos) => {
-			let data = QuestGuide.Load();
-			data.pos = Object.assign({}, data.pos, { [kind]: pos });
-			QuestGuide.Save();
-			QuestGuide.ShowOthers();
-			QuestGuide.Tooltips();
-		};
-		$body.find('.qg-cell[data-i]').on('click', function () {
-			setPos('side', { e: Number(this.dataset.e), i: Number(this.dataset.i) });
-		});
-		$body.find('.qg-reset').on('click', function () {
-			setPos(this.dataset.kind, undefined);
 		});
 		$body.find('.qg-filter button').on('click', function () {
 			QuestGuide.Load().filter = this.dataset.filter;
