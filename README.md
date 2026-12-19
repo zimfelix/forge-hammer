@@ -131,7 +131,53 @@ For Chrome, Brave, Edge and other Chromium browsers on a computer. Not for Firef
 
 Your game data is stored in your own browser only, never in this repository. Every installation starts empty, and every game world has its own storage. v1 is only made for and tested with one world. Two accounts on the same world need two browser profiles, otherwise their data gets mixed.
 
-* `js/web/<module>/`: one folder per feature, e.g. `investment`, `friendscompass`, `questguide`, `hotkeys`. `js/fork/`: backup. `dev/`: development tools and documentation
+**How the data flows**
+
+```text
+Forge of Empires server
+   │  answers the game gets anyway
+   ▼
+js/foeproxy.js ───► js/web/<module>/ ───► boxes in the game
+   reads along            │
+                          ▼
+                your browser only
+                ├─ localStorage   settings, friends, marks
+                └─ IndexedDB      investments, history
+                          │  every 2 hours, if something changed
+                          ▼
+                Downloads/ForgeHammer-Backup/
+```
+
+**Where to find what**
+
+```text
+forge-hammer-personal/
+├─ js/
+│  ├─ web/                    one folder per module
+│  │  ├─ friendscompass/      friends compass                    new
+│  │  ├─ profittracker/       return per friend                  new
+│  │  ├─ playertrace/         estimated activity of strangers    new
+│  │  ├─ investment/          investments box                    extended
+│  │  ├─ investnews/          what changed, ticking off          new
+│  │  ├─ investview/          filter, marks, sorting             new
+│  │  ├─ investstats/         Stats tab                          new
+│  │  ├─ investchart/         charts                             new
+│  │  ├─ fpspent/             all FP ever spent                  new
+│  │  ├─ gblevels/            My GBs tab                         new
+│  │  ├─ tracking/            history database                   new
+│  │  ├─ questguide/          quest guide and its data           new
+│  │  ├─ hotkeys/ boxlayout/ autofold/    handling of the boxes  new
+│  │  ├─ backup/ fullbackup/  backup in the game                 new
+│  │  └─ …                    all other modules: original
+│  ├─ fork/                   backup, extension side             new
+│  └─ internal.json           which modules load, in which order
+├─ dev/
+│  ├─ docs/                   one file per module (German)
+│  ├─ data/                   raw quest data, generated
+│  └─ quest-data.py           builds the quest data
+└─ manifest.json              entry point of the extension
+```
+
 * `dev/data/` and `js/web/questguide/data/`: generated quest data (about 100,000 lines), not code. Source: [Forge of Empires Wiki on Fandom](https://forgeofempires.fandom.com), CC BY-SA 3.0
 * Data flow, storage and changed upstream files: [dev/docs/architecture.md](dev/docs/architecture.md) (German)
 
@@ -140,3 +186,11 @@ Your game data is stored in your own browser only, never in this repository. Eve
 This is a personal fork of [Forge Hammer](https://github.com/outoftheline/forge-hammer), itself a fork of the FoE Helper, licensed under the [AGPL](LICENSE.md). The foundation is their work: [support them on Ko-Fi](https://ko-fi.com/forgehammer). Please report problems with the features above here, not there.
 
 Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.
+
+---
+
+> *“Given the opportunity, players will optimize the fun out of a game.”*
+>
+> **Soren Johnson**, designer of Civilization 4
+
+Whether this applies here, let the reader judge.
