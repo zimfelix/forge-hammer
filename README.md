@@ -2,6 +2,8 @@
 
 v1 · 19 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v1.zip) · [Install in 1 minute](#installation)
 
+**Note:** v1 is made for one game world and one account. Several worlds are not tested yet.
+
 ## Friends compass: the heart of it all
 
 Friendship is priceless. This box shows the return anyway, in percent.
@@ -15,11 +17,25 @@ The game shows you five friends at a time and keeps quiet about what they are go
 | | Category | Who belongs there |
 |---|---|---|
 | 🔴 | **Friends** | people you actually like. Profit is optional |
-| 🔵 | **Boost group** | you scratch my Arc, I scratch yours |
+| 🔵 | **Boost group** | you pay for mine, I pay for yours |
 | 🟢 | **Snipe** | wonderful people with badly protected Great Buildings |
 | 🟣 | **Unknown** | no idea who that is, but they accepted |
 
 Every dot is a friend, every group of five a page in the game. So you know where to click, even if you have forgotten why you are friends.
+
+**The arrows: who started this?**
+
+Did you add them, or did they add you? After 50 friends nobody knows, and asking is awkward. The circled line in the picture above is your whole friends list in one row: whom you asked, who asked you, who is still thinking about it, and how many places are left.
+
+| | Meaning |
+|---|---|
+| **→ 62** | you asked, they said yes |
+| **⧗ 36** | you asked, they are still thinking about it. Some have been thinking for a while |
+| **98/?** | all requests you have sent. The game does not reveal the limit, so neither can we |
+| **← 10** | they asked you. Enjoy it, it is the smaller number |
+| **Σ 108/140** | friends plus open requests: how full your friends list is. 140 comes from InnoGames support, not yet confirmed in the game |
+
+A **←** next to a name shows who came to you. So you always know how many places are left, and whose turn it is to feel needed.
 
 **Sniping: friendship with benefits**
 
@@ -34,7 +50,6 @@ Sniping means paying just enough FP into somebody else's Great Building to take 
 
 **And the paperwork**
 
-* Open requests, who asked whom, and how many friends still fit in
 * A log of everybody who joined, left or declined you. It never forgets, even if you would like to
 * Guild, rank and points of every friend
 
@@ -110,7 +125,7 @@ For Chrome, Brave, Edge and other Chromium browsers on a computer. Not for Firef
 
 ## Project structure
 
-Your game data is stored in your own browser only, never in this repository. Every installation starts empty, and every game world has its own storage. Two accounts on the same world need two browser profiles, otherwise their data gets mixed.
+Your game data is stored in your own browser only, never in this repository. Every installation starts empty, and every game world has its own storage. v1 is only made for and tested with one world. Two accounts on the same world need two browser profiles, otherwise their data gets mixed.
 
 * `js/web/<module>/`: one folder per feature, e.g. `investment`, `friendscompass`, `questguide`, `hotkeys`. `js/fork/`: backup. `dev/`: development tools and documentation
 * `dev/data/` and `js/web/questguide/data/`: generated quest data (about 100,000 lines), not code. Source: [Forge of Empires Wiki on Fandom](https://forgeofempires.fandom.com), CC BY-SA 3.0
