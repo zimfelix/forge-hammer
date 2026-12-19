@@ -15,6 +15,28 @@ Feel free to add documentation to our wiki, help out with translations via the i
 
 Additions of this personal fork (19 December 2026). Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.
 
+### FP investments: all your places at a glance
+
+![Contributions tab: filter bar, progress, stake, FP left, profit and state of every investment](dev/docs/img/investments.png)
+
+The original box lists your investments. This version turns it into a tool to work with:
+
+* **Filter and search** by state, mark, player, GB and stake, the sort order is remembered
+* **More figures:** what comes back, profit per missing FP, safe or unsafe, activity of the player
+* **New:** FP you have not looked at yet are orange until you tick them off, finished GBs appear above the table with their result
+* **Marks and notes** per GB, page compass that shows where a GB is in the list of the game
+
+### Friends compass: your friends list, sorted
+
+![Friends compass: friends as dots per page, categories, guild, points and profit per player](dev/docs/img/friends-compass.png)
+
+New box, not part of the original:
+
+* **Categories:** friends, boost group, snipe and unknown, shown as coloured dots per page of the game
+* **Activity, guild and points** of every friend, open requests and a log of all changes
+* **Return per player:** FP invested, return and profit, so you see which friends are worth it
+* **Suggestions** for the snipe category: players you invest in who are not in your guild
+
 ### Stats: what your investments earn
 
 ![Stats tab with five charts: net bank, total profit, return by stake, profit in percent and spent FP](dev/docs/img/stats.png)
@@ -52,10 +74,16 @@ Extends the existing box "Recurring Quests":
 * What the game shows comes first. Hidden rewards and the order come from the wiki and can be outdated, the 7% chance of diamonds is not official
 * **Where it is:** code in `js/web/questguide/`, quest data in `js/web/questguide/data/`, built by `dev/quest-data.py`. The original module `js/web/recurring-quests/` is unchanged
 
+### Hotkeys
+
+<img src="dev/docs/img/hotkeys.png" alt="Hotkeys box with four freely assignable shortcuts" width="350">
+
+Collapse, close, reopen or rearrange all boxes with one key, freely assignable. They only act on the boxes of the extension, never on the game.
+
 ### Project structure
 
 Your game data is stored in your own browser only, never in this repository. Every installation starts empty.
 
-* `js/web/<module>/`: one folder per feature. `js/fork/`: backup. `dev/`: development tools and documentation
+* `js/web/<module>/`: one folder per feature, e.g. `investment`, `friendscompass`, `questguide`, `hotkeys`. `js/fork/`: backup. `dev/`: development tools and documentation
 * `dev/data/` and `js/web/questguide/data/`: generated quest data (about 100,000 lines), not code. Source: [Forge of Empires Wiki on Fandom](https://forgeofempires.fandom.com), CC BY-SA 3.0
 * Data flow, storage and changed upstream files: [dev/docs/architecture.md](dev/docs/architecture.md) (German)
