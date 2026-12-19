@@ -189,8 +189,6 @@ Everything is only displayed and calculated from data the game sends anyway, plu
 
 ---
 
-> *“Given the opportunity, players will optimize the fun out of a game.”*
->
-> **Soren Johnson**, designer of Civilization 4
+<img src="dev/docs/img/quote.svg" width="760" alt="“Given the opportunity, players will optimize the fun out of a game.” Soren Johnson, designer of Civilization 4">
 
-Whether this applies here, let the reader judge.
+*Whether this applies here, let the reader judge.*
