@@ -605,6 +605,8 @@
 #InvestmentBody table tbody tr.mark-yellow td { background: rgba(220, 180, 40, 0.28); }
 #InvestmentBody table tbody tr.mark-green td { background: rgba(70, 170, 70, 0.28); }
 #InvestmentBody table tbody tr.mark-blue td { background: rgba(70, 130, 220, 0.28); }
+/* the track of the progress bar stays dark like in other rows, so the rest to the end can be seen (19.12.2026) */
+#InvestmentBody table tbody tr:is(.mark-red, .mark-yellow, .mark-green, .mark-blue) td.progress { background: var(--black-30); }
 
 #InvestmentBody .invest-mark {
 	cursor: pointer;

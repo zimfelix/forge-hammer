@@ -351,7 +351,7 @@ Object.assign(Investment, {
 			// tab not visible, no widths yet
 			if (!table.offsetWidth || check < 0 || rest < 0) return;
 
-			// #, player, activity | ✓ | category | building, gold | dates, progress, rank | invested | rest, × | ↩ = reward | profit
+			// #, player | ✓ | category | building, gold | dates, progress, rank | invested | rest, × | ↩ = reward | profit
 			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 4), left(rest - 1), left(rest), left(rest + 2), left(rest + 3), left(rest + 4)];
 			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
 			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');

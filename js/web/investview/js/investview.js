@@ -450,8 +450,9 @@ Object.assign(Investment, {
 				value: isNumber ? Number(td.dataset.number) || 0 : td.dataset.text || '' };
 		});
 		rows.sort((a, b) => {
-			// order of the list: the marked ones on top
-			if (!dir) return (b.el.dataset.mark ? 1 : 0) - (a.el.dataset.mark ? 1 : 0) || a.order - b.order;
+			// order of the list: the ones marked by hand on top, not the special buildings (blue, 19.12.2026, wish of the user)
+			let byHand = el => Investment.MarkColors.includes(el.dataset.mark) ? 1 : 0;
+			if (!dir) return byHand(b.el) - byHand(a.el) || a.order - b.order;
 			// profit: only a safe one can be counted on, so those come first in both directions
 			if (a.profit && a.safe !== b.safe) return a.safe ? -1 : 1;
 			return sign * (isNumber ? a.value - b.value : a.value.localeCompare(b.value)) || a.now - b.now;
@@ -483,11 +484,11 @@ Object.assign(Investment, {
 	ShownColor: (color, gb) => color || (gb && Investment.GetSpecial().includes(gb) ? 'blue' : ''),
 
 
-	// special buildings: marked blue like a mark by hand (open and "New", filter "marked only", marked ones on top), the Arc by default
+	// special buildings: marked blue like a mark by hand (open and "New", filter "marked only"), but not on top, the Arc by default
 	GetSpecial: () => JSON.parse(FH.Storage.getItem('InvestmentSpecial') || 'null') || ['X_FutureEra_Landmark1'],
 
 
-	// after the choice changed: rows, marked ones on top (only while there is no sort), filter and finished GBs at once
+	// after the choice changed: rows, filter and finished GBs at once
 	ShowSpecial: () => {
 		$('#InvestmentTable tbody tr[data-gb]').each((i, el) => Investment.UpdateMark($(el), {}));
 		$('#invest-special').toggleClass('btn-active', Investment.GetSpecial().length > 0);
