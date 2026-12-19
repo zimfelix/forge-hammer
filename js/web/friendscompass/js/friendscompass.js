@@ -733,6 +733,8 @@ let FriendsCompass = {
 			: members.filter(p => FriendsCompass.Filter === 'all' || FriendsCompass.HasCat(p.cat || 'open'));
 
 		// stake, return and profit per player in every view; the snipe list starts with the best profit
+		// all finished investments per player (database), loaded in the background, the column follows (20.12.2026)
+		if (typeof ProfitTracker !== 'undefined') ProfitTracker.LoadDone();
 		let profits = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
 			sortCol = FriendsCompass.SortCol || (profits && FriendsCompass.Filter === 'snipe' ? 'profit' : null),
 			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : -1;
@@ -796,7 +798,7 @@ let FriendsCompass = {
 				${gc.guild}
 				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.ShortNumber(p.score)}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
-				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id]) : invest[p.id]) || ''}</td>
+				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}</td>
 				${profits ? ProfitTracker.Cells(profits[p.id]) : ''}
 				${showDate ? `<td class="${dateCls}" title="${date ? moment(date).format('DD.MM.YYYY HH:mm') : ''}"><small>${date ? moment(date).format(moment(date).isSame(moment(), 'year') ? 'DD.MM.' : 'DD.MM.YY') : ''}</small></td>` : ''}
 			</tr>`);
@@ -983,7 +985,7 @@ let FriendsCompass = {
 			activity: p => p.activity === undefined ? null : p.activity,
 			score: p => p.score || 0,
 			cat: p => catOrder[p.cat] || 9,
-			invest: p => (profits ? ProfitTracker.Count(profits[p.id]) : invest[p.id]) || 0,
+			invest: p => (profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || 0,
 			stake: p => ProfitTracker.Stake(profits[p.id]) || null,
 			return: p => ProfitTracker.Return(profits[p.id]),
 			// booked and safe running profit together

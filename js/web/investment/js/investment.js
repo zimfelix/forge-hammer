@@ -159,14 +159,16 @@ let Investment = {
 		// the FP that belong to sumErtrag, for the return in percent
 		let sumCounted = 0;
 		let	sumMedals = 0;
+		// fork: FP in safe places and their profit, whatever the setting "only safe" says (back and total, 20.12.2026)
+		let sumSafeFp = 0, sumSafeProfit = 0;
 		let countHiddenElements = 0;
 
 		// save previous values for number animation
 		let easy_animate_start_values = {
 			investsto: Investment.Einsatz,
 			rewardsto: Investment.Ertrag,
-			totalsto: (StrategyPoints.AvailableFP + Investment.Ertrag + (Investment.Counted || 0)),
-			returnsto: (Investment.Ertrag + (Investment.Counted || 0)),
+			totalsto: (StrategyPoints.AvailableFP + (Investment.SafeFp || 0) + (Investment.SafeProfit || 0)),
+			returnsto: ((Investment.SafeFp || 0) + (Investment.SafeProfit || 0)),
 			medalssto: Investment.Medals
 		}
 
@@ -192,6 +194,8 @@ let Investment = {
 				sumEinsatz += ishidden ? 0 : AllInvestments[i].currentFp;
 				sumErtrag += ishidden || removeUnsafe ? 0 : AllInvestments[i].profit - AllInvestments[i].currentFp;
 				sumCounted += ishidden || removeUnsafe ? 0 : AllInvestments[i].currentFp;
+				sumSafeFp += ishidden || isNotSafe ? 0 : AllInvestments[i].currentFp;
+				sumSafeProfit += ishidden || isNotSafe ? 0 : AllInvestments[i].profit - AllInvestments[i].currentFp;
 				sumMedals += ishidden || removeUnsafe ? 0 : (AllInvestments[i].medals ? AllInvestments[i].medals : 0);
 			}
 		}
@@ -199,6 +203,8 @@ let Investment = {
 		Investment.Ertrag = sumErtrag;
 		Investment.Einsatz = sumEinsatz;
 		Investment.Counted = sumCounted;
+		Investment.SafeFp = sumSafeFp;
+		Investment.SafeProfit = sumSafeProfit;
 		Investment.Medals = sumMedals;
 		Investment.HiddenElements = countHiddenElements;
 
@@ -243,7 +249,7 @@ let Investment = {
 			t.push(`<div id="profit-percent-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ProfitPercentDesc'))}">${FH.t('Boxes.Investment.Short.ProfitPercent')} <strong class="profit-percent">–</strong></div>`);
 		}
 		if (showReturn === 1) {
-			t.push(`<div id="return-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ReturnDesc'))}"><span class="return-arrow">${FH.t('Boxes.Investment.Short.Return').replace(/:$/, '')}</span>: <strong class="return-storage">0</strong></div>`);
+			t.push(`<div id="return-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ReturnDesc'))}"><span class="return-arrow">${FH.t('Boxes.Investment.Short.Return').replace(/:$/, '')}</span>: <strong class="return-storage">0</strong> <span class="return-risk" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.RiskDesc'))}"></span></div>`);
 		}
 		t.push(`<div id="total-fp" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.TotalFP'))}">${FH.t('Boxes.Investment.Short.Total')} <strong class="total-storage-invest">0</strong></div>`);
 		
@@ -899,9 +905,12 @@ let Investment = {
 
 		// fork (wish of the user, 20.12.2026): back and total only count what comes back for sure. With "only safe"
 		// (removeUnsafeCalc) the FP in unsafe places are left out, Inv still shows all of them
-		let sumReturn = Investment.Counted + Ertrag;
+		let sumReturn = Investment.SafeFp + Investment.SafeProfit;
+		// fork: FP in unsafe places right now, beside the safe return (wish of the user, 20.12.2026)
+		let risk = Einsatz - Investment.SafeFp;
+		$('.return-risk').text(risk > 0 ? '⧗ ' + FH.HTML.Format(risk) : '');
 		// the tooltip may already have taken the title over
-		let investTitle = FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Invested') + '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.InvestedSplit'), { safe: FH.HTML.Format(Investment.Counted), unsafe: FH.HTML.Format(Einsatz - Investment.Counted) }));
+		let investTitle = FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Invested') + '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.InvestedSplit'), { safe: FH.HTML.Format(Investment.SafeFp), unsafe: FH.HTML.Format(Einsatz - Investment.SafeFp) }));
 		$('#invest-bar').attr({ 'title': investTitle, 'data-original-title': investTitle, 'data-bs-original-title': investTitle });
 		let returnstart = (startvalues.returnsto !== sumReturn) ? startvalues.returnsto : 0;
 
@@ -911,7 +920,7 @@ let Investment = {
 			duration: 750
 		});
 
-		let sumTotal = (StrategyPoints.AvailableFP + Ertrag + Investment.Counted);
+		let sumTotal = StrategyPoints.AvailableFP + sumReturn;
 		let totalstart = (startvalues.totalsto !== sumTotal) ? startvalues.totalsto : 0;
 
 		$('.total-storage-invest').easy_number_animate({

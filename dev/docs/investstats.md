@@ -38,6 +38,7 @@ Fork: fünf Felder nebeneinander, jedes mit einer anderen Form (Gestaltung am 19
 - Farben je Wert sind fest und auf Farbenblindheit geprüft, `gblevels` nutzt sie mit. Muss in 807 × 281 px ohne Scrollen passen (`Fit`). Achsenbeschriftung 9 px.
 
 - **Net Bank getrennt** (20.12.2026, Wunsch des Nutzers): Schichten von unten Inv ⧗✓ (`openSafeFp`), Gew ⧗✓, Frei, oben **Inv ⧗ unsicher** (`openUnsafeFp` = `openFp − openSafeFp`, orange). Σ Netto = Frei + Inv ⧗✓ + Gew ⧗✓, gleich wie Σ in der Kopfzeile; die unsichere Schicht liegt über Σ und zählt nicht (auch nicht in der Σ-Zeile des Tooltips). Ältere Stände bekommen `openSafeFp` aus `Estimate`, `net` wird danach berechnet.
+- **Kopf über der Grafik:** bei 4 Schichten gekürzte Werte (9,1k), die Zeile bleibt im eigenen Feld (20.12.2026: lief in „Total profit“).
 - **Outcome rechts drei Zahlen** (20.12.2026, ersetzt die Entscheidung vom 19.12.): zurück (= Breite rechts), Gewinn, Rendite.
 - **Spent-Hover** als Balken je Teil (`FPSpent.TipHtml`, eigenes Fenster statt `title`).
 - **Schritte** (20.12.2026): 6 h und 12 h ergänzt, `MaxSteps` 45 statt 30, letzter kurzer Schritt bleibt (vorher sprang der letzte Balken zwischen zusammengelegt und nicht).

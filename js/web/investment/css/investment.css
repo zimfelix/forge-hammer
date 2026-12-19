@@ -1069,3 +1069,9 @@
 	padding-right: 3px;
 	min-width: 8.5em;
 }
+
+/* FP in unsafe places beside the safe return (20.12.2026) */
+#InvestmentBody .return-risk {
+	color: #d28e05;
+	font-weight: bold;
+}

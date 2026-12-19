@@ -12,4 +12,4 @@ Fork: Rendite (%) und Gewinn (Belohnung inkl. Arche-Bonus − Einsatz) je Spiele
 
 **Blaupausen** (seit 19.12.2026, erst einmal Sammelstelle): Jeder Eintrag merkt Platz `r` und Blaupausen dieses Platzes ohne Bonus `bb` (aus `reward.blueprintRewards`, wie das Spiel sie schickt). Beim Verbuchen `bp` = `bb` mit dem Bonus des Aufstiegs, nur wenn der Platz feststeht (sicher, oder Endplatz = `r`), sonst ohne `bp`. Nie schätzen; ältere Buchungen haben keinen Wert.
 
-- **Spalte 🏰 im Freunde-Kompass** (20.12.2026): nur abgeschlossene Investments (verbucht + wartend), laufende nicht (`Count`).
+- **Spalte 🏰 im Freunde-Kompass** (20.12.2026): nur abgeschlossene Investments, laufende nicht. Gezählt werden alle Buchungen der Tracking-DB je Spieler, auch rekonstruierte (`c`), plus wartende (`Done`/`LoadDone`, lädt beim Zeichnen des Kompass im Hintergrund nach).

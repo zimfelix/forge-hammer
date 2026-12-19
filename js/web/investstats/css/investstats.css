@@ -124,6 +124,10 @@
 	position: absolute;
 	top: 0;
 	left: 4px;
+	/* never into the next panel (20.12.2026) */
+	right: 4px;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	font-size: 10px;
 	line-height: 13px;
 	white-space: nowrap;

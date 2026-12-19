@@ -578,3 +578,7 @@
 #invest-mygbs tr.gbl-missing:hover td,
 #invest-mygbs tr.gbl-missing.open td { opacity: 0.8; }
 #invest-mygbs tr.gbl-missing-head td { padding-top: 6px; font-size: 10px; opacity: 0.6; font-style: italic; }
+
+/* main ability bold, side ones quieter (20.12.2026) */
+#invest-mygbs .gbl-fx .gbl-fx-main { font-weight: bold; }
+#invest-mygbs .gbl-fx .gbl-fx-side { opacity: 0.75; }

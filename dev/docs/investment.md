@@ -27,7 +27,7 @@ Fork: Orange im Balken = FP, die der Nutzer noch nicht angeschaut hat, je LG gem
 
 ## Änderungen 20.12.2026 (Wünsche des Nutzers)
 
-- **Kopfzeile:** „Prof ✓“ entfernt (steckt in ↩ und Σ). ↩ = FP auf sicheren Plätzen + deren Gewinn (`Investment.Counted + Ertrag`), Σ = Lager + ↩. Unsichere FP zählen erst, wenn sie zurück sind; Inv zeigt weiter alle, Tooltip „davon sicher / unsicher“. Gilt mit der Einstellung „nur sichere“ (`removeUnsafeCalc`), sonst wie Upstream. Leiste schneidet nie ab (18 px Abstand links/rechts, sonst zweite Zeile).
+- **Kopfzeile:** „Prof ✓“ entfernt (steckt in ↩ und Σ). ↩ = FP auf sicheren Plätzen + deren Gewinn (`Investment.Counted + Ertrag`), Σ = Lager + ↩. Unsichere FP zählen erst, wenn sie zurück sind; Inv zeigt weiter alle, Tooltip „davon sicher / unsicher“. Seit dem 20.12.2026 abends unabhängig von der Einstellung „nur sichere“ (`Investment.SafeFp`/`SafeProfit`): Der Nutzer hatte sie aus, ↩ sank deshalb nicht. Hinter ↩ steht orange „⧗ n“ = FP auf unsicheren Plätzen (Inv − sicherer Teil), leer bei 0. Leiste schneidet nie ab (18 px Abstand links/rechts, sonst zweite Zeile).
 - **Spalten:** „Left“ entfernt, „Akt.“ steht rechts neben Gold, links vor dem Fortschritt. Die Datumszeile unter der Tabelle ist weg. `AlignNews` richtet „Finished GBs“ an `th.inv-head` aus.
 - **„Neu“ beim Betreten:** `Investment.StartVisit` (aus `autofold` beim Öffnen des Rathauses) und `LookPending`/`JumpPending` ab Spielstart `true`. Vorher nur beim Verlassen gesetzt: Der erste Besuch nach dem Start und Besuche nach einem nicht erkannten Verlassen begannen ohne „Neu“.
 - **Hotkeys:** ⌥↩ hakt Zeilen und fertige LGs ab (blass bis Rathaus zu), **⌃↩** (`clearDone`, `Investment.ClearDone`) hakt ab und nimmt alle fertigen LGs sofort aus der Liste.

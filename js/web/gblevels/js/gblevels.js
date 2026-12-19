@@ -264,7 +264,10 @@ let GBLevels = {
 	 * is never committed and the effects are missing without it (20.12.2026).
 	 */
 	Bonuses: null,
-	FxColors: ['#338ced', '#e24d8b', '#0aac23'],
+	// main ability = the first effect of its own, the general productions many GBs have are side ones (wish of the user,
+	// 20.12.2026): main in colour with its shade, side ones white / grey without
+	FxSide: /^(Gildengüter|Forge-Punkte|Münz-Produktion|Vorrats-?[Pp]roduktion|Güter-Produktion|Medaillen-Produktion|Bevölkerung|Zufriedenheit)$/,
+	FxColors: { main: '#338ced', main2: '#7fb8f5', side: ['#e8e2da', '#9a948d'] },
 	LoadBonuses: async () => {
 		if (GBLevels.Bonuses) return;
 		GBLevels.Bonuses = await fetch(FH.extUrl + 'js/web/gblevels/data/gb-bonuses.json').then(r => r.ok ? r.json() : { gbs: {} }).catch(() => ({ gbs: {} }));
@@ -275,9 +278,12 @@ let GBLevels = {
 	 * Effects from the built level to 100 levels later (as far as the data goes): [{ label, unit, color, points }].
 	 */
 	Effects: (gb, level) => {
-		let list = GBLevels.Bonuses?.gbs?.[gb]?.bonuses || [];
-		return list.slice(0, 3).map((b, i) => ({
-			label: b.label, unit: b.unit, color: GBLevels.FxColors[i],
+		let list = (GBLevels.Bonuses?.gbs?.[gb]?.bonuses || []).slice(0, 3),
+			// only general effects: the first one; two columns of the main ability (e.g. chance and amount) are both main
+			label = list[Math.max(list.findIndex(b => !GBLevels.FxSide.test(b.label)), 0)]?.label, side = 0, mains = 0;
+		// main first
+		return list.map(b => ({ b: b, main: b.label === label })).sort((a, c) => c.main - a.main).map(({ b, main }) => ({
+			label: b.label, unit: b.unit, main: main, color: main ? (mains++ ? GBLevels.FxColors.main2 : GBLevels.FxColors.main) : GBLevels.FxColors.side[side++] || GBLevels.FxColors.side[1],
 			points: b.values.map((v, n) => ({ x: n + 1, y: v })).filter(p => p.y !== null && p.x >= Math.max(level, 1) && p.x <= level + 100)
 		})).filter(e => e.points.length);
 	},
@@ -653,13 +659,13 @@ let GBLevels = {
 		let built = g.entry?.NewLevel || 0, fx = GBLevels.Effects(g.id, built);
 		h.push(chart(`${t('Effects')} <span>${t('EffectsNext')}</span>`, fx.length ? (() => {
 			let end = Math.max(...fx.map(e => e.points[e.points.length - 1].x)), start = Math.min(...fx.map(e => e.points[0].x));
-			return `<div class="gbl-fx">${fx.map(e => `<div><i style="background: ${e.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(e.label)}</span> <b>${GBLevels.FxText(e, e.points[0].y)}</b> → ${GBLevels.FxText(e, e.points[e.points.length - 1].y)}</div>`).join('')}</div>`
+			return `<div class="gbl-fx">${fx.map(e => `<div class="${e.main ? 'gbl-fx-main' : 'gbl-fx-side'}"><i style="background: ${e.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(e.label)}</span> <b>${GBLevels.FxText(e, e.points[0].y)}</b> → ${GBLevels.FxText(e, e.points[e.points.length - 1].y)}</div>`).join('')}</div>`
 				+ GBLevels.Chart({
 					x: start === end ? [start - 1, end + 1] : [start, end], title: levelTitle, y: [0, 100], yTicks: [],
 					xTicks: GBLevels.Ticks(start, end, 5, true).map(n => ({ v: n, text: n })),
 					lines: fx.map(e => {
 						let top = Math.max(...e.points.map(p => p.y), 1e-9);
-						return { name: e.label, color: e.color, text: v => GBLevels.FxText(e, e.points.find(p => p.x === v)?.y), points: e.points.map(p => ({ x: p.x, y: p.y / top * 100 })) };
+						return { name: e.label, color: e.color, flat: !e.main, text: v => GBLevels.FxText(e, e.points.find(p => p.x === v)?.y), points: e.points.map(p => ({ x: p.x, y: p.y / top * 100 })) };
 					})
 				});
 		})() : `<div class="gbl-empty">${t(GBLevels.Bonuses?.gbs?.[g.id] ? 'NoEffectsLeft' : 'NoEffects')}</div>`));
@@ -812,6 +818,8 @@ let GBLevels = {
 		c.lines.forEach((l, i) => {
 			let path = GBLevels.Path(l.points.map(p => [x(p.x), y(p.y)]));
 			if (!path) return;
+			// a line without shade (side effects)
+			if (l.flat) return paths.push(`<path class="line" d="${path}" stroke="${l.color}"/>`);
 			// they lie on top of each other: many of them are paler
 			fills.push(`<linearGradient id="gbl-fill-${id}-${i}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop stop-color="${l.color}" stop-opacity="${c.lines.length > 1 ? Math.max(Math.min(1.2 / c.lines.length, 0.24), 0.08) : 0.4}"/><stop offset="1" stop-color="${l.color}" stop-opacity="0"/></linearGradient><path d="${path}L${x(l.points[l.points.length - 1].x)},100L${x(l.points[0].x)},100Z" fill="url(#gbl-fill-${id}-${i})"/>`);
 			paths.push(`<path class="line" d="${path}" stroke="${l.color}"/>`);

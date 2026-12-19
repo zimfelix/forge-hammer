@@ -306,8 +306,31 @@ let ProfitTracker = {
 	/**
 	 * All investments at this player since the tracker started: finished, waiting and running.
 	 */
-	// finished ones only (booked + waiting for the final place), not the running ones (wish of the user, 20.12.2026)
-	Count: (s) => s ? s.n + s.waitN : 0,
+	// finished ones only (booked + waiting for the final place), not the running ones; all of them since the first
+	// booking of the database, also the reconstructed ones (Done), else since the tracker started (wish of the user, 20.12.2026)
+	Count: (s, id) => (id !== undefined && ProfitTracker.Done?.[id] !== undefined ? ProfitTracker.Done[id] : s ? s.n : 0) + (s ? s.waitN : 0),
+
+
+	/**
+	 * Finished investments per player from the bookings of the tracking database and the tracker ({ id: count }, c = several
+	 * in one booking). Taken back ones are running again. Loaded when the compass shows the column.
+	 */
+	Done: null,
+	LoadDone: async () => {
+		if (typeof Tracking === 'undefined' || !Tracking.db) return;
+		let d = ProfitTracker.Load() || ProfitTracker.Empty(), all = {}, out = {};
+		try { for (let o of await Tracking.db.bookings.toArray()) all[o.key] = o; }
+		catch (e) { return console.warn('[ProfitTracker]', e); }
+		for (let o of d.done) if (o.k) all[o.k] = Object.assign({ player: o.p }, o);
+		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
+		for (let o of Object.values(all)) {
+			let id = o.player ?? o.p;
+			if (id !== undefined && id !== null) out[id] = (out[id] || 0) + (o.c || 1);
+		}
+		let changed = JSON.stringify(out) !== JSON.stringify(ProfitTracker.Done);
+		ProfitTracker.Done = out;
+		if (changed && typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
+	},
 
 
 	/**
