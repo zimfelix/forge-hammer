@@ -134,6 +134,27 @@ Object.assign(Investment, {
 
 
 	/**
+	 * Hotkey (⌥↩): every row like the head of ✓, and every finished GB as seen: pale until the town hall is closed,
+	 * the same as ticking it off by hand. Nothing left to tick and "New" on: "New" off like its button, back to the whole
+	 * list. So ⌥↩ twice finishes a round (wish of the user, 19.12.2026).
+	 */
+	SeeEverything: () => {
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
+			keys = Object.keys(news).filter(k => !news[k].seen),
+			rows = $('#InvestmentTable tbody tr[data-grown]').filter((i, el) => Number(el.dataset.grown) > 0).length;
+		if (!keys.length && !rows) {
+			if (Investment.OnlyChanged) $('#invest-look').trigger('click');
+			return;
+		}
+		Investment.SeeAll();
+		if (!keys.length) return;
+		for (let k of keys) news[k].seen = Date.now();
+		FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
+		Investment.ShowNews();
+	},
+
+
+	/**
 	 * The player deals with the GBs of this player: finished ones are ticked off, pale until the town hall is closed.
 	 * Only those noticed so far, one that finishes meanwhile is still news.
 	 */

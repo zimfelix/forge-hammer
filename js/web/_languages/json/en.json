@@ -1002,6 +1002,7 @@
   "Boxes.FriendsCompass.ActivitySince": "level seen since __date__",
   "Boxes.FriendsCompass.ActivityLegendExtra": "Tooltip: since when the box sees this level. If e.g. ● turns into a yellow ! on 17.12., the player was last active around 15.12.",
   "Boxes.Hotkeys.Action.reopen": "Reopen the boxes closed by “close all”",
+  "Boxes.Hotkeys.Action.seeAll": "Investments (tab Contributions only): tick off all rows and finished GBs",
   "Boxes.PlayerTrace.Estimate": "Estimate from own observation (no value from the game)",
   "Boxes.PlayerTrace.LastActive": "last seen active: __date__ – __how__",
   "Boxes.PlayerTrace.ByEvent": "event in your city",

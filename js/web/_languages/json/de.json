@@ -1000,6 +1000,7 @@
   "Boxes.FriendsCompass.ActivitySince": "diese Stufe gesehen seit __date__",
   "Boxes.FriendsCompass.ActivityLegendExtra": "Im Tooltip: seit wann die Box diese Stufe sieht. Wechselt z. B. ● → gelbes ! am 17.12., war der Spieler etwa seit dem 15.12. nicht mehr aktiv.",
   "Boxes.Hotkeys.Action.reopen": "Mit „Alle schließen“ geschlossene Boxen wieder öffnen",
+  "Boxes.Hotkeys.Action.seeAll": "Investitionen (nur Tab Contributions): alle Zeilen und abgeschlossenen LGs abhaken",
   "Boxes.PlayerTrace.Estimate": "Schätzung aus eigener Beobachtung (kein Wert vom Spiel)",
   "Boxes.PlayerTrace.LastActive": "zuletzt aktiv gesehen: __date__ – __how__",
   "Boxes.PlayerTrace.ByEvent": "Ereignis in deiner Stadt",

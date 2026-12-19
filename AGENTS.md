@@ -58,7 +58,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/friendscompass/` | Fork: Freunde-Kompass (Freundesliste, Kategorien, offene Anfragen, Aktivität, Verlauf). Muss in 633 × 294 px passen → `dev/docs/friendscompass.md` |
 | `js/web/boxlayout/` | Fork: ⊞ im Box-Kopf (Standard-Position/Größe je Box), offene Boxen nach Spielstart wieder öffnen |
 | `js/web/autofold/` | Fork: klappt Investitionen und LG-Rechner mit den Spielfenstern auf und zu (`Stack` bildet die offenen Fenster nach) → `dev/docs/autofold.md` |
-| `js/web/hotkeys/` | Fork: frei belegbare Hotkeys für alle Boxen (⌥K/W/O/L), Hinweise im Kopf von Kompass und Investitionen |
+| `js/web/hotkeys/` | Fork: frei belegbare Hotkeys für alle Boxen (⌥K/W/O/L, ⌥↩ = Investitionen alle abhaken), Hinweise im Kopf von Kompass und Investitionen |
 | `js/web/playertrace/` | Fork: Aktivitäts-Schätzung für Fremde aus Punkteänderungen und Ereignissen (hüllt `FH.Main.UpdatePlayerDictCore`) |
 | `js/web/backup/` | Fork: Spiegel aller Einstellungen in `chrome.storage.local`, Schutz bei Datenverlust (`Guards`, `Lock`) → `dev/docs/backup.md` |
 | `js/web/fullbackup/` | Fork: Gesamtsicherung als ZIP nach `Downloads/ForgeHammer-Backup/`, **nie überschreiben, nie löschen, nie committen** (kann Discord-Webhooks enthalten) → `dev/docs/backup.md` |

@@ -19,7 +19,11 @@ let Hotkeys = {
 		toggleMinimize: { def: 'Alt+KeyK', run: () => Hotkeys.ToggleMinimizeAll() },
 		closeAll: { def: 'Alt+KeyW', run: () => Hotkeys.CloseAll() },
 		reopen: { def: 'Alt+KeyO', run: () => Hotkeys.Reopen() },
-		restoreLayouts: { def: 'Alt+KeyL', run: () => Hotkeys.RestoreLayouts() }
+		restoreLayouts: { def: 'Alt+KeyL', run: () => Hotkeys.RestoreLayouts() },
+		// investments only (wish of the user, 19.12.2026): tick off every row and every finished GB, only while the box is
+		// open on its tab "Contributions"; elsewhere the key is left to the game. Its hint is only shown in that box (boxes)
+		seeAll: { def: 'Alt+Enter', boxes: ['Investment'], when: () => typeof Investment !== 'undefined' && $('#Investment').is(':visible:not(.closed)')
+			&& $('#InvestmentBody .investment-tabs li.tab-contributions.active').length > 0 && $('#InvestmentTable').length > 0, run: () => Investment.SeeEverything() }
 	},
 
 	// boxes the actions leave alone
@@ -81,12 +85,12 @@ let Hotkeys = {
 
 
 	/**
-	 * Readable form: "Alt+KeyM" -> "⌥ M" on a Mac, "Alt + M" elsewhere.
+	 * Readable form: "Alt+KeyM" -> "⌥ M" (Enter: ↩) on a Mac, "Alt + M" elsewhere.
 	 */
 	Label: (combo) => {
 		if (!combo) return '–';
 		let mac = /Mac/.test(navigator.platform),
-			names = mac ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win' };
+			names = mac ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘', Enter: '↩' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win' };
 		return combo.split('+').map(p => names[p] || p.replace(/^Key/, '').replace(/^Digit/, '')).join(mac ? ' ' : ' + ');
 	},
 
@@ -113,6 +117,7 @@ let Hotkeys = {
 		let config = Hotkeys.GetConfig();
 		for (let a in config) {
 			if (config[a] && config[a] === combo) {
+				if (Hotkeys.Actions[a].when && !Hotkeys.Actions[a].when()) return;
 				e.preventDefault();
 				e.stopImmediatePropagation();
 				Hotkeys.Actions[a].run();
@@ -123,13 +128,14 @@ let Hotkeys = {
 
 
 	/**
-	 * Short hotkey list ("⌥K ⌥W ⌥O ⌥L") in the header, right aligned before the header buttons.
+	 * Short hotkey list ("⌥K ⌥W ⌥O ⌥L ⌥↩") in the header, right aligned before the header buttons.
 	 */
 	AddHints: (force) => {
-		let config = Hotkeys.GetConfig(),
-			text = Object.keys(Hotkeys.Actions).map(a => config[a] ? Hotkeys.Label(config[a]).replace(/ /g, '') : '').filter(Boolean).join(' ');
+		let config = Hotkeys.GetConfig();
 
 		for (let id of Hotkeys.HintBoxes) {
+			let text = Object.keys(Hotkeys.Actions).filter(a => config[a] && (!Hotkeys.Actions[a].boxes || Hotkeys.Actions[a].boxes.includes(id)))
+				.map(a => Hotkeys.Label(config[a]).replace(/ /g, '')).join(' ');
 			let $buttons = $('#' + id + 'Buttons');
 			if (!$buttons.length) continue;
 			let $hint = $('#' + id + 'Header .hk-hints');
