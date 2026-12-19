@@ -1,0 +1,371 @@
+/*
+ * Copyright (C) 2026 Forge Hammer
+ * Licensed under AGPL - See LICENSE.md for full license details.
+ *
+ * Fork module: what is new in the contributions list since the player last looked: new FP per GB, finished GBs above the
+ * table, the check mark that marks them as seen. Never reset by time.
+ * Extends the Investment object (investment module), so everything is called as Investment.X and the upstream file stays
+ * close to the original.
+ */
+
+Object.assign(Investment, {
+
+	// GB opened last { key, time }: the game asks for the list again right after that
+	LastOpened: null,
+
+
+	// the list comes within this time (ms)
+	OpenedRefresh: 3000,
+
+
+	OnlyChanged: false,
+
+
+	/**
+	 * Changes the player has not seen yet, remembered per GB: { base, cur, seen }, keys are player_entity.
+	 * base = state when the GB was seen last (t = time), everything on top of it is orange. cur = latest state.
+	 * A GB is seen when it is opened in the game or ticked off (column ✓, its header ticks all), never by time: what was not looked at stays.
+	 * Safe places are ticked off as soon as the list comes.
+	 * seen = { all, own, from, t }: FP that were seen since the town hall was opened, shown pale until it is closed.
+	 */
+	SeeList: async (list) => {
+		let look = Investment.GetLook(),
+			now = Date.now(),
+			cur = {};
+		for (let c of list) {
+			if (c.player.player_id === FH.Player.ID || c.forge_points === undefined) continue;
+			cur[c.player.player_id + '_' + c.entity_id] = { level: c.level, p: c.current_progress, own: c.forge_points, player: c.player.name, gb: c.name };
+		}
+		// an empty answer while a lot is running is more likely an error than everything levelled at once
+		if (!Object.keys(cur).length && Object.keys(look?.cur || {}).length >= 5) return;
+
+		Investment.AddNews(look, cur, now);
+		if (!look) {
+			// first time: what the box knew until now
+			let base = {}, settings = JSON.parse(FH.Storage.getItem('InvestmentSettings') || '{}');
+			for (let g of await IndexDB.db.investhistory.toArray()) base[g.playerId + '_' + g.entity_id] = { level: g.level, p: g.current_progress, own: g.currentFp, player: g.playerName, gb: g.gbname };
+			look = { base: base, baseAt: settings.lastupdate ? +new Date(settings.lastupdate) : now };
+		}
+
+		let base = {}, seen = {}, opened = Investment.LastOpened;
+		for (let k in cur) {
+			let old = look.base[k],
+				justOpened = opened?.key === k && now - opened.time < Investment.OpenedRefresh;
+			// new investments and new levels have no earlier state
+			base[k] = old && (old.level || 0) === (cur[k].level || 0) && !justOpened ? Object.assign({ t: look.baseAt || now }, old) : Object.assign({ t: now }, cur[k]);
+			if (look.seen?.[k] && old && (old.level || 0) === (cur[k].level || 0)) seen[k] = look.seen[k];
+		}
+		look = { base: base, cur: cur, seen: seen };
+		// nothing to do where the place is safe: ticked off right away, pale until the town hall is closed
+		for (let c of list) {
+			let key = c.player.player_id + '_' + c.entity_id;
+			if (cur[key] && c.forge_points >= c.max_progress - (c.current_progress || 0)) Investment.SetSeen(look, key);
+		}
+		Investment.SaveLook(look);
+	},
+
+
+	SaveLook: (look) => FH.Storage.setItem('InvestmentLook', JSON.stringify(look)),
+
+
+	/**
+	 * GB on the screen: its changes are seen. FP paid there by the player are not news either.
+	 */
+	SeeGB: (gb) => {
+		let entity = gb?.Entity, list = gb?.Rankings;
+		if (!entity || !Array.isArray(list) || gb.isPreviousLevel || !entity.player_id || entity.player_id === FH.Player.ID) return;
+
+		let look = Investment.GetLook(),
+			key = entity.player_id + '_' + entity.id,
+			cur = look?.cur?.[key];
+		Investment.LastOpened = { key: key, time: Date.now() };
+		if (!cur || (Number(entity.level) || 0) !== (Number(cur.level) || 0)) return;
+
+		Investment.SetSeen(look, key,
+			list.reduce((sum, r) => sum + (r.forge_points || 0), 0),
+			list.find(r => r.player?.player_id === FH.Player.ID)?.forge_points || 0);
+		Investment.SaveLook(look);
+		Investment.RefreshLook();
+	},
+
+
+	SetSeen: (look, key, progress = 0, own = 0) => {
+		let cur = look.cur[key],
+			now = Date.now(),
+			state = Object.assign({}, cur, { p: Math.max(cur.p, progress), own: Math.max(cur.own, own), t: now }),
+			grown = Investment.GetGrowth(look, key, state.level, state.p, state.own),
+			before = look.seen?.[key];
+		if (grown.all > 0) {
+			look.seen = look.seen || {};
+			look.seen[key] = { all: grown.all + (before?.all || 0), own: grown.own + (before?.own || 0), from: before?.from || look.base[key].t || look.baseAt, t: now };
+		}
+		look.base[key] = state;
+	},
+
+
+	SeeOne: (key) => {
+		let look = Investment.GetLook();
+		if (!look?.cur?.[key]) return;
+		Investment.SetSeen(look, key);
+		Investment.SaveLook(look);
+		Investment.RefreshLook();
+	},
+
+
+	SeeAll: () => {
+		let look = Investment.GetLook();
+		if (!look?.cur) return;
+		for (let key in look.cur) Investment.SetSeen(look, key);
+		Investment.SaveLook(look);
+		Investment.RefreshLook();
+	},
+
+
+	/**
+	 * The player deals with the GBs of this player: finished ones are ticked off, pale until the town hall is closed.
+	 * Only those noticed so far, one that finishes meanwhile is still news.
+	 */
+	SeePlayer: (playerId) => {
+		if (!playerId || playerId === FH.Player.ID) return;
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
+			keys = Object.keys(news).filter(k => k.startsWith(playerId + '_') && !news[k].seen);
+		if (!keys.length) return;
+		for (let k of keys) news[k].seen = Date.now();
+		FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
+		Investment.ShowNews();
+	},
+
+
+	/**
+	 * Town hall closed (recognised by the autofold module): the pale ones are done.
+	 */
+	LeaveList: () => {
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
+			done = Object.keys(news).filter(k => news[k].seen);
+		if (done.length) Investment.CheckNews(done);
+
+		let look = Investment.GetLook();
+		if (!look?.seen || !Object.keys(look.seen).length) return;
+		look.seen = {};
+		Investment.SaveLook(look);
+		Investment.RefreshLook();
+	},
+
+
+	/**
+	 * GBs that left the list or reached the next level since the list was seen last. They stay as news until the player
+	 * checks them off: { player_entity_level: { player, gb, level, own, t, seen } }, t = when it was noticed, seen = see SeePlayer.
+	 */
+	AddNews: (look, cur, now) => {
+		if (!look?.cur) return;
+		let saved = FH.Storage.getItem('InvestmentNews'),
+			news = JSON.parse(saved || '{}') || {},
+			// first time: also those the list has shown as gone so far
+			before = saved ? [look.cur] : [look.base, look.cur];
+		for (let list of before) {
+			for (let k in list) {
+				let old = list[k];
+				if (cur[k]?.level === old.level) continue;
+				news[k + '_' + (old.level || 0)] ||= { player: old.player, gb: old.gb, level: Number(old.level) || 0, own: old.own, t: now };
+			}
+		}
+		// still running after all
+		for (let k in cur) delete news[k + '_' + (cur[k].level || 0)];
+		FH.Storage.setItem('InvestmentNews', JSON.stringify(Object.fromEntries(Object.entries(news).slice(-200))));
+	},
+
+
+	/**
+	 * First of the other GBs of a player the own FP are running in: page/row as in the table, a click shows the row.
+	 * The tooltip names all of them.
+	 */
+	BuildNewsLink: (playerId, positions, look) => {
+		let esc = FH.HTML.escapeHtml,
+			place = key => `${Math.floor(positions[key] / 10) + 1}/${positions[key] % 10 + 1}`,
+			keys = Object.keys(look?.cur || {}).filter(k => k.startsWith(playerId + '_') && positions[k] !== undefined).sort((a, b) => positions[a] - positions[b]);
+		if (!keys.length) return `<span class="news-none" title="${esc(FH.t('Boxes.Investment.News.NoOther'))}">–</span>`;
+		return `<span class="news-link" data-key="${esc(keys[0])}" title="${esc(keys.map(k => `${place(k)} ${look.cur[k].gb} (${look.cur[k].level || 0})`).join('\n'))}">${place(keys[0])}</span>`;
+	},
+
+
+	/**
+	 * One line per finished GB above the table, newest first. With the result as soon as the profit tracker has booked it.
+	 */
+	ShowNews: () => {
+		let top = $('.invest-news-list').scrollTop() || 0;
+		$('#invest-news').remove();
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
+			booked = Object.fromEntries((typeof ProfitTracker !== 'undefined' && ProfitTracker.Load()?.done || []).map(o => [o.k, o])),
+			list = Object.entries(news).map(([k, n]) => ({ k: k, n: n, b: booked[k], t: booked[k]?.d || n.t })).sort((a, b) => b.t - a.t),
+			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
+			look = Investment.GetLook(),
+			esc = FH.HTML.escapeHtml,
+			t = key => FH.t('Boxes.Investment.News.' + key);
+		if (!list.length) return;
+
+		let rows = list.map(({ k, n, b, t: time }) => {
+			let own = b ? b.fp : n.own,
+				profit = b ? b.rw - b.fp : 0,
+				link = Investment.BuildNewsLink(k.split('_')[0], positions, look),
+				tip = text => `title="${esc(text)}"`,
+				reward = b ? `<span>${b.rw ? FH.HTML.Format(b.rw) : 0}</span>` : `<span ${tip(t('OpenDesc'))}>?</span>`,
+				gain = b ? `<b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>` : '';
+			// same order as the columns of the table: # player | ✓ | building | progress | invested | rest, ×, ↩ | profit
+			return `<div class="invest-news-row${n.seen ? ' seen' : ''}" data-key="${esc(k)}">
+				<span class="news-player"><span class="news-place">${link}</span><span class="news-name">${Investment.BuildPlayerCell(k.split('_')[0], n.player, FH.Players.Dict[k.split('_')[0]]?.Avatar)}</span></span>
+				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
+				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>(${n.level}→${n.level + 1})</small></span>
+				<span class="news-time">${moment(time).format('DD.MM. HH:mm')}</span>
+				<span class="news-num">${FH.HTML.Format(own || 0)}</span>
+				<span class="news-num news-reward">${reward}</span>
+				<span class="news-num">${gain}</span>
+			</div>`;
+		});
+		$('#history-wrapper').prepend(`<div id="invest-news"><div class="invest-news-head">
+			<span>${t('Title')} (${list.filter(e => !e.n.seen).length})</span>
+			<span class="news-all" title="${esc(t('All'))}">✓</span>
+			<span class="news-gb"></span>
+			<span class="news-num">${t('Time')}</span>
+			<span class="news-num">${FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '')}</span>
+			<span class="news-num">${t('Reward')}</span>
+			<span class="news-num">${FH.t('Boxes.Investment.Overview.Profit')}</span>
+		</div><div class="invest-news-list">${rows.join('')}</div></div>`);
+
+		$('#invest-news').on('click', '.news-check', function () {
+			Investment.CheckNews([$(this).closest('.invest-news-row').attr('data-key')]);
+		}).on('click', '.news-all', () => Investment.CheckNews(list.map(e => e.k))).on('click', '.news-link', function () {
+			let key = $(this).attr('data-key');
+			Investment.JumpTo($('#InvestmentTable tbody tr[data-key]').filter(function () { return $(this).attr('data-key') === key; }));
+		});
+		$('.invest-news-list').scrollTop(top);
+		Investment.AlignNews();
+	},
+
+
+	/**
+	 * The news use the column positions of the table below, whose widths depend on content, settings and box size.
+	 */
+	AlignNews: () => {
+		Investment.NewsObserver?.disconnect();
+		let table = document.getElementById('InvestmentTable'),
+			news = document.getElementById('invest-news');
+		if (!table || !news) return;
+
+		Investment.NewsObserver = new ResizeObserver(() => {
+			let ths = [...table.querySelectorAll('thead th')],
+				check = ths.findIndex(th => th.classList.contains('check-col')),
+				rest = ths.findIndex(th => th.classList.contains('inv-rest-head')),
+				zero = news.getBoundingClientRect().left,
+				left = i => ths[i].getBoundingClientRect().left - zero;
+			// tab not visible, no widths yet
+			if (!table.offsetWidth || check < 0 || rest < 0) return;
+
+			// #, player, activity | ✓ | building, mark | dates, progress, rank | invested | rest, ×, ↩ | profit
+			let edges = [0, left(check), left(check + 1), left(check + 3), left(rest - 1), left(rest), left(rest + 3), left(rest + 4)];
+			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
+			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
+		});
+		Investment.NewsObserver.observe(table);
+	},
+
+
+	CheckNews: (keys) => {
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {};
+		for (let k of keys) delete news[k];
+		FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
+		Investment.ShowNews();
+	},
+
+
+	/**
+	 * Scrolls to a row of the table, a row hidden by the filter is shown for it.
+	 */
+	JumpTo: ($row) => {
+		if (!$row.length) return;
+		$row.removeClass('filtered-out hide');
+		$row[0].scrollIntoView({ block: 'center' });
+		$row.addClass('compass-flash');
+		setTimeout(() => $row.removeClass('compass-flash'), 1200);
+	},
+
+
+	GetLook: () => JSON.parse(FH.Storage.getItem('InvestmentLook') || 'null'),
+
+
+	/**
+	 * FP added since the GB was seen last, all = by everyone, own = by the player. New investments have no earlier state.
+	 */
+	GetGrowth: (look, key, level, progress, own) => {
+		let old = look?.base?.[key];
+		if (!old || (Number(old.level) || 0) !== (Number(level) || 0)) return { all: 0, own: 0 };
+		return { all: Math.max(progress - old.p, 0), own: Math.max(own - old.own, 0) };
+	},
+
+
+	/**
+	 * Content of the progress cell: orange = not seen yet, pale with ✓ = seen since the town hall was opened.
+	 */
+	BuildProgress: (look, key, level, progress, max, own) => {
+		let grown = Investment.GetGrowth(look, key, level, progress, own),
+			seen = grown.all ? null : look?.seen?.[key],
+			part = Math.min(grown.all || seen?.all || 0, progress),
+			date = time => moment(time).format(FH.t('DateTime')),
+			width = progress / max * 100,
+			partWidth = part / max * 100,
+			html = `<div class="progbar" style="width: ${width - partWidth}%"></div>`;
+		if (part) {
+			let title = seen ? FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Seen'), { time: moment(seen.t).format('HH:mm'), date: date(seen.from), all: seen.all, own: seen.own })
+				: FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Diff'), { date: date(look.base[key].t || look.baseAt), all: grown.all, own: grown.own });
+			html += `<div class="progbar progbar-new${seen ? ' seen' : ''}" style="left: ${width - partWidth}%; width: ${partWidth}%"></div> ${progress} / ${max}<div class="diff ${seen ? 'seen' : 'success'}" title="${FH.HTML.escapeHtml(title)}">${seen ? '✓' : '+' + part}</div>`;
+		}
+		else html += ` ${progress} / ${max}`;
+		return { grown: grown.all, seen: seen ? seen.all : 0, html: html };
+	},
+
+
+	/**
+	 * Toggle for the changed ones and the news about finished GBs.
+	 */
+	ShowLook: () => {
+		let amount = el => Number($(el).attr('data-grown')) || Number($(el).attr('data-seen')) || 0,
+			$rows = $('#InvestmentTable tbody tr[data-grown]'),
+			count = $rows.filter((i, el) => Number($(el).attr('data-grown')) > 0).length;
+
+		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).toggleClass('has-new', count > 0)
+			.text(`${FH.t('Boxes.Investment.Look.Changed')} ${count}`).attr('title', FH.t('Boxes.Investment.Look.Desc'));
+
+		// biggest change first
+		if (Investment.OnlyChanged) {
+			$('#InvestmentTable tbody').prepend($rows.toArray().filter(amount).sort((a, b) => amount(b) - amount(a)));
+		}
+
+		Investment.ShowNews();
+	},
+
+
+	/**
+	 * Brings the open table up to date without building it again, so scroll position and order stay.
+	 */
+	RefreshLook: () => {
+		if (!$('#InvestmentTable').length) return;
+		let look = Investment.GetLook(),
+			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
+			count = 0;
+		$('#InvestmentTable tbody tr[data-grown]').each(function () {
+			let $row = $(this),
+				key = $row.attr('data-key'),
+				num = name => Number($row.attr('data-' + name)) || 0,
+				progress = Investment.BuildProgress(look, key, num('level'), num('progress'), num('max-progress'), num('fp'));
+			if (progress.grown) count++;
+			if (progress.grown !== num('grown') || progress.seen !== num('seen')) {
+				$row.attr({ 'data-grown': progress.grown, 'data-seen': progress.seen }).children('td.progress').html(progress.html);
+			}
+			$row.children('td.gbposition').replaceWith(Investment.BuildPositionCell(positions[key]));
+		});
+
+		$('#invest-look').toggleClass('has-new', count > 0).text(`${FH.t('Boxes.Investment.Look.Changed')} ${count}`);
+		if (Investment.OnlyChanged) Investment.ApplyFilter();
+		Investment.ShowNews();
+	}
+
+});
