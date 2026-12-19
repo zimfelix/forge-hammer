@@ -1030,6 +1030,8 @@
   "Boxes.ProfitTracker.Tip.Unsafe": " (__n__ unsafe)",
   "Boxes.ProfitTracker.Tip.Wait": "Place open: __n__ GB · __fp__ FP",
   "Boxes.InvestStats.Tab": "Stats",
+  "Boxes.InvestDepth.Tab": "Depth",
+  "Boxes.InvestDepth.Empty": "No data yet",
   "Boxes.InvestStats.All": "all",
   "Boxes.InvestStats.Days": "__n__d",
   "Boxes.InvestStats.Since": "Recorded since __date__",

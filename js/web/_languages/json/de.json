@@ -1028,6 +1028,8 @@
   "Boxes.ProfitTracker.Tip.Unsafe": " (__n__ unsicher)",
   "Boxes.ProfitTracker.Tip.Wait": "Platz offen: __n__ LG · __fp__ FP",
   "Boxes.InvestStats.Tab": "Auswertung",
+  "Boxes.InvestDepth.Tab": "Tiefe",
+  "Boxes.InvestDepth.Empty": "Noch keine Daten",
   "Boxes.InvestStats.All": "alles",
   "Boxes.InvestStats.Days": "__n__ T",
   "Boxes.InvestStats.Since": "Erfasst seit __date__",

@@ -1,0 +1,81 @@
+/*
+ * Copyright (C) 2026 Forge Hammer
+ * Licensed under AGPL - See LICENSE.md for full license details.
+ */
+
+/* the same row as in the tab "statistics" (investstats.css) */
+#invest-depth .is-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 3px 10px;
+	padding: 3px 8px;
+}
+
+#invest-depth .is-bar .btn {
+	padding: 1px 7px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	box-shadow: none;
+	color: var(--text-bright);
+	text-shadow: none;
+	opacity: 0.6;
+}
+
+#invest-depth .is-bar .btn::before,
+#invest-depth .is-bar .btn::after {
+	display: none;
+}
+
+#invest-depth .is-bar .btn:hover {
+	opacity: 1;
+}
+
+#invest-depth .is-bar .btn.btn-active {
+	background: rgba(255, 255, 255, 0.13);
+	opacity: 1;
+}
+
+/* main categories, underlined in the colour of their curve */
+#invest-depth .id-views {
+	display: flex;
+	gap: 4px;
+}
+
+#invest-depth .is-bar .id-view {
+	border-bottom: 2px solid var(--line);
+}
+
+#invest-depth .id-main {
+	display: flex;
+	flex-direction: column;
+	padding: 4px 8px 2px;
+}
+
+#invest-depth .id-head {
+	font-size: 11px;
+	line-height: 15px;
+	white-space: nowrap;
+	color: var(--text-bright);
+}
+
+#invest-depth .id-head i {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 5px;
+	border-radius: 2px;
+}
+
+#invest-depth .id-chart {
+	position: relative;
+	min-height: 120px;
+	overflow: hidden;
+}
+
+#invest-depth .id-empty {
+	padding: 20px;
+	text-align: center;
+	opacity: 0.6;
+}

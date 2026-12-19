@@ -78,7 +78,8 @@ let InvestChart = {
 	// own points and battles (tracking, table own), blueprints (bookings) and goods (stats), oldest first, one value per row
 	Own: [],
 	// small views beside "Invests": own points, won battles, blueprints and goods over time
-	OwnViews: { score: { color: 4 }, battles: { color: 7 }, bp: { color: 6 }, goods: { color: 3 } },
+	// depth: shown in the tab "Depth" (investdepth) instead of a button here (19.12.2026)
+	OwnViews: { score: { color: 4 }, battles: { color: 7 }, bp: { color: 6, depth: true }, goods: { color: 3, depth: true } },
 	OpenTimer: null,
 	OpenDelay: 500,
 	CloseDelay: 250,
@@ -250,6 +251,14 @@ let InvestChart = {
 	Load: async (d, all) => {
 		try { InvestChart.Rows = await InvestChart.States(d, all); }
 		catch (e) { console.warn('[InvestChart]', e); }
+		await InvestChart.LoadOwn(all);
+	},
+
+
+	/**
+	 * Own points, battles, blueprints and goods (InvestChart.Own), also used by the tab "Depth" (investdepth).
+	 */
+	LoadOwn: async (all) => {
 		let own = [];
 		try { own = typeof Tracking !== 'undefined' && Tracking.db ? await Tracking.db.own.orderBy('slot').toArray() : []; }
 		catch (e) { console.warn('[InvestChart]', e); }
@@ -538,7 +547,7 @@ let InvestChart = {
 		return `<span class="btn-group" title="${FH.HTML.Tooltip(t('ModeDesc'))}">${InvestChart.Modes.map(v => `<button class="btn btn-slim${v === c.mode ? ' btn-active' : ''}" data-chart-mode="${v}">${t('Mode.' + v)}</button>`).join('')}</span>
 			<button class="btn btn-slim${c.arc ? ' btn-active' : ''}" data-chart-arc title="${FH.HTML.Tooltip(t('ArcDesc'))}">${t('Arc')}</button>
 			<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === 'ratio' ? ' btn-active' : ''}" data-chart-ratio="ratio" style="--line:${InvestChart.Color('count')}">${InvestChart.Label('count')} <b>${InvestChart.Text(count, 'count')}</b></button>`
-			+ Object.keys(InvestChart.OwnViews).map(key => {
+			+ Object.keys(InvestChart.OwnViews).filter(key => !InvestChart.OwnViews[key].depth).map(key => {
 				let last = InvestChart.Own.findLast(r => typeof r[key] === 'number');
 				return `<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === key ? ' btn-active' : ''}" data-chart-ratio="${key}" title="${FH.HTML.Tooltip(t('Desc.' + key))}" style="--line:${InvestChart.OwnColor(key)}">${t('Metric.' + key)} <b>${last ? InvestChart.OwnText(last[key]) : '–'}</b></button>`;
 			}).join('');
@@ -795,11 +804,10 @@ let InvestChart = {
 	 * (tracking, est, or Goods) and drawn the same.
 	 */
 	MaxOwn: 400,
-	OwnPoints: (key) => {
-		let rows = InvestChart.Own.filter(r => typeof r[key] === 'number'),
-			s = InvestStats.Load();
+	OwnPoints: (key, days = InvestStats.Load().days) => {
+		let rows = InvestChart.Own.filter(r => typeof r[key] === 'number');
 		if (!rows.length) return [];
-		let start = Math.max(rows[0].time, s.days ? Date.now() - s.days * InvestStats.Day : 0),
+		let start = Math.max(rows[0].time, days ? Date.now() - days * InvestStats.Day : 0),
 			before = rows.findLast(r => r.time <= start) || rows[0],
 			points = [{ x: start, y: before[key] }].concat(rows.filter(r => r.time > start).map(r => ({ x: r.time, y: r[key] })));
 		if (points.length > InvestChart.MaxOwn) {
@@ -821,7 +829,8 @@ let InvestChart = {
 	},
 
 
-	OwnConfig: (points, kind) => {
+	// active: index of the point under the mouse, null = the last one
+	OwnConfig: (points, kind, active = () => InvestChart.Open?.active) => {
 		let ink = 'rgba(216,207,196,0.75)', color = InvestChart.OwnColor(kind), days = points.at(-1).x - points[0].x > 3 * InvestStats.Day,
 			ticks = { color: ink, font: { size: 9 }, autoSkip: false, maxRotation: 0 };
 		return {
@@ -831,7 +840,7 @@ let InvestChart = {
 				data: points, borderColor: color, borderWidth: 2, tension: 0, clip: 8,
 				backgroundColor: InvestChart.Fill(color, '50'), fill: 'origin',
 				pointBackgroundColor: color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5,
-				pointRadius: ctx => ctx.dataIndex === (InvestChart.Open?.active ?? points.length - 1) ? 4 : 0
+				pointRadius: ctx => ctx.dataIndex === (active() ?? points.length - 1) ? 4 : 0
 			}] },
 			options: {
 				animation: false, responsive: true, maintainAspectRatio: false, events: [],
