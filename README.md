@@ -1,6 +1,6 @@
 # Turning Forge of Empires into a Hedge Fund Simulator
 
-v1 · 19 December 2026
+v1 · 19 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v1.zip) · [Install in 1 minute](#installation)
 
 ## Friends compass: the heart of it all
 
@@ -96,9 +96,21 @@ Extends the existing box "Recurring Quests":
 
 Collapse, close, reopen or rearrange all boxes with one key, freely assignable. They only act on the boxes of the extension, never on the game.
 
+## Installation
+
+For Chrome, Brave, Edge and other Chromium browsers on a computer. Not for Firefox or Safari. Live tested on a Mac with Brave, not yet on Windows.
+
+1. [Download the ZIP](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v1.zip) and unpack it into a folder that stays where it is
+2. Open `chrome://extensions` and switch on **Developer mode**
+3. Click **Load unpacked** and choose the folder that contains `manifest.json`
+4. Switch off the original Forge Hammer if you have it: only one of them may run
+5. Reload the game. The boxes fill up while you play, e.g. when you open the list of Great Buildings in the Town Hall
+
+**Good to know:** when something has changed, a backup of your data is saved every 2 hours to `Downloads/ForgeHammer-Backup/`. It stays on your computer. There are no automatic updates: for a new version replace the files in the same folder and click the reload arrow in `chrome://extensions`.
+
 ## Project structure
 
-Your game data is stored in your own browser only, never in this repository. Every installation starts empty.
+Your game data is stored in your own browser only, never in this repository. Every installation starts empty, and every game world has its own storage. Two accounts on the same world need two browser profiles, otherwise their data gets mixed.
 
 * `js/web/<module>/`: one folder per feature, e.g. `investment`, `friendscompass`, `questguide`, `hotkeys`. `js/fork/`: backup. `dev/`: development tools and documentation
 * `dev/data/` and `js/web/questguide/data/`: generated quest data (about 100,000 lines), not code. Source: [Forge of Empires Wiki on Fandom](https://forgeofempires.fandom.com), CC BY-SA 3.0
