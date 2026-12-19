@@ -454,17 +454,32 @@ let InvestChart = {
 	/**
 	 * Layers of the first panel, from the bottom. Free FP have no stake size; changes: only the sum, if it is known.
 	 */
-	Layers: (s) => s.size >= 0 ? ['openSafeFp', 'openSafeProfit', 'openUnsafeFp'] : s.chart.mode === 'sum' ? ['openSafeFp', 'openSafeProfit', 'free', 'openUnsafeFp'] : ['net'],
+	// order since 20.12.2026 (wish of the user): unsafe between the safe FP and their profit, free on top
+	Layers: (s) => s.size >= 0 ? ['openSafeFp', 'openUnsafeFp', 'openSafeProfit'] : s.chart.mode === 'sum' ? ['openSafeFp', 'openUnsafeFp', 'openSafeProfit', 'free'] : ['net'],
+
+
+	// unsafe FP before they were recorded: a thin strip of this share (%), only a hint, the values are "?"
+	UnsafeHint: 1.5,
 
 
 	/**
-	 * Where a curve is drawn: the layers of the first panel stand on each other.
+	 * Where a curve is drawn: the layers of the first panel stand on each other and always fill 100 % (wish of the user,
+	 * 20.12.2026: only the shares, the growth is in the profit beside it). 100 % = everything there is, unsafe ones too.
+	 * share = part of a layer in %, for the head and the tooltip. A negative layer counts as 0.
 	 */
 	Stack: (series) => {
-		let drawn = series[0].levels.map((x, i) => series.some(v => v.values[i] !== null)), sum = drawn.map(() => 0);
+		let drawn = series[0].levels.map((x, i) => series.some(v => v.values[i] !== null)),
+			total = drawn.map((d, i) => series.reduce((sum, x) => sum + Math.max(x.levels[i] ?? 0, 0), 0)),
+			sum = drawn.map(() => 0);
+		// unsafe ones are recorded since 20.12.2026, before that they are 0: drawn as a thin strip back to the start (wish of the user)
+		let unsafe = series.find(x => x.key === 'openUnsafeFp'), first = unsafe ? unsafe.levels.findIndex(v => v > 0) : -1,
+			hint = i => first > 0 && i < first;
+		if (unsafe) unsafe.hint = series[0].levels.map((v, i) => hint(i));
 		for (let x of series) {
-			sum = sum.map((v, i) => v + (x.levels[i] ?? 0));
-			x.drawn = sum.map((v, i) => drawn[i] ? v : null);
+			x.share = x.levels.map((v, i) => !(total[i] > 0) ? null : x === unsafe && hint(i) ? InvestChart.UnsafeHint
+				: Math.max(v ?? 0, 0) / total[i] * (hint(i) ? 100 - InvestChart.UnsafeHint : 100));
+			sum = sum.map((v, i) => v + (x.share[i] ?? 0));
+			x.drawn = sum.map((v, i) => drawn[i] && total[i] > 0 ? v : null);
 		}
 	},
 
@@ -613,8 +628,10 @@ let InvestChart = {
 			let series = InvestChart.Charts[n].investSeries;
 			// short names where two share a head, so the Arc label keeps its room
 			$(panel).children('span').html(series.map(x => `<i style="background:${x.color}"></i>${i === null ? FH.HTML.escapeHtml(InvestChart.HeadNames.includes(x.key) ? FH.t('Boxes.InvestChart.Head.' + x.key) : x.name)
-				// four layers (net bank since 20.12.2026) do not fit in full: short numbers, the tooltip has them in full
-				: `<b>${series.length > 3 && typeof x.levels[i] === 'number' ? (x.levels[i] < 0 ? '−' : '') + InvestChart.Short(Math.abs(Math.round(x.levels[i])), 1)
+				// net bank: the share (100 % surface since 20.12.2026), the tooltip has the FP
+				: `<b>${x.share ? (x.hint?.[i] ? '?' : x.share[i] === null ? '–' : Math.round(x.share[i]) + '%')
+					// four layers (net bank since 20.12.2026) do not fit in full: short numbers, the tooltip has them in full
+					: series.length > 3 && typeof x.levels[i] === 'number' ? (x.levels[i] < 0 ? '−' : '') + InvestChart.Short(Math.abs(Math.round(x.levels[i])), 1)
 					: x.rate ? InvestChart.Text(x.values[i] ?? 0, x.key, true) : InvestChart.Text(data.mode === 'sum' ? x.levels[i] : x.values[i], x.key, data.mode !== 'sum')}</b>`}`).join(' '));
 		});
 	},
@@ -634,7 +651,7 @@ let InvestChart = {
 		let { axis, mode, counted } = InvestChart.Data, n = $(panel).index('#invest-chart .is-panel'), chart = InvestChart.Charts[n], series = chart.investSeries,
 			x = axis.xs[index],
 			time = InvestChart.TimeText(index),
-			lines = series.map(v => `<i style="background:${v.color}"></i>${FH.HTML.escapeHtml(v.name)}: ` + (mode === 'sum' && !v.rate ? `<b>${InvestChart.Text(v.levels[index], v.key)}</b>`
+			lines = series.map(v => `<i style="background:${v.color}"></i>${FH.HTML.escapeHtml(v.name)}: ` + (v.hint?.[index] ? '<b>?</b>' : mode === 'sum' && !v.rate ? `<b>${InvestChart.Text(v.levels[index], v.key)}</b>${v.share?.[index] != null ? ` (${Math.round(v.share[index])} %)` : ''}`
 				: `<b>${InvestChart.Text(v.values[index] ?? (v.rate ? 0 : null), v.key, true)}</b> → ${InvestChart.Text(v.levels[index], v.key)}`));
 		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.key === 'openUnsafeFp' ? 0 : v.levels[index] ?? 0), 0))}</b>`);
 		for (let v of series) if (InvestChart.Made[v.key] || v.key === 'percent') lines.push(counted(v.key, index));
@@ -1017,7 +1034,8 @@ let InvestChart = {
 				let data = xs.map((t, i) => ({ x: t, y: (x.drawn ?? x.values)[i] })), axis = x.axis ?? 'y';
 				if (bars) return { type: 'bar', data: data, yAxisID: axis, grouped: !strip, backgroundColor: ctx => x.color + (InvestChart.Active === null || ctx.dataIndex === InvestChart.Active ? 'ff' : 'b0'), borderRadius: 2, barThickness: rate ? 'flex' : undefined, maxBarThickness: 16, categoryPercentage: 0.8, barPercentage: 0.9 };
 				if (stack) return {
-					type: 'line', data: data, borderColor: '#2d2825', borderWidth: 1, cubicInterpolationMode: 'monotone', spanGaps: true,
+					// straight between the points: curves of neighbouring layers could cross (100 % surface, 20.12.2026)
+					type: 'line', data: data, borderColor: '#2d2825', borderWidth: 1, tension: 0, spanGaps: true,
 					backgroundColor: x.color + 'c8', fill: n ? '-1' : 'origin', pointRadius: 0
 				};
 				let few = x.values.filter(v => v !== null).length < 3;
@@ -1054,7 +1072,13 @@ let InvestChart = {
 				// low strip: fewer labels
 				pct: { ...scale(pct, 2), stack: 'flow', stackWeight: InvestChart.Strip.weight },
 				y: { ...scale(series.find(x => x !== pct)), stack: 'flow', stackWeight: 1 - InvestChart.Strip.weight }
-			} : { y: scale(series[0]) };
+			} : { y: stack ? {
+				// 100 % surface: fixed scale, no room
+				min: 0, max: 100, border: { display: false },
+				afterBuildTicks: axis => { axis.ticks = [0, 25, 50, 75, 100].map(v => ({ value: v })); },
+				ticks: { color: ink, font: { size: 9 }, autoSkip: false, callback: v => v + '%' },
+				grid: { drawTicks: false, color: 'rgba(255,255,255,0.055)' }
+			} : scale(series[0]) };
 		return {
 			data: { datasets: datasets },
 			options: {
@@ -1072,9 +1096,25 @@ let InvestChart = {
 					...scales
 				}
 			},
-			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(strip ? [InvestChart.StripBack()] : [], c.arc && labels ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
+			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(strip ? [InvestChart.StripBack()] : [], stack ? [InvestChart.Frame()] : [], c.arc && labels ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
 		};
 	},
+
+
+	/**
+	 * Thin frame around the 100 % surface, so its edges look clean (wish of the user, 20.12.2026).
+	 */
+	Frame: () => ({
+		id: 'investFrame',
+		afterDatasetsDraw: (chart) => {
+			let a = chart.chartArea, ctx = chart.ctx;
+			ctx.save();
+			ctx.strokeStyle = 'rgba(216,207,196,0.35)';
+			ctx.lineWidth = 1;
+			ctx.strokeRect(Math.round(a.left) + 0.5, Math.round(a.top) + 0.5, Math.round(a.right - a.left) - 1, Math.round(a.bottom - a.top) - 1);
+			ctx.restore();
+		}
+	}),
 
 
 	/**
