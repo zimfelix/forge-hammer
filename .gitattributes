@@ -1,2 +1,5 @@
 # Keep shell scripts LF on Windows checkouts (autocrlf)
 *.sh text eol=lf
+# Generated data, not code: GitHub folds it in diffs and leaves it out of the language statistics
+dev/data/*.json linguist-generated
+js/web/questguide/data/*.json linguist-generated

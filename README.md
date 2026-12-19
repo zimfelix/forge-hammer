@@ -13,7 +13,7 @@ Feel free to add documentation to our wiki, help out with translations via the i
 
 ## New in this version
 
-Additions of this personal fork (19 December 2026). Everything is only displayed and calculated from data the game sends anyway: no automation, no extra requests.
+Additions of this personal fork (19 December 2026). Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.
 
 ### Stats: what your investments earn
 
@@ -33,3 +33,29 @@ Additions of this personal fork (19 December 2026). Everything is only displayed
 * **Forecast:** cost of the next 100 levels and what is left for you when every place is taken
 * **Cost:** total cost and your own part of every recorded level
 * **Level over time**, own share, bonus paid by donors and a ranking of the donors
+
+### Quest guide: which quests are worth keeping
+
+<img src="dev/docs/img/quests.png" alt="Recurring Quests box with the next main quests, possible side quests, the prepare list and the quest list of the age" width="300">
+
+Extends the existing box "Recurring Quests":
+
+| | Original | This version |
+|---|---|---|
+| **Recurring quests** | list with tasks, diamonds already received or not | also the number of aborts until the next open one, tries and hit rate |
+| **Main quests** | – | your position and the next 5 in their fixed order |
+| **Side and bonus quests** | – | possible ones of your age with their rewards, diamonds first |
+| **Prepare** | – | what to produce or collect early for coming quests |
+| **Quest list of the age** | – | filters for diamonds, dice and side quests |
+
+* Rewards include your own quest boost (Château Frontenac) when it is known
+* What the game shows comes first. Hidden rewards and the order come from the wiki and can be outdated, the 7% chance of diamonds is not official
+* **Where it is:** code in `js/web/questguide/`, quest data in `js/web/questguide/data/`, built by `dev/quest-data.py`. The original module `js/web/recurring-quests/` is unchanged
+
+### Project structure
+
+Your game data is stored in your own browser only, never in this repository. Every installation starts empty.
+
+* `js/web/<module>/`: one folder per feature. `js/fork/`: backup. `dev/`: development tools and documentation
+* `dev/data/` and `js/web/questguide/data/`: generated quest data (about 100,000 lines), not code. Source: [Forge of Empires Wiki on Fandom](https://forgeofempires.fandom.com), CC BY-SA 3.0
+* Data flow, storage and changed upstream files: [dev/docs/architecture.md](dev/docs/architecture.md) (German)

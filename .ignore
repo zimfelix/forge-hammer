@@ -1,0 +1,4 @@
+# Read by ripgrep (and tools that use it), not by Git: large generated data stays out of text searches.
+# Search it on purpose with: rg --no-ignore <text> <file>
+/dev/data/*.json
+/js/web/questguide/data/*.json

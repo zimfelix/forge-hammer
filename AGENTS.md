@@ -19,7 +19,7 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
   - `personal` = `zimfelix/forge-hammer-personal` (öffentlich, kein Fork): eigene Version; nur hier zählen die Commits als GitHub-Contributions.
   - `origin` = `zimfelix/forge-hammer` (Fork): Grundlage für PRs an `upstream`. `pr/*`-Branches nur hierhin pushen.
 - Upstream-Abgleich: `git fetch upstream && git merge upstream/main` (nur auf Auftrag).
-- **PR-Branches** (`pr/*`, je ein Thema auf `upstream/main`): Änderungen erst auf `main` committen, dann per `git cherry-pick` als **zusätzlichen Commit** auf den passenden PR-Branch übernehmen. Kein `--amend` und kein Force-Push, da die Branches im Fork gepusht sind; zusammengefasst wird erst beim Einreichen (Squash). `dev/`, `AGENTS.md` und `.gitattributes` gehören nie in PR-Branches.
+- **PR-Branches** (`pr/*`, je ein Thema auf `upstream/main`): Änderungen erst auf `main` committen, dann per `git cherry-pick` als **zusätzlichen Commit** auf den passenden PR-Branch übernehmen. Kein `--amend` und kein Force-Push, da die Branches im Fork gepusht sind; zusammengefasst wird erst beim Einreichen (Squash). `dev/`, `AGENTS.md`, `.gitattributes` und `.ignore` gehören nie in PR-Branches. Funktionen aus `investnews` und `investview` stehen in `pr/investment-overview` noch in `investment.js`: dort von Hand übertragen statt `cherry-pick`.
 
 ## Live testen (Brave)
 
@@ -40,12 +40,17 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 ## Orientierung
 
+**Überblick:** Datenfluss, Speicher und geänderte Upstream-Dateien stehen in `dev/docs/architecture.md`.
+
+**Erzeugte Daten nie ganz lesen** (`dev/data/*.json`, `js/web/questguide/data/*.json`, bis ca. 100.000 Zeilen): gezielt per Skript oder `jq` abfragen, nur über das Erzeugerskript ändern. `.ignore` hält sie aus `rg`-Suchen heraus, `grep` und `git grep` nicht.
+
 **Vor Änderungen an einem Modul die verlinkte Datei unter `dev/docs/` lesen** (Verhalten, Maße, Entscheidungen des Nutzers) und neue Details dort eintragen. In dieser Tabelle steht je Modul nur eine kurze Zeile.
 
 | Pfad | Aufgabe |
 |---|---|
 | `js/web/investment/js/investment.js` | Investitionen-Box: Daten aus `GreatBuildingsService.getContributions`, Speicherung in IndexedDB (`investhistory`), Tabelle mit `tableSorter()` |
 | `js/web/investment/` (Contributions, „Neu“) | Fork: Orange = noch nicht angeschaute FP je LG (**nie nach Zeit** zurücksetzen), Haken ✓, abgeschlossene LGs als Zeilen über der Tabelle → `dev/docs/investment.md` |
+| `js/web/investnews/`, `js/web/investview/` | Fork: eigene Funktionen des Objekts `Investment` (`investnews` = „Neu“, `investview` = Filter, Kompass, Sortierung, Markierung). Neue Funktionen hier ergänzen, nicht in `investment.js` → `dev/docs/architecture.md` |
 | `js/web/indexdb/` | IndexedDB-Schema (Dexie) |
 | `js/web/_languages/` | Übersetzungen |
 | `dev/` | Fork-eigener Dev-Auto-Reload |
@@ -85,23 +90,6 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 3. Neues Issue mit Screenshots: Interesse an einer Freundesliste?
 4. Erst nach Zusage `pr/friends-list` auf `upstream/main` anlegen, abgespeckt. Vorschlag: **hinein** Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen; **nicht hinein** Kategorie Snipe und Snipe-Vorschlag, Verknüpfung mit Investitionen, Backup, Hotkeys, Box-Layout, Aktivitäts-Schätzung.
 
-### Freunde-Kompass: gesicherte Fakten und offene Tests (18.12.2026, Welt de1)
-
-- **Richtung:** Das Spiel markiert erhaltene Anfragen mit `incoming: true`, auch nach der Annahme (im Spiel bestätigt). Bestätigte Freunde ohne die Markierung haben eine eigene Anfrage angenommen (→); im Backup vom 18.12.2026 deckungsgleich mit den Ereignissen bei allen 34 Freunden. Ein fehlendes Ereignis beweist nichts (Lücke, wenn die Extension nicht lief). Speicher `FriendsCompassOrigin` liefert nur noch das Datum der Annahme und ergänzt unbestätigte Einträge. Wartende erhaltene Anfragen werden nicht angezeigt und nicht gezählt.
-- **Offene Anfragen** haben `isInvitedFriend: true`, echte Freunde `accepted: true`. `getAwaitingFriendRequestCount` zählt wartende erhaltene Anfragen.
-- **Kapazitätszeile** `→ 28 + ⧗46 = 74/? · ← 4 · Σ 78/140`: `SendLimit` in `friendscompass.js` ist `null`, bis die Sendegrenze bekannt ist. 89 gesendete (angenommen + offen) gingen schon. 140 stammt nur vom InnoGames-Support.
-- **„Dieser Spieler kann keine weiteren Freunde haben“** liegt am Empfänger, nicht an der eigenen Grenze.
-- **Gilden:** Rang und Rollen nur aus im Spiel geöffneten Fenstern, Speicher `FriendsCompassGuilds`. Krone nur in den Top 20 (Einstellung `crownTopOnly`).
-
-**Im Spiel bestätigt (18.12.2026), jeweils ohne Neustart:** Annahme der eigenen Anfrage (⧗ −1, → +1, Summe gleich); neue Anfrage sofort mit Name, Punkten und Gilde; eigene Anfrage zurückziehen; erhaltene Anfrage annehmen (←); Kapazitätszeile.
-
-**Backup und Profit-Tracker, bestätigt (18.12.2026):**
-
-- Gesamt-ZIP, Kopie in Documents und iCloud Drive: echte Datei geprüft. Wiederherstellen aus dem ZIP vom Nutzer im Spiel bestätigt. Websitedaten weg, Neuinstallation und Teilverlust sind nur im Test-Browser geprüft.
-- Laufende Investments (⧗ und %): Anzeige bei einem Spieler mit 6 LGs gegen die Backup-Datei nachgerechnet, stimmt; nur „sichere“ zählen mit.
-- Verbuchen nach dem Aufstieg: Galataturm 37→38, Platz 3, 30 FP Einsatz, 49 FP Belohnung inkl. Arche-Bonus (19 %), Gewinn +19; vom Nutzer im Spiel bestätigt.
-- Schutz der Tracker-Summen (`55d14acab`): Kompass lädt normal, kein Fehlalarm. Die Warnung und das Wiederherstellen sind nur simuliert getestet (greift erst ab 5 verbuchten Investments).
-
 **Offene Tests:**
 
 - **Sendegrenze** (aktiv): weiter senden bis zur ersten Ablehnung mit anderer Meldung (Screenshot, Kompass-Zeile, Diagnose kopieren) oder bis über 100 gesendete.
@@ -111,28 +99,4 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 
-## Ideen / Später
-
-Nicht umgesetzt, erst auf Auftrag.
-
-- **Langfristige Ziele des Nutzers** (19.12.2026):
-  - **Aufräumen:** Projekt kleiner und besser strukturiert, damit Agenten weniger Tokens brauchen (Vorrang) und Menschen es leichter lesen.
-  - **Punkte aus ForgeDB:** einmalig per Serper die Punkte aller Freunde holen, in den Freunde-Kompass eintragen und danach ranken, dann live weiterführen; nach 3 Tagen Abgleich. Wichtig für Snipe-Freunde. Vorher klären: externe Abfrage widerspricht der Regel „Datenquellen“, API-Key nie ins Repo.
-  - **LGs der Freunde verfolgen,** auch ohne eigenes Investment: Beim Öffnen der LG-Liste eines Freundes neue Stufen und LGs ohne eigenen Einsatz markieren. Nur passiv.
-  - **Status „out“** (grau) für unsichere Investments, bei denen kein Platz mehr möglich ist. Annahme: Jeder Platz ist grundsätzlich erreichbar.
-
-- **LG-Werte der FoE-Bibel ab Stufe 101** (18.12.2026): Die von `https://www.gdz.bplaced.net/<lg>/` übernommenen Werte je Stufe sind vorerst bewusst auf **Stufe 1 bis 100** begrenzt. Die Seiten haben teils Werte bis Stufe 500, bei Bedarf später nachziehen.
-
-- **Weitere Grafen über Zeit** (18.12.2026): Freunde aus `js/web/tracking/`, Lager aus `statsTreasurePlayerD` (Investments sind in `js/web/investchart/` umgesetzt). Daten werden seit 18.12.2026 gesammelt.
-
-- **GB-Rechner: Prioritäts-LGs** (16.12.2026): Knopf ★ neben 0/80/90/100 % öffnet eine Häkchen-Liste aller LG-Typen (Mehrfachauswahl, gespeichert, gilt für das LG jedes Spielers). Die Auswahl ändert nur die **Farbe** des Faktors × (Belohnung / Sicher), nicht den Wert.
-
-  | Faktor | normales LG | Prioritäts-LG |
-  |---|---|---|
-  | < 0,8 | rot | rot |
-  | 0,8 bis < 1 | rot | orange (Blaupausen zählen mit) |
-  | 1 bis 1,2 (inkl.) | orange | orange |
-  | > 1,2 bis 2 (inkl.) | grün | grün |
-  | > 2 | lila | lila |
-
-  Offen: ob die Priorität auch für die ×-Spalte der Investitionen-Box gilt.
+Ideen und langfristige Ziele (nicht beauftragt): `dev/docs/ideas.md`. Nur lesen, wenn es um neue Vorhaben geht.
