@@ -113,8 +113,6 @@ Extends the existing box "Recurring Quests":
 
 <img src="dev/docs/img/hotkeys.png" alt="Hotkeys box with four freely assignable shortcuts" width="350">
 
-Collapse, close, reopen or rearrange all boxes with one key, freely assignable. They only act on the boxes of the extension, never on the game.
-
 <img src="dev/docs/img/quote.svg" width="760" alt="“Given the opportunity, players will optimize the fun out of a game.” Soren Johnson, designer of Civilization 4">
 
 *Whether this applies here, let the reader judge.*
