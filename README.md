@@ -1,21 +1,8 @@
-## Forge Hammer
-##### A fork of the FoE Helper Browser Extension
+# Turning Forge of Empires into a Hedge Fund Simulator
 
-Forge Hammer is an extension for the browser game Forge of Empires that displays ingame information in a structured way, gathers some player- and guild-related data over time, and can help out with daily tasks and guild management.
+v1 · 19 December 2026
 
-Feel free to add documentation to our wiki, help out with translations via the ingame module or create a pull request after discussing your idea in a ticket.
-
-* [Report a bug](https://github.com/outoftheline/forge-hammer/issues)
-* [Submit an idea](https://github.com/outoftheline/forge-hammer/issues)
-* [Join our Discord](https://discord.gg/M32xurRsQ9)
-
-[Support us on Ko-Fi](https://ko-fi.com/forgehammer)
-
-## New in this version
-
-Additions of this personal fork (19 December 2026). Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.
-
-### Friends compass: the heart of it all
+## Friends compass: the heart of it all
 
 Friendship is priceless. This box shows the return anyway, in percent.
 
@@ -53,7 +40,7 @@ Sniping means paying just enough FP into somebody else's Great Building to take 
 
 The compass only displays and calculates. It never clicks, pays or sends anything: the moral responsibility stays with you.
 
-### FP investments: all your places at a glance
+## FP investments: all your places at a glance
 
 ![Contributions tab: filter bar, progress, stake, FP left, profit and state of every investment](dev/docs/img/investments.png)
 
@@ -64,7 +51,7 @@ The original box lists your investments. This version turns it into a tool to wo
 * **New:** FP you have not looked at yet are orange until you tick them off, finished GBs appear above the table with their result
 * **Marks and notes** per GB, page compass that shows where a GB is in the list of the game
 
-### Stats: what your investments earn
+## Stats: what your investments earn
 
 ![Stats tab with five charts: net bank, total profit, return by stake, profit in percent and spent FP](dev/docs/img/stats.png)
 
@@ -75,7 +62,9 @@ The original box lists your investments. This version turns it into a tool to wo
 * **Spent:** all FP ever spent
 * Filters for period and stake size, total or change per day / week, the levels of your Arc marked in the charts
 
-### My GBs: what your own Great Buildings cost
+## My GBs: what your own Great Buildings cost
+
+Charts like these used to take a 20-minute YouTube video, including the intro, the sponsor and "don't forget to subscribe". Now it is one click, and the numbers are your own.
 
 ![My GBs tab with the opened Arc: forecast, cost per level and level over time](dev/docs/img/my-gbs.png)
 
@@ -83,7 +72,7 @@ The original box lists your investments. This version turns it into a tool to wo
 * **Cost:** total cost and your own part of every recorded level
 * **Level over time**, own share, bonus paid by donors and a ranking of the donors
 
-### Quest guide: which quests are worth keeping
+## Quest guide: which quests are worth keeping
 
 <img src="dev/docs/img/quests.png" alt="Recurring Quests box with the next main quests, possible side quests, the prepare list and the quest list of the age" width="300">
 
@@ -101,16 +90,22 @@ Extends the existing box "Recurring Quests":
 * What the game shows comes first. Hidden rewards and the order come from the wiki and can be outdated, the 7% chance of diamonds is not official
 * **Where it is:** code in `js/web/questguide/`, quest data in `js/web/questguide/data/`, built by `dev/quest-data.py`. The original module `js/web/recurring-quests/` is unchanged
 
-### Hotkeys
+## Hotkeys
 
 <img src="dev/docs/img/hotkeys.png" alt="Hotkeys box with four freely assignable shortcuts" width="350">
 
 Collapse, close, reopen or rearrange all boxes with one key, freely assignable. They only act on the boxes of the extension, never on the game.
 
-### Project structure
+## Project structure
 
 Your game data is stored in your own browser only, never in this repository. Every installation starts empty.
 
 * `js/web/<module>/`: one folder per feature, e.g. `investment`, `friendscompass`, `questguide`, `hotkeys`. `js/fork/`: backup. `dev/`: development tools and documentation
 * `dev/data/` and `js/web/questguide/data/`: generated quest data (about 100,000 lines), not code. Source: [Forge of Empires Wiki on Fandom](https://forgeofempires.fandom.com), CC BY-SA 3.0
 * Data flow, storage and changed upstream files: [dev/docs/architecture.md](dev/docs/architecture.md) (German)
+
+## Based on Forge Hammer
+
+This is a personal fork of [Forge Hammer](https://github.com/outoftheline/forge-hammer), itself a fork of the FoE Helper, licensed under the [AGPL](LICENSE.md). The foundation is their work: [support them on Ko-Fi](https://ko-fi.com/forgehammer). Please report problems with the features above here, not there.
+
+Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.
