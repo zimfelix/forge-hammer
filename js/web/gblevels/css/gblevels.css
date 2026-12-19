@@ -512,3 +512,38 @@
 	color: #ffb45e;
 	content: '⚠';
 }
+
+
+/* support factors: click to type another one, a changed one is underlined */
+#invest-mygbs .gbl-factor {
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+}
+
+#invest-mygbs .gbl-factor:hover {
+	color: #ffb45e;
+}
+
+#invest-mygbs .gbl-factor.changed {
+	color: #ffb45e;
+	text-decoration: underline dotted;
+}
+
+#invest-mygbs .gbl-factor-input {
+	width: 3.2em;
+	height: 16px;
+	padding: 0 2px;
+	font-size: inherit;
+}
+
+/* tooltip of the forecast: sums from the running level below a thin line */
+#invest-mygbs .gbl-tip-sum {
+	margin-top: 4px;
+	padding-top: 4px;
+	border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+#invest-mygbs .gbl-tip-sum small {
+	display: block;
+	margin: 0 0 1px;
+	opacity: 0.7;
+}

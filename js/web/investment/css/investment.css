@@ -167,7 +167,8 @@
 
 /* "New": safe ones need no look, slightly pale */
 #InvestmentBody #InvestmentTable.only-changed tbody tr[data-status="safe"],
-#InvestmentBody #InvestmentTable.only-changed tbody tr[data-status="out"] {
+#InvestmentBody #InvestmentTable.only-changed tbody tr[data-status="out"],
+#InvestmentBody #InvestmentTable.only-changed tbody tr[data-watch="0"] {
 	opacity: 0.6;
 }
 
@@ -936,3 +937,55 @@
 #InvestmentBody .tooltip:has(.invest-reward) .tooltip-arrow {
 	display: none;
 }
+
+
+/* category of the friends compass (same colours), strangers with a dash: right of ✓ */
+#InvestmentBody th.cat-col,
+#InvestmentBody td.cat-cell {
+	padding-left: 1px;
+	padding-right: 1px;
+	width: 22px;
+}
+
+#InvestmentBody .inv-cat {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 12px;
+	border-radius: 3px;
+	border: 1px solid #8a8a8a;
+	box-sizing: border-box;
+	font-size: 9px;
+	font-weight: bold;
+	line-height: 1;
+	color: #fff;
+	text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+	vertical-align: middle;
+}
+
+#InvestmentBody .inv-cat-friend { background: rgb(200, 60, 60); border-color: rgb(200, 60, 60); }
+#InvestmentBody .inv-cat-group { background: rgb(70, 130, 220); border-color: rgb(70, 130, 220); }
+#InvestmentBody .inv-cat-snipe { background: rgb(70, 170, 70); border-color: rgb(70, 170, 70); }
+#InvestmentBody .inv-cat-unknown { background: rgb(150, 110, 200); border-color: rgb(150, 110, 200); }
+#InvestmentBody .inv-cat-stranger { border-style: dashed; color: #bbb; }
+#InvestmentBody .inv-cat-head { border-color: #777; }
+
+#invest-news .news-cat {
+	text-align: center;
+}
+
+/* state as a dot: yellow unsafe, green safe, red loss, grey out */
+#InvestmentBody .status-dot {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	vertical-align: middle;
+}
+
+#InvestmentBody .status-unsafe { background: #e8b23a; }
+#InvestmentBody .status-safe { background: #4caf50; }
+#InvestmentBody .status-loss { background: #e04040; }
+#InvestmentBody .status-out { background: #8a8a8a; }
+#InvestmentBody .status-head { border: 1px solid #aaa; width: 7px; height: 7px; }

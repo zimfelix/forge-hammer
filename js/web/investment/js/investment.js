@@ -271,6 +271,7 @@ let Investment = {
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Player') + '</th>' +
 			'<th class="is-number text-center invest-tooltip activity-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Activity.Desc')) + '">' + FH.t('Boxes.Investment.Activity.Short') + '</th>' +
 			'<th class="is-number text-center invest-tooltip no-sort check-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.Desc')) + '">✓</th>' +
+			'<th class="is-number text-center invest-tooltip cat-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Cat.Desc')) + '"><span class="inv-cat inv-cat-head"></span></th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>' +
 			'<th class="is-number text-center no-sort" data-type="invest-group"></th>');
 
@@ -294,7 +295,7 @@ let Investment = {
 			'<th class="is-number text-center invest-tooltip gbratio" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RatioDesc')) + '">&times;</th>' +
 			'<th class="is-number text-center invest-tooltip gbback" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.BackDesc')) + '">↩︎</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.ProfitDesc')) + '">' + FH.t('Boxes.Investment.Overview.Profit') + '</th>');
-		h.push('<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Status.Desc')) + '">' + FH.t('Boxes.Investment.Status.Title') + '</th>');
+		h.push('<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Status.Desc')) + '"><span class="status-dot status-head"></span></th>');
 		
 		if(showMedals) {
 			h.push('<th class="is-number text-center" data-type="invest-group"><span class="medal" title="' + FH.HTML.Tooltip(FH.t('General.Medals')) + '"></span></th>');
@@ -316,6 +317,7 @@ let Investment = {
 		let marks = Investment.GetMarks();
 		let look = Investment.GetLook();
 		let out = Investment.GetOut();
+		Investment.CompassPlayers = null;
 
 		for (let x = 0; x < data.length; x++) {
 			const contribution = data[x];
@@ -352,13 +354,14 @@ let Investment = {
 			let searchBase = FH.HTML.escapeHtml((contribution['playerName'] + ' ' + contribution['gbname']).toLowerCase());
 			let searchText = searchBase + ' ' + FH.HTML.escapeHtml((mark.note || '').toLowerCase());
 
-			h.push(`<tr id="invhist${x}" data-grown="${progress.grown}" data-seen="${progress.seen}" data-level="${contribution['level'] || 0}" data-progress="${contribution['current_progress']}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-loss="${RealProfit < 0 ? 1 : 0}" data-player="${contribution['playerId']}" class="${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
+			h.push(`<tr id="invhist${x}" data-grown="${progress.grown}" data-seen="${progress.seen}" data-level="${contribution['level'] || 0}" data-progress="${contribution['current_progress']}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-loss="${RealProfit < 0 ? 1 : 0}" data-player="${contribution['playerId']}" data-watch="${Investment.IsWatched(contribution['playerId']) ? 1 : 0}" class="${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
 				${Investment.BuildPositionCell(positions[contribution.playerId + '_' + contribution.entity_id])}
 				<td class="case-sensitive${isFriend}${isGuildmate}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
 				${Investment.BuildPlayerCell(contribution['playerId'], contribution['playerName'], contribution['Avatar'])}
 				</td>
 				${Investment.BuildActivityCell(activity, contribution['playerId'])}
-				<td class="is-number text-center check-cell"><span class="invest-check"></span></td>`);
+				<td class="is-number text-center check-cell"><span class="invest-check"></span></td>
+				${Investment.BuildCatCell(contribution['playerId'])}`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
 			h.push(`<td class="is-number text-center invest-tooltip" data-number="${isHidden}" title="${FH.t('Boxes.Investment.Overview.HideGB')}"><span class="hideicon ishidden-${isHidden?'on':'off'}"></span></td>`);
 			
@@ -386,7 +389,7 @@ let Investment = {
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
 			// second key: position in the game's list (page/row), so equal states stay in the in-game order
 			let posIndex = positions[contribution.playerId + '_' + contribution.entity_id];
-			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort * 100000 + (posIndex === undefined ? 9999 : posIndex)}"><span class="${status.key === 'out' ? 'out' : isSafe ? 'success' : 'warning'}">${FH.t(status.label)}</span></td>`);
+			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort * 100000 + (posIndex === undefined ? 9999 : posIndex)}">${Investment.BuildStatusDot(status, RealProfit < 0)}</td>`);
 			
 			if(showMedals) {
 				h.push(`<td class="is-number text-center gbmedals" data-number="${Medals}"><b class="${isSafe ? 'success' : 'warning'}">${FH.HTML.Format(Medals)}</b></td>`);

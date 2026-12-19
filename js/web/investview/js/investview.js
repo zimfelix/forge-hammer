@@ -71,7 +71,7 @@ Object.assign(Investment, {
 		if (!isOut || !$row.length) return;
 		let status = Investment.GetStatus(false, true),
 			$cell = $row.attr('data-status', status.key).children('td.gbstatus');
-		$cell.attr('data-number', status.sort * 100000 + Number($cell.attr('data-number')) % 100000).html(`<span class="out">${FH.t(status.label)}</span>`);
+		$cell.attr('data-number', status.sort * 100000 + Number($cell.attr('data-number')) % 100000).html(Investment.BuildStatusDot(status));
 		Investment.ShowLook();
 		Investment.ApplyFilter();
 		Investment.RenderCompass();
@@ -79,6 +79,54 @@ Object.assign(Investment, {
 
 
 	GetOut: () => JSON.parse(FH.Storage.getItem('InvestmentOut') || '{}') || {},
+
+
+	/**
+	 * State as a coloured dot: yellow = unsafe, green = safe, grey = out, red = loss (safe or unsafe, the text says which).
+	 */
+	BuildStatusDot: (status, loss) => {
+		let cls = status.key === 'out' ? 'out' : loss ? 'loss' : status.key,
+			title = FH.t(status.label) + (loss && status.key !== 'out' ? ' · ' + FH.t('Boxes.Investment.Status.Loss') : '');
+		return `<span class="status-dot status-${cls}" title="${FH.HTML.escapeHtml(title)}"></span>`;
+	},
+
+
+	/**
+	 * Category of the player in the friends compass: snipe, friend, group, unknown, open (friend without one) or
+	 * null = not a friend (stranger, request still open or removed).
+	 */
+	FriendCat: (playerId) => {
+		let p = typeof FriendsCompass !== 'undefined' ? (Investment.CompassPlayers ||= FriendsCompass.Load()?.players || {})[playerId] : null;
+		return p && !p.removed && !p.pending ? p.cat || 'open' : null;
+	},
+
+
+	// compass data read once per table, see Show
+	CompassPlayers: null,
+
+
+	/**
+	 * Worth a look: snipes and strangers. Friends of the other categories do not snipe, their changes need no look.
+	 */
+	IsWatched: (playerId) => ['snipe', null].includes(Investment.FriendCat(playerId)),
+
+
+	CatOrder: { snipe: 0, stranger: 1, unknown: 2, group: 3, friend: 4, open: 5 },
+	CatLetters: { snipe: 'S', stranger: '–', unknown: '?', group: 'B', friend: 'F', open: '' },
+
+
+	/**
+	 * Category chip like in the friends compass, strangers get their own one.
+	 */
+	BuildCatChip: (playerId) => {
+		let cat = Investment.FriendCat(playerId) || 'stranger',
+			name = { friend: 'Friend', group: 'Group', snipe: 'Snipe', unknown: 'Unknown' }[cat],
+			title = name ? FH.t('Boxes.FriendsCompass.Cat.' + name) : FH.t('Boxes.Investment.Cat.' + (cat === 'stranger' ? 'Stranger' : 'Open'));
+		return `<span class="inv-cat inv-cat-${cat}" title="${FH.HTML.escapeHtml(title)}">${Investment.CatLetters[cat]}</span>`;
+	},
+
+
+	BuildCatCell: (playerId) => `<td class="is-number text-center cat-cell" data-number="${Investment.CatOrder[Investment.FriendCat(playerId) || 'stranger']}">${Investment.BuildCatChip(playerId)}</td>`,
 
 
 	/**

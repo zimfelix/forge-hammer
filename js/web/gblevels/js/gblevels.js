@@ -220,7 +220,25 @@ let GBLevels = {
 
 
 	// assumed support for reaching a level
-	SupportOf: (gb, level) => level > 100 && GreatBuildings.IsGoldTier(gb, level - 1) ? GBLevels.SupportGold : GBLevels.Support,
+	SupportOf: (gb, level) => level > 100 && GreatBuildings.IsGoldTier(gb, level - 1) ? GBLevels.Factor('SupportGold') : GBLevels.Factor('Support'),
+
+
+	/**
+	 * Support factor: the default above or the one the player typed in (click on the number in the bar), GBLevelsSupport.
+	 */
+	Factor: (key) => (GBLevels.Factors ||= JSON.parse(FH.Storage.getItem('GBLevelsSupport') || '{}') || {})[key] || GBLevels[key],
+	Factors: null,
+
+
+	SetFactor: (key, value) => {
+		let n = parseFloat(String(value).replace(',', '.')),
+			factors = Object.assign({}, GBLevels.Factors);
+		if (n >= 1 && n <= 5 && n !== GBLevels[key]) factors[key] = Math.round(n * 100) / 100;
+		else delete factors[key];
+		GBLevels.Factors = factors;
+		FH.Storage.setItem('GBLevelsSupport', JSON.stringify(factors));
+		GBLevels.Refresh();
+	},
 
 
 	// FP above (gift) or below the assumed support, a few FP are only rounding
@@ -462,7 +480,8 @@ let GBLevels = {
 		}
 		if (open || GBLevels.Check) h.push(`<button class="btn btn-slim gbl-check${GBLevels.Check ? ' btn-active' : ''}" ${GBLevels.Title(t('CheckDesc', { n: open }))}>${open ? `⚠ ${t('Check', { n: open })}` : '✓'}</button>`);
 		let support = n => n.toLocaleString(FH.t('Local'));
-		h.push(`<span class="gbl-sum"><span class="gbl-support" ${GBLevels.Title(t('SupportDesc', { bronze: support(GBLevels.Support), gold: support(GBLevels.SupportGold) }))}><i class="bronze"></i>${support(GBLevels.Support)} <i class="gold"></i>${support(GBLevels.SupportGold)}</span><span ${GBLevels.Title([t('OwnDesc')].concat(GBLevels.KnownText(sum)).join('\n'))}>${t('Own')} <strong>${GBLevels.Percent(sum.share, sum.done < sum.levels) || '–'}</strong></span><span ${GBLevels.Title(t('GiftDesc'))}>${t('Gift')} <strong class="success">${GBLevels.Signed(sum.gift)}</strong></span></span></div>`);
+		let factor = key => `<span class="gbl-factor${GBLevels.Factor(key) !== GBLevels[key] ? ' changed' : ''}" data-factor="${key}">${support(GBLevels.Factor(key))}</span>`;
+		h.push(`<span class="gbl-sum"><span class="gbl-support" ${GBLevels.Title(t('SupportDesc', { bronze: support(GBLevels.Factor('Support')), gold: support(GBLevels.Factor('SupportGold')) }) + '\n' + t('SupportEdit', { bronze: support(GBLevels.Support), gold: support(GBLevels.SupportGold) }))}><i class="bronze"></i>${factor('Support')} <i class="gold"></i>${factor('SupportGold')}</span><span ${GBLevels.Title([t('OwnDesc')].concat(GBLevels.KnownText(sum)).join('\n'))}>${t('Own')} <strong>${GBLevels.Percent(sum.share, sum.done < sum.levels) || '–'}</strong></span><span ${GBLevels.Title(t('GiftDesc'))}>${t('Gift')} <strong class="success">${GBLevels.Signed(sum.gift)}</strong></span></span></div>`);
 		h.push(`<div class="gbl-view">${GBLevels.Check ? GBLevels.CheckHtml(gaps) : s.view === 'donors' ? GBLevels.DonorsHtml(shown, s) : s.view === 'history' ? GBLevels.HistoryHtml(shown, s) : GBLevels.GBsHtml(shown)}</div>`);
 
 		$tab.html(h.join(''));
@@ -556,6 +575,14 @@ let GBLevels = {
 		h.push(chart(`${t('Plan')} <span>FP / ${level}</span><span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: ${GBLevels.PlanColors.cost}"></i>${t('CostAll')}</span><span class="gbl-key" ${GBLevels.Title(t('PlanDesc'))}><i style="background: ${GBLevels.PlanColors.own}"></i>${t('PlanOwn')}</span>`, plan.length ? GBLevels.Chart({
 			x: [1, plan[plan.length - 1].level], title: v => levelTitle(v) + (v === now ? ' · ' + t('State.run') : ''), y: [0, planMax], xTicks: GBLevels.Ticks(1, plan[plan.length - 1].level, 5, true).map(n => ({ v: n, text: n })),
 			yTicks: GBLevels.Ticks(0, planMax, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })), mark: now,
+			// from the running level up to the one under the mouse
+			sum: v => {
+				let part = plan.filter(p => p.level >= now && p.level <= v);
+				return v < now || !part.length ? null : { title: t('SumFrom', { from: now, to: v }), rows: [
+					[t('CostAll'), GBLevels.PlanColors.cost, part.reduce((n, p) => n + p.cost, 0)],
+					[t('PlanOwn'), GBLevels.PlanColors.own, part.reduce((n, p) => n + p.own, 0)]
+				] };
+			},
 			lines: [
 				{ name: t('CostAll'), color: GBLevels.PlanColors.cost, text: planText(v => v.cost), points: plan.map(v => ({ x: v.level, y: v.cost })) },
 				{ name: t('PlanOwn'), color: GBLevels.PlanColors.own, text: planText(v => v.own), points: plan.map(v => ({ x: v.level, y: v.own })) }
@@ -737,7 +764,9 @@ let GBLevels = {
 			rows = c.lines.map(l => [l, l.text(at)]).filter(r => r[1] !== null);
 		$(el).append(`<div class="gbl-cross gbl-hover" style="left: ${left}%"></div>` + dots.join(''));
 
-		let $tip = $(`<div class="gbl-tip gbl-hover"><b>${c.title(at)}</b>${c.head ? ` <small>${c.head}</small>` : ''}${rows.map(([l, text]) => `<div><i style="background: ${l.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(l.name)}</span>: ${text}</div>`).join('')}</div>`).appendTo(box),
+		let sum = c.sum?.(at),
+			sumHtml = sum ? `<div class="gbl-tip-sum"><small>${sum.title}</small>${sum.rows.map(([name, color, n]) => `<div><i style="background: ${color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(name)}</span>: ${GBLevels.Num(n)} FP</div>`).join('')}</div>` : '',
+			$tip = $(`<div class="gbl-tip gbl-hover"><b>${c.title(at)}</b>${c.head ? ` <small>${c.head}</small>` : ''}${rows.map(([l, text]) => `<div><i style="background: ${l.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(l.name)}</span>: ${text}</div>`).join('')}${sumHtml}</div>`).appendTo(box),
 			frame = box.getBoundingClientRect(),
 			x = area.left - frame.left + area.width * left / 100,
 			width = $tip.outerWidth();
@@ -916,6 +945,19 @@ let GBLevels = {
 				GBLevels.Set(s.sort !== key ? { sort: key, dir: first } : s.dir === first ? { dir: -first } : { sort: '' });
 			})
 			.on('click.gbl', '.gbl-row', function () { GBLevels.Toggle(this.dataset.gb); })
+			.on('click.gbl', '.gbl-factor', function () {
+				let key = this.dataset.factor,
+					$input = $(`<input type="text" inputmode="decimal" class="gbl-factor-input" value="${GBLevels.Factor(key).toLocaleString(FH.t('Local'))}">`).replaceAll(this);
+				// Enter or leaving the field saves, empty = default, Escape keeps the old value
+				$input.on('keydown', e => {
+					e.stopPropagation();
+					if (e.key === 'Enter') $input.trigger('blur');
+					else if (e.key === 'Escape') {
+						$input.off('blur');
+						GBLevels.Refresh();
+					}
+				}).on('blur', () => GBLevels.SetFactor(key, $input.val())).trigger('focus').trigger('select');
+			})
 			.on('click.gbl', '.gbl-more', () => {
 				GBLevels.List = !GBLevels.List;
 				GBLevels.Refresh();

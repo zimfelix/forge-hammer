@@ -60,13 +60,15 @@ Object.assign(Investment, {
 			if (look.seen?.[k] && old && (old.level || 0) === (cur[k].level || 0)) seen[k] = look.seen[k];
 		}
 		look = { base: base, cur: cur, seen: seen };
-		// nothing to do where the place is safe or out: ticked off right away, pale until the town hall is closed
+		// nothing to do where the place is safe or out or the player is a friend who does not snipe: ticked off right away,
+		// pale until the town hall is closed
 		let out = Investment.GetOut(), keep = {};
+		Investment.CompassPlayers = null;
 		for (let c of list) {
 			let key = c.player.player_id + '_' + c.entity_id;
 			if (!cur[key]) continue;
 			if (out[key] === (Number(cur[key].level) || 0)) keep[key] = out[key];
-			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0)) Investment.SetSeen(look, key);
+			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0) || !Investment.IsWatched(c.player.player_id)) Investment.SetSeen(look, key);
 		}
 		Investment.SaveLook(look);
 		// out only lasts for its level
@@ -217,11 +219,16 @@ Object.assign(Investment, {
 			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
 			look = Investment.GetLook(),
 			byPlace = FH.Storage.getItem('InvestmentNewsSort') === 'place',
-			list = Object.entries(news).map(([k, n]) => ({ k: k, n: n, b: booked[k], t: booked[k]?.d || n.t, p: Investment.GetNewsPlace(k.split('_')[0], positions, look) }))
-				.sort((a, b) => (byPlace ? a.p - b.p : 0) || b.t - a.t),
+			list = Object.entries(news).map(([k, n]) => ({ k: k, n: n, b: booked[k], t: booked[k]?.d || n.t, p: Investment.GetNewsPlace(k.split('_')[0], positions, look), w: Investment.IsWatched(k.split('_')[0]) }))
+				.sort((a, b) => b.w - a.w || (byPlace ? a.p - b.p : 0) || b.t - a.t),
 			esc = FH.HTML.escapeHtml,
 			t = key => FH.t('Boxes.Investment.News.' + key);
 		if (!list.length) return;
+
+		// friends who do not snipe need no look: ticked off, pale until the town hall is closed
+		let quiet = list.filter(e => !e.w && !e.n.seen);
+		for (let e of quiet) e.n.seen = Date.now();
+		if (quiet.length) FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
 
 		let rows = list.map(({ k, n, b, t: time }) => {
 			let own = b ? b.fp : n.own,
@@ -234,6 +241,7 @@ Object.assign(Investment, {
 			return `<div class="invest-news-row${n.seen ? ' seen' : ''}" data-key="${esc(k)}">
 				<span class="news-player"><span class="news-place">${link}</span><span class="news-name">${Investment.BuildPlayerCell(k.split('_')[0], n.player, FH.Players.Dict[k.split('_')[0]]?.Avatar)}</span></span>
 				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
+				<span class="news-cat">${Investment.BuildCatChip(k.split('_')[0])}</span>
 				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>(${n.level}→${n.level + 1})</small></span>
 				<span class="news-time">${moment(time).format('DD.MM. HH:mm')}</span>
 				<span class="news-num">${FH.HTML.Format(own || 0)}</span>
@@ -244,6 +252,7 @@ Object.assign(Investment, {
 		$('#history-wrapper').prepend(`<div id="invest-news"><div class="invest-news-head">
 			<span class="news-player"><span class="news-place news-sort${byPlace ? ' sorted' : ''}" data-sort="place" title="${esc(t('SortPlace'))}">#</span><span>${t('Title')} (${list.filter(e => !e.n.seen).length})</span></span>
 			<span class="news-all" title="${esc(t('All'))}">✓</span>
+			<span class="news-cat"></span>
 			<span class="news-gb"></span>
 			<span class="news-num news-sort${byPlace ? '' : ' sorted'}" data-sort="time" title="${esc(t('SortTime'))}">${t('Time')}</span>
 			<span class="news-num">${FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '')}</span>
@@ -285,8 +294,8 @@ Object.assign(Investment, {
 			// tab not visible, no widths yet
 			if (!table.offsetWidth || check < 0 || rest < 0) return;
 
-			// #, player, activity | ✓ | building, mark | dates, progress, rank | invested | rest, ×, ↩ | profit
-			let edges = [0, left(check), left(check + 1), left(check + 3), left(rest - 1), left(rest), left(rest + 3), left(rest + 4)];
+			// #, player, activity | ✓ | category | building, mark | dates, progress, rank | invested | rest, ×, ↩ | profit
+			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 4), left(rest - 1), left(rest), left(rest + 3), left(rest + 4)];
 			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
 			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
 		});
@@ -359,15 +368,16 @@ Object.assign(Investment, {
 		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).toggleClass('has-new', count > 0)
 			.text(`${FH.t('Boxes.Investment.Look.Changed')} ${count}`).attr('title', FH.t('Boxes.Investment.Look.Desc'));
 
-		// unsafe first, then safe, each by # as it was when the row showed up first. Opening or investing does not move a row,
-		// only becoming safe does, so the list can be worked through from top to bottom. Fresh order after the town hall is closed.
+		// unsafe snipes and strangers first, then unsafe friends, safe and out, each by # as it was when the row showed up first.
+		// Opening or investing does not move a row, only a new state does, so the list can be worked through from top to
+		// bottom. Fresh order after the town hall is closed.
 		$('#InvestmentTable').toggleClass('only-changed', Investment.OnlyChanged);
 		if (Investment.OnlyChanged) {
 			let order = Investment.NewOrder ||= {},
 				positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
 				rows = $rows.toArray().filter(amount);
 			for (let el of rows) order[el.dataset.key] ??= positions[el.dataset.key] ?? 9999;
-			let group = el => ({ safe: 1, out: 2 })[el.dataset.status] || 0;
+			let group = el => ({ safe: 2, out: 3 })[el.dataset.status] || (el.dataset.watch === '0' ? 1 : 0);
 			$('#InvestmentTable tbody').prepend(rows.sort((a, b) => group(a) - group(b) || order[a.dataset.key] - order[b.dataset.key]));
 		}
 		else Investment.NewOrder = null;
