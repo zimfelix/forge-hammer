@@ -68,6 +68,16 @@ The original box lists your investments, too. This version turns the list into a
 * **Tick off** what you have seen, one by one or all at once. Orange stays until then
 * **Marks and notes** per GB, page compass that shows where a GB is in the list of the game
 
+## My GBs: what your own Great Buildings cost
+
+No 20-minute YouTube video needed: one click, and the numbers are your own.
+
+![My GBs tab with the opened Arc: forecast, cost per level and level over time](dev/docs/img/my-gbs.png)
+
+* **Forecast:** cost of the next 100 levels and what is left for you when every place is taken
+* **Cost:** total cost and your own part of every recorded level
+* **Level over time**, own share, bonus paid by donors and a ranking of the donors
+
 ## Stats: what your investments earn
 
 ![Stats tab with five charts: net bank, total profit, return by stake, profit in percent and spent FP](dev/docs/img/stats.png)
@@ -78,16 +88,6 @@ The original box lists your investments, too. This version turns the list into a
 * **Profit %:** profit / stake of the last 7 days, +100% = twice as much back
 * **Spent:** all FP ever spent
 * Filters for period and stake size, total or change per day / week, the levels of your Arc marked in the charts
-
-## My GBs: what your own Great Buildings cost
-
-No 20-minute YouTube video needed: one click, and the numbers are your own.
-
-![My GBs tab with the opened Arc: forecast, cost per level and level over time](dev/docs/img/my-gbs.png)
-
-* **Forecast:** cost of the next 100 levels and what is left for you when every place is taken
-* **Cost:** total cost and your own part of every recorded level
-* **Level over time**, own share, bonus paid by donors and a ranking of the donors
 
 ## Quest guide: which quests are worth keeping
 
