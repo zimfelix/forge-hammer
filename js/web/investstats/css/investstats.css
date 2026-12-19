@@ -70,6 +70,8 @@
 
 :is(#invest-stats, #invest-mygbs) .is-figure.on {
 	border-bottom-color: var(--line);
+	/* Outcome: the colours of its streams */
+	border-image: var(--line-image, none) 1;
 	opacity: 1;
 }
 

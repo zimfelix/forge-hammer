@@ -85,6 +85,7 @@ let InvestChart = {
 
 	Color: (metric) => InvestChart.Colors[InvestChart.Metrics[metric].color],
 	Label: (metric) => FH.t('Boxes.InvestChart.Metric.' + metric),
+	HeadNames: ['profit', 'percent'],
 	// pale: the chosen stake size does not apply to this value
 	Pale: (metric, s) => s.size >= 0 && !InvestChart.Metrics[metric].sized,
 
@@ -489,7 +490,7 @@ let InvestChart = {
 			};
 		return `<div class="is-figures">${Object.keys(InvestChart.Metrics).filter(m => !InvestChart.Metrics[m].hidden).map(m => {
 			let classes = (s.chart.metrics.includes(InvestChart.Metrics[m].panel ?? m) ? ' on' : '') + (InvestChart.Pale(m, s) ? ' is-pale' : '') + (m === 'profit' || m === 'spent' ? ' is-done' : '');
-			return `<span class="is-figure clickable${classes}" data-chart-metric="${m}" style="--line:${InvestChart.Color(m)}" title="${FH.HTML.escapeHtml(title(m))}"><small>${InvestChart.Metrics[m].long ? FH.t('Boxes.InvestChart.Figure.' + m) : InvestChart.Label(m)}</small><b>${InvestChart.Text(now[m], m)}</b></span>`;
+			return `<span class="is-figure clickable${classes}" data-chart-metric="${m}" style="--line:${InvestChart.Color(m)}${m === 'out' ? ';--line-image:linear-gradient(90deg,' + InvestChart.Outs.map(x => x.color).join(',') + ')' : ''}" title="${FH.HTML.escapeHtml(title(m))}"><small>${InvestChart.Metrics[m].long ? FH.t('Boxes.InvestChart.Figure.' + m) : InvestChart.Label(m)}</small><b>${InvestChart.Text(now[m], m)}</b></span>`;
 		}).join('')}</div><div id="invest-chart"></div>`;
 	},
 
@@ -516,7 +517,8 @@ let InvestChart = {
 		let i = InvestChart.Active, data = InvestChart.Data;
 		$('#invest-chart .is-panel').each((n, panel) => {
 			let series = InvestChart.Charts[n].investSeries;
-			$(panel).children('span').html(series.map(x => `<i style="background:${x.color}"></i>${i === null ? FH.HTML.escapeHtml(x.name)
+			// short names where two share a head, so the Arc label keeps its room
+			$(panel).children('span').html(series.map(x => `<i style="background:${x.color}"></i>${i === null ? FH.HTML.escapeHtml(InvestChart.HeadNames.includes(x.key) ? FH.t('Boxes.InvestChart.Head.' + x.key) : x.name)
 				: `<b>${x.rate ? InvestChart.Text(x.values[i] ?? 0, x.key, true) : InvestChart.Text(data.mode === 'sum' ? x.levels[i] : x.values[i], x.key, data.mode !== 'sum')}</b>`}`).join(' '));
 		});
 	},
@@ -570,7 +572,7 @@ let InvestChart = {
 		fan = fan.filter(x => x.n).map(x => x.open ? Object.assign({}, x, { rw: 0 }) : x);
 		// Outcome: net and return on the right instead of what came back
 		let net = fan.some(x => x.open !== undefined),
-			w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], gap = 2, left = 38, right = w - (net ? 44 : 38),
+			w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], gap = 2, left = 38, right = w - 44,
 			// same height as the plot of the other panels
 			top = near?.chartArea?.top ?? 15, bottom = h - (near?.chartArea ? near.height - near.chartArea.bottom : 15), zero = Math.round(bottom) - 0.5,
 			sum = key => fan.reduce((n, x) => n + x[key], 0),
@@ -601,7 +603,8 @@ let InvestChart = {
 				+ mark(left - 9, y, x.color, i) + text(left - 12, y + 3, InvestChart.Short(Math.round(x.fp), 1), 'end', i)
 				+ mark(right + 4, y, x.color, i) + outText;
 		}).join('') + `<line x1="${left}" x2="${right}" y1="${zero}" y2="${zero}" stroke="rgba(255,255,255,0.2)"/>`
-			+ text(left, bottom + 11, FH.t('Boxes.InvestChart.Fan.In'), 'start') + text(right, bottom + 11, FH.t('Boxes.InvestChart.' + (net ? 'Net' : 'Fan.Out')), 'end') + '</svg>';
+			// output: the width of a band is FP, not profit (the user read it as profit, 19.12.2026)
+			+ text(left, bottom + 11, FH.t('Boxes.InvestChart.' + (net ? 'Flow.In' : 'Fan.In')), 'start') + text(right, bottom + 11, FH.t('Boxes.InvestChart.' + (net ? 'Flow.Out' : 'Fan.Out')), 'end') + '</svg>';
 	},
 
 
@@ -810,7 +813,8 @@ let InvestChart = {
 		let sum = c.mode === 'sum',
 			// never more than MaxSteps, so the bars of a total do not get thinner and thinner
 			rate = sum && series[0].rate,
-			bars = rate || !sum && xs.length <= InvestChart.MaxBars,
+			// day / week: curves as well, one point per day or week (wish of the user, 19.12.2026)
+			bars = rate,
 			ink = 'rgba(216,207,196,0.75)',
 			stack = sum && series[0].kind === 'bank',
 			start = xs[0],
@@ -832,15 +836,15 @@ let InvestChart = {
 					cubicInterpolationMode: 'monotone', spanGaps: true,
 					backgroundColor: InvestChart.Fill(x.color, series.length > 1 ? '38' : '66'), fill: axis === 'pct' ? false : 'origin',
 					// only the current end is marked
-					pointRadius: ctx => few && ctx.raw?.y !== null || ctx.dataIndex === xs.length - 1 ? 3.5 : 0,
+					pointRadius: ctx => few && ctx.raw?.y !== null || ctx.dataIndex === xs.length - 1 ? 3.5 : !sum && ctx.raw?.y !== null && xs.length <= InvestChart.MaxBars ? 2 : 0,
 					pointBackgroundColor: x.color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5, clip: 8
 				};
 			});
 		// fitted to the curve, the same room above and below, 0 does not have to be in it
 		let scale = (x, parts) => ({
 				afterDataLimits: axis => {
-					// bars start at 0 (Chart.js), so it must be in their range
-					if (bars) {
+					// bars start at 0 (Chart.js), changes per day / week are read against 0: it must be in the range
+					if (bars || !sum) {
 						axis.min = Math.min(axis.min, 0);
 						axis.max = Math.max(axis.max, 0);
 					}
@@ -876,7 +880,7 @@ let InvestChart = {
 					...scales
 				}
 			},
-			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(strip ? [InvestChart.StripBack()] : [], c.arc ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
+			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(strip ? [InvestChart.StripBack()] : [], c.arc && labels ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
 		};
 	},
 

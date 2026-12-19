@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Forge Hammer
  * Licensed under AGPL - See LICENSE.md for full license details.
  *
- * Fork module: tab "statistics" of the investments box: period, stake size and the data behind the charts (investchart
+ * Fork module: tab "statistics" of the investments box: period and the data behind the charts (investchart
  * module). Source are the bookings of the profit tracker (latest ones) and of the tracking database (all of them).
  * Nothing is requested.
  */
@@ -12,7 +12,8 @@ let InvestStats = {
 	Key: 'InvestStats',
 	Day: 86400000,
 	Periods: [7, 30, 0], // days, 0 = everything
-	// the recorded states are split at the same limit (Tracking.SyncWealth), so it must not change
+	// the recorded states are split at the same limit (Tracking.SyncWealth), so it must not change.
+	// The filter by stake size is gone since 19.12.2026 (wish of the user): size is always -1 = all
 	Sizes: [{ max: 10, name: '1–10' }, { max: Infinity, name: '> 10' }],
 	RenderId: 0,
 
@@ -24,17 +25,17 @@ let InvestStats = {
 		let s = JSON.parse(FH.Storage.getItem(InvestStats.Key) || '{}');
 		// choice of an older design: start once with the new overview
 		if (s.chart?.design !== InvestChart.Defaults.design) s = { days: s.days, chart: { arc: s.chart?.arc ?? true } };
-		return { days: s.days ?? 0, size: s.size ?? -1, chart: Object.assign({}, InvestChart.Defaults, s.chart) };
+		return { days: s.days ?? 0, size: -1, chart: Object.assign({}, InvestChart.Defaults, s.chart) };
 	},
 
 
 	/**
-	 * Period and stake size back to all, when the player leaves the town hall. The way of drawing stays.
+	 * Period back to all, when the player leaves the town hall. The way of drawing stays.
 	 */
 	Reset: () => {
 		let s = InvestStats.Load();
-		if (!s.days && s.size < 0) return;
-		FH.Storage.setItem(InvestStats.Key, JSON.stringify(Object.assign(s, { days: 0, size: -1 })));
+		if (!s.days) return;
+		FH.Storage.setItem(InvestStats.Key, JSON.stringify(Object.assign(s, { days: 0 })));
 		InvestStats.Refresh();
 	},
 
@@ -122,7 +123,6 @@ let InvestStats = {
 		// everything in one row: the box is often only 800 x 280
 		return `<div class="is-bar dark-bg">`
 			+ buttons('days', InvestStats.Periods, s.days, v => v ? t('Days', { n: v }) : t('All'), t('Since', { date: moment(d.since).format('DD.MM.YYYY') }))
-			+ buttons('size', InvestStats.Sizes.map((x, i) => i).concat(-1), s.size, v => v < 0 ? t('AllSizes') : InvestStats.Sizes[v].name, t('SizeDesc'))
 			+ InvestChart.Controls(all, d, s)
 			+ `</div>` + InvestChart.Html(all, d, s);
 	},
@@ -134,8 +134,7 @@ let InvestStats = {
 	Init: () => {
 		FH.HTML.AddCssFile('investstats');
 		$('#invest-stats')
-			.on('click', '[data-days]', function () { InvestStats.Set({ days: Number(this.dataset.days) }); })
-			.on('click', '[data-size]', function () { InvestStats.Set({ size: Number(this.dataset.size) }); });
+			.on('click', '[data-days]', function () { InvestStats.Set({ days: Number(this.dataset.days) }); });
 		InvestChart.Bind($('#invest-stats'));
 		InvestStats.Refresh();
 	}
