@@ -1216,6 +1216,7 @@
   "Boxes.Investment.News.Reward": "Belohnung",
   "Boxes.Investment.News.Seen": "Gesehen, Klick entfernt die Zeile",
   "Boxes.Investment.News.OpenDesc": "Ergebnis noch nicht bekannt",
+  "Boxes.Investment.News.BpUnknown": "Blaupausen unbekannt: Endplatz ist nicht der zuletzt gesehene",
   "Boxes.Investment.News.SortPlace": "Nach Seite/Zeile des anderen LGs sortieren",
   "Boxes.Investment.News.SortTime": "Nach Abschlusszeit sortieren, neueste zuerst",
   "Boxes.Investment.Filter.All": "Alle Status",

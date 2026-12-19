@@ -1218,6 +1218,7 @@
   "Boxes.Investment.News.Reward": "Reward",
   "Boxes.Investment.News.Seen": "Seen, click removes the row",
   "Boxes.Investment.News.OpenDesc": "Result not known yet",
+  "Boxes.Investment.News.BpUnknown": "Blueprints unknown: the final place is not the one seen last",
   "Boxes.Investment.News.SortPlace": "Sort by page/row of the other GB",
   "Boxes.Investment.News.SortTime": "Sort by finishing time, newest first",
   "Boxes.Investment.Filter.All": "All states",

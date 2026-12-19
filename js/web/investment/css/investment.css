@@ -130,7 +130,7 @@
 #invest-news .invest-news-head,
 #invest-news .invest-news-row {
 	display: grid;
-	grid-template-columns: var(--news-cols, 25% 20px 20px 20% 15% 8% 8% 8% 8%);
+	grid-template-columns: var(--news-cols, 25% 20px 20px 20% 15% 8% 8% 8% 8% 6%);
 	align-items: center;
 	white-space: nowrap;
 }
@@ -296,6 +296,21 @@
 
 #invest-news .news-num .error {
 	color: var(--text-danger, #e05050);
+}
+
+/* blueprints of the own place, icon like in the table head, smaller */
+#invest-news .invest-news-head span.blueprints {
+	display: inline-block;
+	width: 13px;
+	height: 13px;
+	vertical-align: middle;
+	background: url(../../x_img/blueprint.png) center no-repeat;
+	background-size: contain;
+}
+
+/* friends who do not snipe: pale like in the table, not ticked off */
+#invest-news .invest-news-row.quiet:not(.seen) {
+	opacity: 0.6;
 }
 
 #invest-news .news-reward {

@@ -428,6 +428,8 @@ Object.assign(Investment, {
 				th = same($heads[saved.index]) ? $heads[saved.index] : saved.text ? $heads.toArray().find(same) : null;
 			if (th) Investment.SortBy($(th), saved.dir);
 		}
+		// "New" keeps its groups, the sort only orders inside them
+		if (Investment.OnlyChanged) Investment.GroupNew();
 	},
 
 

@@ -78,15 +78,16 @@ Object.assign(Investment, {
 			if (look.seen?.[k] && old && (old.level || 0) === (cur[k].level || 0)) seen[k] = look.seen[k];
 		}
 		look = { base: base, cur: cur, seen: seen };
-		// nothing to do where the place is safe or out or the player is a friend who does not snipe: ticked off right away,
-		// pale until the town hall is closed
+		// nothing to do where the place is safe or out: ticked off right away, pale until the town hall is closed.
+		// Friends who do not snipe are only pale and further down, never ticked off by themselves (wish of the user,
+		// 20.12.2026: ticked off by hand or ⌥↩ like the others)
 		let out = Investment.GetOut(), keep = {};
 		Investment.CompassPlayers = null;
 		for (let c of list) {
 			let key = c.player.player_id + '_' + c.entity_id;
 			if (!cur[key]) continue;
 			if (out[key] === (Number(cur[key].level) || 0)) keep[key] = out[key];
-			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0) || !Investment.IsWatched(c.player.player_id)) Investment.SetSeen(look, key);
+			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0)) Investment.SetSeen(look, key);
 		}
 		Investment.SaveLook(look);
 		// out only lasts for its level
@@ -119,10 +120,15 @@ Object.assign(Investment, {
 	},
 
 
-	SetSeen: (look, key, progress = 0, own = 0) => {
+	SetSeen: (look, key, progress = 0, own = 0, shown) => {
 		let cur = look.cur[key],
 			now = Date.now(),
-			state = Object.assign({}, cur, { p: Math.max(cur.p, progress), own: Math.max(cur.own, own), t: now }),
+			old = look.base[key],
+			same = s => s && (Number(s.level) || 0) === (Number(cur.level) || 0),
+			row = same(shown?.[key]) ? shown[key] : null,
+			// the table can be ahead of the list (overview of a player opened, 20.12.2026: ticked rows stayed orange), and
+			// a GB seen in the game must not fall back to the older list
+			state = Object.assign({}, cur, { p: Math.max(cur.p, progress, row?.p || 0, same(old) ? old.p || 0 : 0), own: Math.max(cur.own, own, row?.own || 0), t: now }),
 			grown = Investment.GetGrowth(look, key, state.level, state.p, state.own),
 			before = look.seen?.[key];
 		if (grown.all > 0) {
@@ -133,10 +139,16 @@ Object.assign(Investment, {
 	},
 
 
+	/**
+	 * State of the rows as the table shows it { key: { level, p, own } }
+	 */
+	ShownStates: () => Object.fromEntries($('#InvestmentTable tbody tr[data-grown]').toArray().map(el => [el.dataset.key, { level: Number(el.dataset.level) || 0, p: Number(el.dataset.progress) || 0, own: Number(el.dataset.fp) || 0 }])),
+
+
 	SeeOne: (key) => {
 		let look = Investment.GetLook();
 		if (!look?.cur?.[key]) return;
-		Investment.SetSeen(look, key);
+		Investment.SetSeen(look, key, 0, 0, Investment.ShownStates());
 		Investment.SaveLook(look);
 		Investment.RefreshLook();
 	},
@@ -145,7 +157,8 @@ Object.assign(Investment, {
 	SeeAll: () => {
 		let look = Investment.GetLook();
 		if (!look?.cur) return;
-		for (let key in look.cur) Investment.SetSeen(look, key);
+		let shown = Investment.ShownStates();
+		for (let key in look.cur) Investment.SetSeen(look, key, 0, 0, shown);
 		Investment.SaveLook(look);
 		Investment.RefreshLook();
 	},
@@ -159,13 +172,16 @@ Object.assign(Investment, {
 	SeeEverything: () => {
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
 			keys = Object.keys(news).filter(k => !news[k].seen),
+			// already ticked off (by hand or by opening the player): gone at once (wish of the user, 20.12.2026)
+			done = Object.keys(news).filter(k => news[k].seen),
 			rows = $('#InvestmentTable tbody tr[data-grown]').filter((i, el) => Number(el.dataset.grown) > 0).length;
-		if (!keys.length && !rows) {
+		if (!keys.length && !rows && !done.length) {
 			if (Investment.OnlyChanged) $('#invest-look').trigger('click');
 			return;
 		}
-		Investment.SeeAll();
-		if (!keys.length) return;
+		if (rows) Investment.SeeAll();
+		for (let k of done) delete news[k];
+		if (!keys.length && !done.length) return;
 		for (let k of keys) news[k].seen = Date.now();
 		FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
 		Investment.ShowNews();
@@ -308,21 +324,19 @@ Object.assign(Investment, {
 		let ids = Investment.GetSpecial(),
 			special = { ids: ids, names: ids.map(id => FH.Main.CityEntities?.[id]?.name).filter(Boolean) };
 
-		// friends who do not snipe need no look: ticked off, pale until the town hall is closed
-		let quiet = list.filter(e => !e.w && !e.n.seen);
-		for (let e of quiet) e.n.seen = Date.now();
-		if (quiet.length) FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
-
-		let rows = list.map(({ k, n, b, t: time }) => {
+		// friends who do not snipe: pale and at the bottom, ticked off by hand like the others (wish of the user, 20.12.2026)
+		let rows = list.map(({ k, n, b, t: time, w }) => {
 			let own = b ? b.fp : n.own,
 				profit = b ? b.rw - b.fp : 0,
 				link = Investment.BuildNewsLink(k.split('_')[0], positions, look),
 				tip = text => `title="${esc(text)}"`,
 				reward = b ? `<span>${b.rw ? FH.HTML.Format(b.rw) : 0}</span>` : `<span ${tip(t('OpenDesc'))}>?</span>`,
+				// blueprints of the own place with boost, only booked where the final place is the one they were read for
+				bp = !b ? '' : b.bp !== undefined ? FH.HTML.Format(b.bp) : `<span ${tip(t('BpUnknown'))}>–</span>`,
 				gain = b ? `<b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>` : '';
 			// same order as the columns of the table: # player | ✓ | category | building, gold | progress | invested | rest, × | ↩ | profit
 			let blue = special.ids.includes(b?.e) || special.names.includes(n.gb) ? ' mark-blue' : '';
-			return `<div class="invest-news-row${n.seen ? ' seen' : ''}${blue}" data-key="${esc(k)}">
+			return `<div class="invest-news-row${n.seen ? ' seen' : ''}${w ? '' : ' quiet'}${blue}" data-key="${esc(k)}">
 				<span class="news-player"><span class="news-place">${link}</span><span class="news-name">${Investment.BuildPlayerCell(k.split('_')[0], n.player, FH.Players.Dict[k.split('_')[0]]?.Avatar)}</span></span>
 				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
 				<span class="news-cat">${Investment.BuildCatChip(k.split('_')[0])}</span>
@@ -332,6 +346,7 @@ Object.assign(Investment, {
 				<span></span>
 				<span class="news-num news-reward">${reward}</span>
 				<span class="news-num">${gain}</span>
+				<span class="news-num news-bp">${bp}</span>
 			</div>`;
 		});
 		$('#history-wrapper').prepend(`<div id="invest-news"><div class="invest-news-head">
@@ -344,6 +359,7 @@ Object.assign(Investment, {
 			<span></span>
 			<span class="news-num">${t('Reward')}</span>
 			<span class="news-num">${FH.t('Boxes.Investment.Overview.Profit')}</span>
+			<span class="news-num"><span class="blueprints" title="${esc(FH.t('Boxes.Investment.Overview.Blueprints'))}"></span></span>
 		</div><div class="invest-news-list">${rows.join('')}</div></div>`);
 
 		$('#invest-news').on('click', '.news-check', function () {
@@ -380,9 +396,9 @@ Object.assign(Investment, {
 			// tab not visible, no widths yet
 			if (!table.offsetWidth || check < 0 || inv < 0) return;
 
-			// #, player | ✓ | category | building, gold, activity | dates, progress, rank | invested | × | ↩ = reward | profit
-			// (column "Left" gone since 20.12.2026)
-			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 5), left(inv), left(inv + 1), left(inv + 2), left(inv + 3), left(inv + 4)];
+			// #, player | ✓ | category | building, gold, activity | dates, progress, rank | invested | × | ↩ = reward | profit | BP
+			// (column "Left" gone since 20.12.2026, BP since 20.12.2026)
+			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 5), left(inv), left(inv + 1), left(inv + 2), left(inv + 3), left(inv + 4), left(inv + 5)];
 			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
 			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
 		});
@@ -450,8 +466,7 @@ Object.assign(Investment, {
 	 * keep: the list is left, the start of the next visit decides about "New".
 	 */
 	ShowLook: (keep) => {
-		let amount = el => Number($(el).attr('data-grown')) || Number($(el).attr('data-seen')) || 0,
-			$rows = $('#InvestmentTable tbody tr[data-grown]'),
+		let $rows = $('#InvestmentTable tbody tr[data-grown]'),
 			count = $rows.filter((i, el) => Number($(el).attr('data-grown')) > 0).length;
 
 		// a visit starts "New" as soon as there is something new, also when it shows up with a later list of the same
@@ -477,16 +492,27 @@ Object.assign(Investment, {
 		// bottom. Fresh order after the town hall is closed.
 		$('#InvestmentTable').toggleClass('only-changed', Investment.OnlyChanged);
 		if (Investment.OnlyChanged) {
-			let order = Investment.NewOrder ||= {},
-				positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
-				rows = $rows.toArray().filter(amount);
-			for (let el of rows) order[el.dataset.key] ??= positions[el.dataset.key] ?? 9999;
-			let group = el => ({ safe: 2, out: 3 })[el.dataset.status] || (el.dataset.watch === '0' ? 1 : 0);
-			$('#InvestmentTable tbody').prepend(rows.sort((a, b) => group(a) - group(b) || order[a.dataset.key] - order[b.dataset.key]));
+			Investment.GroupNew();
 		}
 		else Investment.NewOrder = null;
 
 		Investment.ShowNews();
+	},
+
+
+	/**
+	 * Rows of "New" in their groups. Inside a group by # as it was when the row showed up first, or, with a sorted column,
+	 * in that order (20.12.2026: a sort put friends between the snipes).
+	 */
+	GroupNew: () => {
+		let order = Investment.NewOrder ||= {},
+			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
+			sorted = Investment.GetSortChain().length > 0,
+			rows = $('#InvestmentTable tbody tr[data-grown]').toArray().filter(el => Number(el.dataset.grown) || Number(el.dataset.seen)),
+			now = new Map(rows.map((el, i) => [el, i]));
+		for (let el of rows) order[el.dataset.key] ??= positions[el.dataset.key] ?? 9999;
+		let group = el => ({ safe: 2, out: 3 })[el.dataset.status] || (el.dataset.watch === '0' ? 1 : 0);
+		$('#InvestmentTable tbody').prepend(rows.sort((a, b) => group(a) - group(b) || (sorted ? now.get(a) - now.get(b) : order[a.dataset.key] - order[b.dataset.key])));
 	},
 
 
