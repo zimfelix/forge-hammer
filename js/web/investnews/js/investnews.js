@@ -149,6 +149,35 @@ Object.assign(Investment, {
 
 
 	/**
+	 * Event list in the town hall: a GB of the list that reached its next level is finished news at once, without
+	 * waiting for the next list. Taken out of cur, so the next list does not bring it back after it was ticked off.
+	 * The event names the level reached, cur the level the own FP are in.
+	 */
+	SeeEvents: (events) => {
+		let look = Investment.GetLook();
+		if (!Array.isArray(events) || !look?.cur) return;
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
+			found = 0;
+		for (let e of events) {
+			let id = e?.type === 'great_building_contribution' && e.other_player?.player_id;
+			if (!id || id === FH.Player.ID) continue;
+			for (let k in look.cur) {
+				let c = look.cur[k];
+				if (!k.startsWith(id + '_') || c.gb !== e.great_building_name || (Number(c.level) || 0) + 1 !== Number(e.level)) continue;
+				let time = +(typeof EventHandler !== 'undefined' && EventHandler.ParseDate?.(e.date) || 0) || Date.now();
+				news[k + '_' + (Number(c.level) || 0)] ||= { player: c.player, gb: c.gb, level: Number(c.level) || 0, own: c.own, t: time };
+				delete look.cur[k];
+				found++;
+			}
+		}
+		if (!found) return;
+		FH.Storage.setItem('InvestmentNews', JSON.stringify(Object.fromEntries(Object.entries(news).slice(-200))));
+		Investment.SaveLook(look);
+		Investment.ShowNews();
+	},
+
+
+	/**
 	 * Town hall closed (recognised by the autofold module): the pale ones are done.
 	 */
 	LeaveList: () => {
@@ -237,7 +266,7 @@ Object.assign(Investment, {
 				tip = text => `title="${esc(text)}"`,
 				reward = b ? `<span>${b.rw ? FH.HTML.Format(b.rw) : 0}</span>` : `<span ${tip(t('OpenDesc'))}>?</span>`,
 				gain = b ? `<b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>` : '';
-			// same order as the columns of the table: # player | ✓ | building | progress | invested | rest, ×, ↩ | profit
+			// same order as the columns of the table: # player | ✓ | category | building, gold | progress | invested | rest, × | ↩ | profit
 			return `<div class="invest-news-row${n.seen ? ' seen' : ''}" data-key="${esc(k)}">
 				<span class="news-player"><span class="news-place">${link}</span><span class="news-name">${Investment.BuildPlayerCell(k.split('_')[0], n.player, FH.Players.Dict[k.split('_')[0]]?.Avatar)}</span></span>
 				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
@@ -245,6 +274,7 @@ Object.assign(Investment, {
 				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>(${n.level}→${n.level + 1})</small></span>
 				<span class="news-time">${moment(time).format('DD.MM. HH:mm')}</span>
 				<span class="news-num">${FH.HTML.Format(own || 0)}</span>
+				<span></span>
 				<span class="news-num news-reward">${reward}</span>
 				<span class="news-num">${gain}</span>
 			</div>`;
@@ -256,6 +286,7 @@ Object.assign(Investment, {
 			<span class="news-gb"></span>
 			<span class="news-num news-sort${byPlace ? '' : ' sorted'}" data-sort="time" title="${esc(t('SortTime'))}">${t('Time')}</span>
 			<span class="news-num">${FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '')}</span>
+			<span></span>
 			<span class="news-num">${t('Reward')}</span>
 			<span class="news-num">${FH.t('Boxes.Investment.Overview.Profit')}</span>
 		</div><div class="invest-news-list">${rows.join('')}</div></div>`);
@@ -294,8 +325,8 @@ Object.assign(Investment, {
 			// tab not visible, no widths yet
 			if (!table.offsetWidth || check < 0 || rest < 0) return;
 
-			// #, player, activity | ✓ | category | building, mark | dates, progress, rank | invested | rest, ×, ↩ | profit
-			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 4), left(rest - 1), left(rest), left(rest + 3), left(rest + 4)];
+			// #, player, activity | ✓ | category | building, gold | dates, progress, rank | invested | rest, × | ↩ = reward | profit
+			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 4), left(rest - 1), left(rest), left(rest + 2), left(rest + 3), left(rest + 4)];
 			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
 			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
 		});
@@ -350,7 +381,8 @@ Object.assign(Investment, {
 		if (part) {
 			let title = seen ? FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Seen'), { time: moment(seen.t).format('HH:mm'), date: date(seen.from), all: seen.all, own: seen.own })
 				: FH.helper.str.Replacer(FH.t('Boxes.Investment.Look.Diff'), { date: date(look.base[key].t || look.baseAt), all: grown.all, own: grown.own });
-			html += `<div class="progbar progbar-new${seen ? ' seen' : ''}" style="left: ${width - partWidth}%; width: ${partWidth}%"></div> ${progress} / ${max}<div class="diff ${seen ? 'seen' : 'success'}" title="${FH.HTML.escapeHtml(title)}">${seen ? '✓' : '+' + part}</div>`;
+			// no extra number or tick beside the bar (confused more than it helped, 19.12.2026): the details are on the orange part
+			html = `<div class="progbar-title" title="${FH.HTML.escapeHtml(title)}">${html}<div class="progbar progbar-new${seen ? ' seen' : ''}" style="left: ${width - partWidth}%; width: ${partWidth}%"></div> ${progress} / ${max}</div>`;
 		}
 		else html += ` ${progress} / ${max}`;
 		return { grown: grown.all, seen: seen ? seen.all : 0, html: html };
@@ -367,9 +399,12 @@ Object.assign(Investment, {
 			count = $rows.filter((i, el) => Number($(el).attr('data-grown')) > 0).length;
 
 		// a fresh visit starts with "New" when there is something new, once: switched off by hand it stays off
+		// also back to the contributions when the box was left on another tab
 		if (Investment.LookPending && !keep && $rows.length) {
 			Investment.LookPending = false;
-			if (count > 0) Investment.OnlyChanged = true;
+			let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {};
+			if (count > 0 || Object.values(news).some(n => !n.seen)) Investment.OnlyChanged = true;
+			$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-contributions:not(.active) > a').trigger('click');
 		}
 
 		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).toggleClass('has-new', count > 0)
@@ -419,3 +454,7 @@ Object.assign(Investment, {
 	}
 
 });
+
+
+// event list in the town hall: finished GBs show up as news at once (the autofold module unfolds the box for it)
+FH.proxy.addHandler('OtherPlayerService', 'getEventsPaginated', (data) => Investment.SeeEvents(data.responseData?.events));

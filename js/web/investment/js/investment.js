@@ -245,7 +245,6 @@ let Investment = {
 		if (showMedals === 1) {
 			t.push('<div id="total-medals" class="text-center"><span class="invest-tooltip icon medal" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.MedalsProfit')) + '"></span><strong class="total-medals-reward">0</strong></div>');
 		}
-		t.push(`<div id="hidden-bar" class="hide text-center"><img class="invest-tooltip" src="${FH.extUrl}js/web/investment/images/unvisible.png" title="${FH.t('Boxes.Investment.HiddenGB')}" onclick="Investment.ToggleHidden()" /> <strong class="hidden-elements">0</strong></div>`);
 
 		t.push(`</div>`);
 
@@ -273,7 +272,7 @@ let Investment = {
 			'<th class="is-number text-center invest-tooltip no-sort check-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.Desc')) + '">✓</th>' +
 			'<th class="is-number text-center invest-tooltip cat-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Cat.Desc')) + '"><span class="inv-cat inv-cat-head"></span></th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>' +
-			'<th class="is-number text-center no-sort" data-type="invest-group"></th>');
+			'<th class="is-number text-center invest-tooltip gbgold-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Gold')) + '"><span class="gold-tier"></span></th>');
 
 		if (showEntryDate) {
 			h.push('<th class="is-number invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.EntryTimeDesc')) + '">' + FH.t('Boxes.Investment.Overview.EntryTime') + '</th>');
@@ -350,11 +349,11 @@ let Investment = {
 
 			let status = Investment.GetStatus(isSafe, out[contribution.playerId + '_' + contribution.entity_id] === (Number(contribution['level']) || 0));
 			let markKey = contribution.playerId + '_' + contribution.entity_id;
-			let mark = marks[markKey] || {};
+			let mark = Investment.MarkOf(marks, markKey, Number(contribution['level']) || 0);
 			let searchBase = FH.HTML.escapeHtml((contribution['playerName'] + ' ' + contribution['gbname']).toLowerCase());
 			let searchText = searchBase + ' ' + FH.HTML.escapeHtml((mark.note || '').toLowerCase());
 
-			h.push(`<tr id="invhist${x}" data-grown="${progress.grown}" data-seen="${progress.seen}" data-level="${contribution['level'] || 0}" data-progress="${contribution['current_progress']}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-loss="${RealProfit < 0 ? 1 : 0}" data-player="${contribution['playerId']}" data-watch="${Investment.IsWatched(contribution['playerId']) ? 1 : 0}" class="${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
+			h.push(`<tr id="invhist${x}" data-grown="${progress.grown}" data-seen="${progress.seen}" data-level="${contribution['level'] || 0}" data-progress="${contribution['current_progress']}" data-key="${markKey}" data-search-base="${searchBase}" data-mark="${mark.color || ''}" data-status="${status.key}" data-fp="${contribution['currentFp']}" data-search="${searchText}" data-id="${contribution['id']}" data-max-progress="${contribution['max_progress']}" data-loss="${RealProfit < 0 ? 1 : 0}" data-player="${contribution['playerId']}" data-gb="${contribution.city_entity_id}" data-watch="${Investment.IsWatched(contribution['playerId']) ? 1 : 0}" class="${hiddenClass}${isGold}${mark.color ? ' mark-' + mark.color : ''}">
 				${Investment.BuildPositionCell(positions[contribution.playerId + '_' + contribution.entity_id])}
 				<td class="case-sensitive${isFriend}${isGuildmate}" data-text="${FH.helper.str.cleanup(contribution['playerName'])}">
 				${Investment.BuildPlayerCell(contribution['playerId'], contribution['playerName'], contribution['Avatar'])}
@@ -363,7 +362,7 @@ let Investment = {
 				<td class="is-number text-center check-cell"><span class="invest-check"></span></td>
 				${Investment.BuildCatCell(contribution['playerId'])}`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
-			h.push(`<td class="is-number text-center invest-tooltip" data-number="${isHidden}" title="${FH.t('Boxes.Investment.Overview.HideGB')}"><span class="hideicon ishidden-${isHidden?'on':'off'}"></span></td>`);
+			h.push(`<td class="is-number text-center gbgold" data-number="${isGold ? 1 : 0}">${isGold ? '<span class="gold-tier"></span>' : ''}</td>`);
 			
 			if (showEntryDate) {
 				h.push(`<td class="is-numeric" data-number="${moment(contribution['date']).format('YYMMDDHHmm')}">${moment(contribution['date']).format(FH.t('Date'))}</td>`);
@@ -517,7 +516,6 @@ let Investment = {
 		c.push(`<input id="showrestfp" name="showrestfp" value="1" type="checkbox" ${(showRestFp === 1) ? ' checked="checked"':''} /> <label for="showrestfp">${FH.t('Boxes.Investment.Overview.SettingsRestFP')}</label><br>`);
 		c.push(`<input id="showmedals" name="showmedals" value="1" type="checkbox" ${(showMedals === 1) ? ' checked="checked"':''} /> <label for="showmedals">${FH.t('General.Medals')}</label><br>`);
 		c.push(`<input id="showblueprints" name="showblueprints" value="1" type="checkbox" ${(showBlueprints === 1) ? ' checked="checked"':''} /> <label for="showblueprints">${FH.t('Boxes.Investment.Overview.Blueprints')}</label><br>`);
-		c.push(`<hr /><input id="showhiddengb" name="showhiddengb" value="1" type="checkbox" ${(showHiddenGb === 1) ? ' checked="checked"':''} /> <label for="showhiddengb">${FH.t('Boxes.Investment.Overview.SettingsHiddenGB')}</label><br>`);
 		c.push(`<hr /><p>${FH.t('Boxes.Investment.Overview.SettingsTopBar')}:</p><input id="showstock" name="showstock" value="1" type="checkbox" ${(showStock === 1) ? ' checked="checked"':''} /> <label for="showstock">${FH.t('Boxes.Investment.StockDesc')}</label><br>`);
 		c.push(`<input id="showprofitpercent" name="showprofitpercent" value="1" type="checkbox" ${(showProfitPercent === 1) ? ' checked="checked"':''} /> <label for="showprofitpercent">${FH.t('Boxes.Investment.ProfitPercentDesc')}</label><br>`);
 		c.push(`<input id="showdailyfp" name="showdailyfp" value="1" type="checkbox" ${(showDailyFp === 1) ? ' checked="checked"':''} /> <label for="showdailyfp">${FH.t('Boxes.Investment.DailyFPDesc')}</label><br>`);

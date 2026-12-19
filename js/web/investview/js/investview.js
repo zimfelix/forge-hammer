@@ -82,11 +82,11 @@ Object.assign(Investment, {
 
 
 	/**
-	 * State as a coloured dot: yellow = unsafe, green = safe, grey = out, red = loss (safe or unsafe, the text says which).
+	 * State as a coloured dot: yellow = unsafe, green = safe, grey = out. A loss is only the red number left of it.
 	 */
-	BuildStatusDot: (status, loss) => {
-		let cls = status.key === 'out' ? 'out' : loss ? 'loss' : status.key,
-			title = FH.t(status.label) + (loss && status.key !== 'out' ? ' · ' + FH.t('Boxes.Investment.Status.Loss') : '');
+	BuildStatusDot: (status) => {
+		let cls = status.key,
+			title = FH.t(status.label);
 		return `<span class="status-dot status-${cls}" title="${FH.HTML.escapeHtml(title)}"></span>`;
 	},
 
@@ -177,11 +177,10 @@ Object.assign(Investment, {
 		let body = document.getElementById('InvestmentBody');
 		if (body !== Investment.FilterBody) {
 			Investment.FilterBody = body;
-			Investment.ResetFilter();
+			Investment.ResetFilter(true);
 		}
 		let f = Investment.GetFilter();
 		let option = (value, key) => `<option value="${value}"${f.status === value ? ' selected' : ''}>${FH.t(key)}</option>`;
-		let markOption = (value, key) => `<option value="${value}"${f.mark === value ? ' selected' : ''}>${FH.t(key)}</option>`;
 
 		return `<div id="invest-filter" class="dark-bg">
 			<button id="invest-look" class="btn"></button>
@@ -192,15 +191,12 @@ Object.assign(Investment, {
 				${option('out', 'Boxes.Investment.Status.Out')}
 				${option('loss', 'Boxes.Investment.Status.Loss')}
 			</select>
-			<select id="invest-filter-mark" title="${FH.t('Boxes.Investment.Filter.MarkAll')}">
-				${markOption('all', 'Boxes.Investment.Filter.MarkAll')}
-				${markOption('any', 'Boxes.Investment.Filter.MarkAny')}
-				${Investment.MarkColors.map(c => markOption(c, 'Boxes.Investment.Mark.' + c)).join('')}
-			</select>
+			<button id="invest-filter-mark" class="btn${f.mark !== 'all' ? ' btn-active' : ''}" title="${FH.t('Boxes.Investment.Filter.MarkAny')}"></button>
 			<input id="invest-filter-text" type="text" placeholder="${FH.t('Boxes.Investment.Filter.Search')}" value="${FH.HTML.escapeHtml(f.text)}">
 			<span id="invest-filter-fp" title="${FH.t('Boxes.Investment.Filter.FPDesc')}">FP
 				<input id="invest-filter-fpmin" type="number" min="0" placeholder="min" value="${FH.HTML.escapeHtml(f.fpMin)}">–<input id="invest-filter-fpmax" type="number" min="0" placeholder="max" value="${FH.HTML.escapeHtml(f.fpMax)}">
 			</span>
+			<button id="invest-special" class="btn" title="${FH.t('Boxes.Investment.Special.Desc')}">◆</button>
 			<button id="invest-filter-reset" class="btn" title="${FH.t('Boxes.Investment.Filter.Reset')}">✕</button>
 			<span id="invest-filter-count"></span>
 			<button id="invest-compass-toggle" class="btn${Investment.ShowCompass ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
@@ -212,12 +208,24 @@ Object.assign(Investment, {
 		$('#invest-filter').on('input change', 'select, input', () => {
 			FH.Storage.setItem('InvestmentFilter', JSON.stringify({
 				status: $('#invest-filter-status').val(),
-				mark: $('#invest-filter-mark').val(),
+				mark: Investment.GetFilter().mark,
 				fpMin: $('#invest-filter-fpmin').val(),
 				fpMax: $('#invest-filter-fpmax').val(),
 				text: $('#invest-filter-text').val(),
 			}));
 			Investment.ApplyFilter();
+		});
+
+		// only the marked ones, on or off like the compass
+		$('#invest-filter-mark').on('click', () => {
+			let f = Investment.GetFilter();
+			FH.Storage.setItem('InvestmentFilter', JSON.stringify(Object.assign(f, { mark: f.mark === 'all' ? 'any' : 'all' })));
+			Investment.ApplyFilter();
+		});
+
+		$('#invest-special').on('click', (e) => {
+			e.stopPropagation();
+			Investment.ToggleSpecialList();
 		});
 
 		$('#invest-look').on('click', () => {
@@ -242,16 +250,17 @@ Object.assign(Investment, {
 	 * All filters of the list off, also "New", and the sort back to the order of the list. True if one was on.
 	 * The sort is kept only within one visit (the game sends the list again after every opened GB).
 	 */
-	ResetFilter: () => {
+	ResetFilter: (fresh) => {
 		let changed = !!FH.Storage.getItem('InvestmentFilter') || !!FH.Storage.getItem('InvestmentSort') || Investment.OnlyChanged,
 			$sorted = $('#InvestmentTable tr.sorter-header th.ascending, #InvestmentTable tr.sorter-header th.descending').first();
 		FH.Storage.removeItem('InvestmentFilter');
 		FH.Storage.removeItem('InvestmentSort');
 		Investment.OnlyChanged = false;
-		// the next list decides again whether "New" starts on (ShowLook)
-		Investment.LookPending = true;
+		// a new visit: the next list decides again whether "New" starts on and shows the contributions (ShowLook)
+		if (fresh) Investment.LookPending = true;
 		$('#invest-look').removeClass('btn-active');
-		$('#invest-filter-status, #invest-filter-mark').val('all');
+		$('#invest-filter-status').val('all');
+		$('#invest-filter-mark').removeClass('btn-active');
 		$('#invest-filter input').val('');
 		if ($sorted.length) Investment.SortBy($sorted);
 		return changed;
@@ -272,7 +281,7 @@ Object.assign(Investment, {
 			let fp = Number($row.attr('data-fp'));
 			let rowMark = $row.attr('data-mark');
 			let match = (f.status === 'all' || (f.status === 'loss' ? $row.attr('data-loss') === '1' : $row.attr('data-status') === f.status))
-				&& (f.mark === 'all' || (f.mark === 'any' ? rowMark !== '' : rowMark === f.mark))
+				&& (f.mark === 'all' || rowMark !== '')
 				&& (f.fpMin === '' || fp >= Number(f.fpMin))
 				&& (f.fpMax === '' || fp <= Number(f.fpMax))
 				&& (text === '' || $row.attr('data-search').includes(text))
@@ -282,7 +291,7 @@ Object.assign(Investment, {
 
 		// ✕ only while there is something to reset
 		let range = f.fpMin !== '' || f.fpMax !== '';
-		$('#invest-filter-mark').attr('data-mark', f.mark);
+		$('#invest-filter-mark').toggleClass('btn-active', f.mark !== 'all');
 		$('#invest-filter-reset').toggleClass('hide', !(range || text !== '' || f.status !== 'all' || f.mark !== 'all' || Investment.OnlyChanged));
 
 		$('#invest-filter-count').text(`${$rows.not('.filtered-out').length} / ${$rows.length}`);
@@ -390,8 +399,10 @@ Object.assign(Investment, {
 			Investment.SortBy($th, dir);
 		});
 
+		Investment.ShowSpecial();
 		let saved = JSON.parse(FH.Storage.getItem('InvestmentSort') || 'null');
-		if (!saved) return;
+		// without a sort the marked ones are on top
+		if (!saved) return $heads.length && Investment.SortBy($heads.first());
 		// columns can move (settings, updates): only if it is still the same head, else the one with the same name
 		let same = th => th && !th.classList.contains('no-sort') && th.textContent.trim() === saved.text,
 			th = same($heads[saved.index]) ? $heads[saved.index] : saved.text ? $heads.toArray().find(same) : null;
@@ -418,7 +429,8 @@ Object.assign(Investment, {
 				value: isNumber ? Number(td.dataset.number) || 0 : td.dataset.text || '' };
 		});
 		rows.sort((a, b) => {
-			if (!dir) return a.order - b.order;
+			// order of the list: the marked ones on top
+			if (!dir) return (b.el.dataset.mark ? 1 : 0) - (a.el.dataset.mark ? 1 : 0) || a.order - b.order;
 			// profit: only a safe one can be counted on, so those come first in both directions
 			if (a.profit && a.safe !== b.safe) return a.safe ? -1 : 1;
 			return sign * (isNumber ? a.value - b.value : a.value.localeCompare(b.value)) || a.order - b.order;
@@ -427,8 +439,56 @@ Object.assign(Investment, {
 	},
 
 
-	MarkColors: ['red', 'yellow', 'green', 'blue'],
+	// blue is the colour of the special buildings, green is gone (19.12.2026)
+	MarkColors: ['red', 'yellow'],
 	GetMarks: () => JSON.parse(FH.Storage.getItem('InvestmentMarks') || '{}'),
+
+
+	/**
+	 * The colour belongs to one level: when the GB comes back with another level it is gone, the note stays.
+	 * Marks from before 19.12.2026 have no level, they get the current one.
+	 */
+	MarkOf: (marks, key, level) => {
+		let mark = Object.assign({}, marks[key]);
+		if (mark.color && !Investment.MarkColors.includes(mark.color)) mark.color = '';
+		if (mark.color && mark.level !== undefined && mark.level !== level) mark.color = '';
+		if (mark.color) mark.level = level;
+		if (JSON.stringify(mark) !== JSON.stringify(marks[key] || {})) Investment.SaveMark(key, mark);
+		return mark;
+	},
+
+
+	// special buildings: always with a light blue background, the Arc by default
+	GetSpecial: () => JSON.parse(FH.Storage.getItem('InvestmentSpecial') || 'null') || ['X_FutureEra_Landmark1'],
+
+
+	ShowSpecial: () => {
+		let special = Investment.GetSpecial();
+		$('#InvestmentTable tbody tr[data-gb]').each((i, el) => el.classList.toggle('special', special.includes(el.dataset.gb)));
+		$('#invest-special').toggleClass('btn-active', special.length > 0);
+	},
+
+
+	/**
+	 * List of the GBs in the table to choose the special ones, closes with a click elsewhere.
+	 */
+	ToggleSpecialList: () => {
+		if ($('#invest-special-list').length) return $('#invest-special-list').remove();
+		let special = Investment.GetSpecial(), names = {};
+		$('#InvestmentTable tbody tr[data-gb]').each((i, el) => {
+			names[el.dataset.gb] ||= $(el).children('td.gbname-cell').attr('data-text') || el.dataset.gb;
+		});
+		for (let id of special) names[id] ||= id === 'X_FutureEra_Landmark1' ? FH.t('Boxes.Investment.Special.Arc') : id;
+		let items = Object.keys(names).sort((a, b) => (special.includes(b) - special.includes(a)) || names[a].localeCompare(names[b]))
+			.map(id => `<label><input type="checkbox" value="${FH.HTML.escapeHtml(id)}"${special.includes(id) ? ' checked' : ''}> ${FH.HTML.escapeHtml(names[id])}</label>`);
+		let $list = $(`<div id="invest-special-list" class="dark-bg">${items.join('')}</div>`).appendTo('#invest-filter');
+		$list.on('click', e => e.stopPropagation());
+		$list.on('change', 'input', () => {
+			FH.Storage.setItem('InvestmentSpecial', JSON.stringify($list.find('input:checked').toArray().map(el => el.value)));
+			Investment.ShowSpecial();
+		});
+		$(document).one('click', () => $('#invest-special-list').remove());
+	},
 
 
 	/**
@@ -519,6 +579,8 @@ Object.assign(Investment, {
 	UpdateMark: ($row, change) => {
 		let key = $row.attr('data-key');
 		let mark = Object.assign({}, Investment.GetMarks()[key], change);
+		// the colour is for this level only (MarkOf)
+		if (mark.color) mark.level = Number($row.attr('data-level')) || 0;
 		Investment.SaveMark(key, mark);
 
 		Investment.MarkColors.forEach(c => $row.removeClass('mark-' + c));
@@ -546,10 +608,18 @@ $(document).on('mousedown', '#InvestmentBody .investment-tabs > ul.horizontal > 
 {
 	let leave = Investment.LeaveList;
 	Investment.LeaveList = (...args) => {
-		if (Investment.ResetFilter() && $('#InvestmentTable').length) {
+		if (Investment.ResetFilter(true) && $('#InvestmentTable').length) {
 			Investment.ShowLook(true);
 			Investment.ApplyFilter();
 		}
 		return leave?.(...args);
 	};
 }
+
+
+// hiding single GBs (eye column) is gone since 19.12.2026: those hidden before are shown again (wish of the user)
+FH.proxy.addHandler('StartupService', 'getData', async () => {
+	try {
+		await (await IndexDB.getDB()).investhistory.filter(g => !!g.ishidden).modify({ ishidden: 0 });
+	} catch (e) { console.warn('Investment: unhide', e); }
+});

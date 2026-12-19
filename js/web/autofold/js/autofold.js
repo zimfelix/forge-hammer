@@ -6,7 +6,7 @@
  * afterwards. Can be switched off per box in its settings. Works on the boxes from outside and only reacts to what the
  * player does, nothing is clicked or requested in the game.
  *
- * Opening is certain (the game asks the server). Closing a window is not reported anywhere: a click beside it or Escape
+ * Opening is certain (the game asks the server). The town hall is its list of great buildings or its event list. Closing a window is not reported anywhere: a click beside it or Escape
  * closes the top one, so the open windows are kept as a stack (town hall list > list of a player > great building).
  * The lists are asked for again with every great building opened from them, which corrects the stack. Requests of
  * another part of the game mean that all of them are closed.
@@ -169,6 +169,14 @@ let AutoFold = {
 
 		// list of the own investments in the town hall
 		FH.proxy.addHandler('GreatBuildingsService', 'getContributions', () => { if (AutoFold.Stack.includes('town')) AutoFold.Enter('Investment'); });
+		// event list in the town hall (wish of the user, 19.12.2026: finished GBs are looked at there): no new list comes,
+		// so a box that was folded is brought up to date, a new visit then starts with "New" as well
+		FH.proxy.addHandler('OtherPlayerService', 'getEventsPaginated', () => setTimeout(() => {
+			if (!AutoFold.Stack.includes('town')) return;
+			let refresh = $('#Investment').length && !AutoFold.Boxes.Investment.active;
+			AutoFold.Enter('Investment');
+			if (refresh && AutoFold.Boxes.Investment.active) Investment.BuildBox(true);
+		}, 150));
 		// one great building, own or not: the calculator needs its data first
 		FH.proxy.addHandler('GreatBuildingsService', 'getConstruction', () => setTimeout(() => { if (AutoFold.Stack.includes('gb')) AutoFold.Enter('OwnPartBox'); }, 150));
 
@@ -183,6 +191,8 @@ let AutoFold = {
 			});
 		}
 		on('GreatBuildingsService', 'getContributions', () => AutoFold.OpenList('town'));
+		// events are another tab of the same window
+		on('OtherPlayerService', 'getEventsPaginated', () => AutoFold.OpenList('town'));
 		on('GreatBuildingsService', 'getOtherPlayerOverview', () => AutoFold.OpenList('player'));
 		for (let service in AutoFold.Elsewhere) {
 			let methods = AutoFold.Elsewhere[service];
