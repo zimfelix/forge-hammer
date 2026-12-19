@@ -944,7 +944,7 @@
   "Boxes.FriendsCompass.Since": "seit",
   "Boxes.FriendsCompass.CapacitySent": "→ __out__ angenommen + ⧗ __open__ offen = __sent__ Anfragen von dir",
   "Boxes.FriendsCompass.CapacityReceived": "← __in__ Freunde haben dich angefragt",
-  "Boxes.FriendsCompass.CapacityTotal": "Σ __friends__ Freunde + ⧗ __open__ offen = __sum__, noch __count__ bis __max__ (laut InnoGames-Support, im Spiel noch nicht bestätigt)",
+  "Boxes.FriendsCompass.CapacityTotal": "Σ __friends__ Freunde + ⧗ __open__ offen = __sum__, noch __count__ bis __max__ (Maximum)",
   "Boxes.FriendsCompass.CapacityLimit": "? Sendegrenze noch unbekannt, __count__ gingen schon",
   "Boxes.FriendsCompass.DirCount": "Richtung aus der Freundesliste, Datum der Annahme aus den Ereignissen ab __date__",
   "Boxes.FriendsCompass.DirNoEvents": "Richtung: Freundesliste im Spiel öffnen",

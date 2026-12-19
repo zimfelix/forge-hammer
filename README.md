@@ -33,7 +33,7 @@ Did you add them, or did they add you? After 50 friends nobody knows, and asking
 | **⧗ 36** | you asked, they are still thinking about it. Some have been thinking for a while |
 | **98/?** | all requests you have sent. The game does not reveal the limit, so neither can we |
 | **← 10** | they asked you. Enjoy it, it is the smaller number |
-| **Σ 108/140** | friends plus open requests: how full your friends list is. 140 comes from InnoGames support, not yet confirmed in the game |
+| **Σ 108/140** | friends plus open requests: how full your friends list is. 140 is the maximum |
 
 A **←** next to a name shows who came to you. So you always know how many places are left, and whose turn it is to feel needed.
 
@@ -43,17 +43,15 @@ A **←** next to a name shows who came to you. So you always know how many plac
 
 Sniping means paying just enough FP into somebody else's Great Building to take a place whose reward is worth more than your stake. The owner gets FP, you get the profit, and nobody talks about it.
 
-* **Sorted by profit:** the snipe list starts with your most valuable friends. Sentimental reasons are not a column
-* **Σ, % and profit** per player: what you paid, what it returned and what is still running (⧗). In the picture, 2 FP turned into +964. Real friendships rarely perform like that
-* **Suggestions:** you invest in somebody who is not in your guild? The compass politely suggests "S?". You still have to click it yourself, for your conscience
-* **Activity:** shows who has not been online for days. Some call it worrying, others call it an opportunity
+* **Sorted by profit:** the snipe list starts with your most valuable friends. The nice ones may be further down
+* **Σ, % and profit** per player: what you paid, what it returned and what is still running (⧗). In the picture, 2 FP turned into +964. Not bad for a friendship
+* **Suggestions:** you invest in somebody who is not in your guild? The compass politely suggests "S?". The decision stays with you
+* **Activity:** shows who has not been online for days. Good to know before you invest
 
 **And the paperwork**
 
-* A log of everybody who joined, left or declined you. It never forgets, even if you would like to
+* A log of everybody who joined, left or declined you
 * Guild, rank and points of every friend
-
-The compass only displays and calculates. It never clicks, pays or sends anything: the moral responsibility stays with you.
 
 ## FP investments: all your places at a glance
 
@@ -79,7 +77,7 @@ The original box lists your investments. This version turns it into a tool to wo
 
 ## My GBs: what your own Great Buildings cost
 
-Charts like these used to take a 20-minute YouTube video, including the intro, the sponsor and "don't forget to subscribe". Now it is one click, and the numbers are your own.
+No 20-minute YouTube video needed: one click, and the numbers are your own.
 
 ![My GBs tab with the opened Arc: forecast, cost per level and level over time](dev/docs/img/my-gbs.png)
 
