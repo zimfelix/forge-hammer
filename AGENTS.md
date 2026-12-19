@@ -18,6 +18,7 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
 - Commit und Push nur auf ausdrücklichen Auftrag. **`main` immer in beide Repos pushen:** `git push origin main && git push personal main`.
   - `personal` = `zimfelix/forge-hammer-personal` (öffentlich, kein Fork): eigene Version; nur hier zählen die Commits als GitHub-Contributions.
   - `origin` = `zimfelix/forge-hammer` (Fork): Grundlage für PRs an `upstream`. `pr/*`-Branches nur hierhin pushen.
+- **Tagesabschluss:** Gab es neue Änderungen, in der `README.md` das Datum in der Versionszeile unter dem Titel mit aktualisieren. Die Versionsnummer, der Tag `fork-v<n>` und der Download-Link ändern sich nur, wenn der Nutzer eine neue Version beauftragt.
 - Upstream-Abgleich: `git fetch upstream && git merge upstream/main` (nur auf Auftrag).
 - **PR-Branches** (`pr/*`, je ein Thema auf `upstream/main`): Änderungen erst auf `main` committen, dann per `git cherry-pick` als **zusätzlichen Commit** auf den passenden PR-Branch übernehmen. Kein `--amend` und kein Force-Push, da die Branches im Fork gepusht sind; zusammengefasst wird erst beim Einreichen (Squash). `dev/`, `AGENTS.md`, `.gitattributes` und `.ignore` gehören nie in PR-Branches. Funktionen aus `investnews` und `investview` stehen in `pr/investment-overview` noch in `investment.js`: dort von Hand übertragen statt `cherry-pick`.
 
