@@ -82,5 +82,6 @@
 	"autofold",
 	"gblevels",
 	"fpspent",
-	"fullbackup"
+	"fullbackup",
+	"fcprobe"
 ]
