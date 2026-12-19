@@ -472,22 +472,61 @@ Object.assign(Investment, {
 	/**
 	 * List of the GBs in the table to choose the special ones, closes with a click elsewhere.
 	 */
+	/**
+	 * Choice of the special buildings: all GBs of the game with picture and name, a search on top, right below ◆.
+	 * Typing filters, arrows move, Enter or space ticks, Tab or Escape leaves.
+	 */
 	ToggleSpecialList: () => {
-		if ($('#invest-special-list').length) return $('#invest-special-list').remove();
-		let special = Investment.GetSpecial(), names = {};
-		$('#InvestmentTable tbody tr[data-gb]').each((i, el) => {
-			names[el.dataset.gb] ||= $(el).children('td.gbname-cell').attr('data-text') || el.dataset.gb;
-		});
-		for (let id of special) names[id] ||= id === 'X_FutureEra_Landmark1' ? FH.t('Boxes.Investment.Special.Arc') : id;
-		let items = Object.keys(names).sort((a, b) => (special.includes(b) - special.includes(a)) || names[a].localeCompare(names[b]))
-			.map(id => `<label><input type="checkbox" value="${FH.HTML.escapeHtml(id)}"${special.includes(id) ? ' checked' : ''}> ${FH.HTML.escapeHtml(names[id])}</label>`);
-		let $list = $(`<div id="invest-special-list" class="dark-bg">${items.join('')}</div>`).appendTo('#invest-filter');
-		$list.on('click', e => e.stopPropagation());
-		$list.on('change', 'input', () => {
+		if ($('#invest-special-list').length) return Investment.CloseSpecialList();
+		let special = Investment.GetSpecial(), gbs = {}, esc = FH.HTML.escapeHtml;
+		for (let e of Object.values(FH.Main.CityEntities || {})) {
+			if (e?.type === 'greatbuilding' || e?.strategy_points_for_upgrade) gbs[e.id] = { name: e.name || e.id, asset: e.asset_id || e.id };
+		}
+		for (let id of special) gbs[id] ||= { name: id === 'X_FutureEra_Landmark1' ? FH.t('Boxes.Investment.Special.Arc') : id, asset: id };
+		let picture = gb => { try { return srcLinks.getBuilding(gb.asset); } catch (e) { return ''; } },
+			items = Object.keys(gbs).sort((a, b) => (special.includes(b) - special.includes(a)) || gbs[a].name.localeCompare(gbs[b].name))
+				.map(id => `<label data-search="${esc(gbs[id].name.toLowerCase())}"><input type="checkbox" value="${esc(id)}"${special.includes(id) ? ' checked' : ''}><img src="${esc(picture(gbs[id]))}" alt="" loading="lazy"><span>${esc(gbs[id].name)}</span></label>`);
+		let $button = $('#invest-special'),
+			$list = $(`<div id="invest-special-list"><input type="text" class="special-search" placeholder="${esc(FH.t('Boxes.Investment.Filter.Search'))}"><div class="special-items">${items.join('')}</div></div>`)
+				.css({ left: $button.position().left }).appendTo('#invest-filter'),
+			$search = $list.find('.special-search'),
+			visible = () => $list.find('label:not(.hide)'),
+			focus = i => visible().removeClass('active').eq(Math.max(0, i)).addClass('active')[0]?.scrollIntoView({ block: 'nearest' });
+		$list.on('click mousedown', e => e.stopPropagation());
+		$list.on('change', 'input[type=checkbox]', () => {
 			FH.Storage.setItem('InvestmentSpecial', JSON.stringify($list.find('input:checked').toArray().map(el => el.value)));
 			Investment.ShowSpecial();
 		});
-		$(document).one('click', () => $('#invest-special-list').remove());
+		$search.on('input', () => {
+			let q = $search.val().trim().toLowerCase();
+			$list.find('label').each((i, el) => el.classList.toggle('hide', !!q && !el.dataset.search.includes(q)));
+			focus(0);
+		}).on('keydown', e => {
+			let $v = visible(), i = $v.index($v.filter('.active'));
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				focus(Math.min($v.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1))));
+			}
+			else if (e.key === 'Enter' || (e.key === ' ' && !$search.val())) {
+				e.preventDefault();
+				$v.eq(Math.max(0, i)).find('input').trigger('click');
+			}
+			else if (e.key === 'Escape' || e.key === 'Tab') {
+				e.preventDefault();
+				e.stopPropagation();
+				Investment.CloseSpecialList();
+			}
+		});
+		$search.trigger('focus');
+		focus(0);
+		// a click on ◆ itself toggles
+		$(document).on('mousedown.investspecial', e => { if (!$(e.target).closest('#invest-special').length) Investment.CloseSpecialList(); });
+	},
+
+
+	CloseSpecialList: () => {
+		$(document).off('mousedown.investspecial');
+		$('#invest-special-list').remove();
 	},
 
 

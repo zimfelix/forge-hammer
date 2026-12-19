@@ -1013,21 +1013,51 @@
 #InvestmentBody table tbody tr.special.mark-yellow td { background: rgba(220, 180, 40, 0.28); }
 #InvestmentBody #invest-special.btn-active { color: rgb(110, 160, 235); }
 #InvestmentBody #invest-filter { position: relative; }
+/* choice of the special buildings: right below ◆, search on top, all GBs with picture */
 #InvestmentBody #invest-special-list {
 	position: absolute;
 	z-index: 20;
-	right: 40px;
 	top: 100%;
-	max-height: 180px;
+	width: 230px;
+	padding: 4px;
+	background: #2a2522;
+	border: 1px solid var(--border-table-top, #5a4a3a);
+	border-radius: 3px;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+#InvestmentBody #invest-special-list .special-search {
+	box-sizing: border-box;
+	width: 100%;
+	margin-bottom: 4px;
+}
+#InvestmentBody #invest-special-list .special-items {
+	max-height: 170px;
 	overflow-y: auto;
-	padding: 4px 8px;
-	border: 1px solid var(--border-table-top);
-	white-space: nowrap;
 }
 #InvestmentBody #invest-special-list label {
-	display: block;
-	margin: 2px 0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	padding: 1px 4px;
+	white-space: nowrap;
 	cursor: pointer;
+	border-radius: 2px;
+}
+#InvestmentBody #invest-special-list label.hide { display: none; }
+#InvestmentBody #invest-special-list label:hover,
+#InvestmentBody #invest-special-list label.active { background: rgba(255, 255, 255, 0.08); }
+#InvestmentBody #invest-special-list label:has(input:checked) span { color: rgb(110, 160, 235); font-weight: bold; }
+#InvestmentBody #invest-special-list input[type=checkbox] { margin: 0; flex-shrink: 0; }
+#InvestmentBody #invest-special-list img {
+	width: 24px;
+	height: 24px;
+	object-fit: contain;
+	flex-shrink: 0;
+}
+#InvestmentBody #invest-special-list span {
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* the progress bar is the most important column: more room, no number beside it */
