@@ -57,11 +57,17 @@ Sniping means paying just enough FP into somebody else's Great Building to take 
 
 ![Contributions tab: filter bar, progress, stake, FP left, profit and state of every investment](dev/docs/img/investments.png)
 
-The original box lists your investments. This version turns it into a tool to work with:
+**One click, everything up to date.** Open the Great Buildings list in the Town Hall, and all your investments are updated at once: 409 of them in the picture. No need to visit a single friend.
+
+* **What changed** since you last looked is marked in orange
+* **What is finished** appears on top, with the result
+* **What every friend brings in** is updated in the friends compass at the same time
+
+The original box lists your investments, too. This version turns the list into a tool to work with:
 
 * **Filter and search** by state, mark, player, GB and stake, the sort order is remembered
 * **More figures:** what comes back, profit per missing FP, safe or unsafe, activity of the player
-* **New:** FP you have not looked at yet are orange until you tick them off, finished GBs appear above the table with their result
+* **Tick off** what you have seen, one by one or all at once. Orange stays until then
 * **Marks and notes** per GB, page compass that shows where a GB is in the list of the game
 
 ## Stats: what your investments earn
