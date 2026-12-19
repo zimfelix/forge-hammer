@@ -3,16 +3,18 @@
  * Licensed under AGPL - See LICENSE.md for full license details.
  */
 
-/* the same row as in the tab "statistics" (investstats.css) */
-#invest-depth .is-bar {
+/* tabs BP and goods: the same row as in the tab "statistics" (investstats.css) */
+#invest-bp .is-bar,
+#invest-goods .is-bar {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	gap: 3px 10px;
 	padding: 3px 8px;
+	white-space: nowrap;
 }
 
-#invest-depth .is-bar .btn {
+#invest-bp .is-bar .btn,
+#invest-goods .is-bar .btn {
 	padding: 1px 7px;
 	border: 0;
 	border-radius: 4px;
@@ -23,59 +25,479 @@
 	opacity: 0.6;
 }
 
-#invest-depth .is-bar .btn::before,
-#invest-depth .is-bar .btn::after {
+#invest-bp .is-bar .btn::before,
+#invest-bp .is-bar .btn::after,
+#invest-goods .is-bar .btn::before,
+#invest-goods .is-bar .btn::after {
 	display: none;
 }
 
-#invest-depth .is-bar .btn:hover {
+#invest-bp .is-bar .btn:hover,
+#invest-goods .is-bar .btn:hover {
 	opacity: 1;
 }
 
-#invest-depth .is-bar .btn.btn-active {
+#invest-bp .is-bar .btn.btn-active,
+#invest-goods .is-bar .btn.btn-active {
 	background: rgba(255, 255, 255, 0.13);
 	opacity: 1;
 }
 
-/* main categories, underlined in the colour of their curve */
-#invest-depth .id-views {
-	display: flex;
-	gap: 4px;
-}
-
-#invest-depth .is-bar .id-view {
-	border-bottom: 2px solid var(--line);
-}
-
-#invest-depth .id-main {
-	display: flex;
-	flex-direction: column;
-	padding: 4px 8px 2px;
-}
-
-#invest-depth .id-head {
+.idw .id-hint,
+#invest-bp .id-hint,
+#invest-goods .id-hint {
 	font-size: 11px;
-	line-height: 15px;
-	white-space: nowrap;
-	color: var(--text-bright);
-}
-
-#invest-depth .id-head i {
-	display: inline-block;
-	width: 8px;
-	height: 8px;
-	margin-right: 5px;
-	border-radius: 2px;
-}
-
-#invest-depth .id-chart {
-	position: relative;
-	min-height: 120px;
+	opacity: 0.55;
 	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
-#invest-depth .id-empty {
+#invest-bp .id-right,
+#invest-goods .id-right {
+	margin-left: auto;
+}
+
+/* columns left, net values right, flat like the charts of the tab "statistics" */
+.idw {
+	display: grid;
+	grid-template-columns: 1fr 150px;
+	column-gap: 8px;
+	min-height: 150px;
+	font-size: 11px;
+	color: #d8cfc4;
+}
+
+.idw .id-empty {
+	grid-column: 1 / -1;
 	padding: 20px;
 	text-align: center;
 	opacity: 0.6;
+}
+
+.idw .id-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-auto-rows: minmax(0, 1fr);
+	column-gap: 8px;
+	min-height: 0;
+}
+
+.idw .id-cell {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	padding: 4px 6px 2px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+	overflow: hidden;
+}
+
+.idw .id-grid .id-cell + .id-cell {
+	box-shadow: -4px 0 0 -3px rgba(255, 255, 255, 0.09);
+}
+
+.idw .id-lab {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 10px;
+	white-space: nowrap;
+	opacity: 0.85;
+}
+
+.idw .id-nm {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.idw .id-st {
+	color: rgba(255, 255, 255, 0.2);
+}
+
+.idw .id-st.id-on {
+	color: #e2a93b;
+}
+
+.idw .id-era {
+	margin-left: auto;
+	font-size: 9px;
+	opacity: 0.7;
+}
+
+.idw .id-pick {
+	max-width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: #d8cfc4;
+	font: inherit;
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.idw .id-pick:hover {
+	background: rgba(255, 255, 255, 0.06);
+	color: #f4e9d8;
+}
+
+.idw .id-pick option,
+.idw .id-pick optgroup {
+	background: #2a2522;
+	color: #d8cfc4;
+}
+
+.idw .id-val {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.15;
+	color: #f4e9d8;
+	white-space: nowrap;
+}
+
+.idw .id-val small {
+	font-size: 11px;
+	font-weight: 400;
+	opacity: 0.55;
+}
+
+.idw .id-val.id-title {
+	font-size: 13px;
+}
+
+.idw .id-tt {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.idw .id-dl {
+	margin-left: auto;
+	font-size: 10px;
+	font-weight: 600;
+}
+
+.idw .id-eta {
+	font-size: 12px;
+	color: #f4e9d8;
+}
+
+.idw .id-up { color: #0aac23; }
+.idw .id-down { color: #eb6263; }
+.idw .id-muted { opacity: 0.5; }
+.idw .id-gold { color: #e2a93b; }
+
+/* coloured line under the value, with a mark per step of the goal */
+.idw .id-ul {
+	position: relative;
+	flex-shrink: 0;
+	height: 2px;
+	margin: 1px 0 2px;
+	border-radius: 1px;
+	background: rgba(255, 255, 255, 0.08);
+}
+
+.idw .id-ul i {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	border-radius: 1px;
+}
+
+.idw .id-ul b {
+	position: absolute;
+	top: -2px;
+	width: 2px;
+	height: 6px;
+	background: #f4e9d8;
+	opacity: 0.6;
+}
+
+.idw .id-gl {
+	display: flex;
+	justify-content: space-between;
+	gap: 6px;
+	font-size: 9px;
+	white-space: nowrap;
+	opacity: 0.75;
+}
+
+.idw .id-set {
+	color: #338ced;
+	cursor: pointer;
+}
+
+/* lower part of a column: gauge of the goal left, steps, growth and its small curve right */
+.idw .id-body {
+	display: flex;
+	flex: 1;
+	gap: 8px;
+	min-height: 0;
+	margin-top: 3px;
+}
+
+.idw .id-gauge {
+	position: relative;
+	flex-shrink: 0;
+	width: 12px;
+	margin: 10px 0 4px 20px;
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.3);
+}
+
+.idw .id-gauge.id-off {
+	opacity: 0.4;
+}
+
+.idw .id-gauge .id-f {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	border-radius: 0 0 3px 3px;
+	opacity: 0.45;
+}
+
+.idw .id-gauge .id-g {
+	position: absolute;
+	right: 0;
+	left: 0;
+	box-shadow: 0 0 6px currentColor;
+}
+
+.idw .id-gauge .id-now {
+	position: absolute;
+	right: -3px;
+	left: -3px;
+	height: 2px;
+	background: #f4e9d8;
+}
+
+.idw .id-gauge .id-tk {
+	position: absolute;
+	left: -20px;
+	width: 32px;
+	border-top: 1px dashed rgba(244, 233, 216, 0.5);
+	font-size: 8px;
+	opacity: 0.8;
+}
+
+.idw .id-gauge .id-tk.id-done {
+	border-top-style: solid;
+	border-color: rgba(10, 172, 35, 0.7);
+}
+
+.idw .id-gauge .id-tk span {
+	position: absolute;
+	top: -10px;
+	left: 0;
+}
+
+.idw .id-info {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	font-size: 10px;
+}
+
+.idw .id-stage {
+	display: flex;
+	justify-content: space-between;
+	gap: 4px;
+	padding: 1px 0;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+	white-space: nowrap;
+	opacity: 0.75;
+}
+
+.idw .id-stage b {
+	color: #f4e9d8;
+}
+
+.idw .id-stage.id-next {
+	opacity: 1;
+}
+
+.idw .id-stage.id-done b {
+	color: #0aac23;
+}
+
+.idw .id-stage.id-nogoal {
+	opacity: 0.45;
+}
+
+/* the same line under "growth" with and without a goal */
+.idw .id-grow {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 3px;
+	padding-bottom: 1px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+	white-space: nowrap;
+	opacity: 0.85;
+}
+
+.idw .idp {
+	position: relative;
+	flex: 1;
+	min-height: 18px;
+}
+
+.idw .idp svg {
+	position: absolute;
+	inset: 0;
+	font-size: 9px;
+}
+
+.idw .id-edit {
+	display: flex;
+	gap: 3px;
+	margin: 2px 0;
+}
+
+.idw .id-edit input {
+	width: 100%;
+	min-width: 0;
+	padding: 1px 3px;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.3);
+	color: #f4e9d8;
+	font: inherit;
+}
+
+/* right column, set apart */
+.idw .id-side {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	border-left: 1px solid rgba(226, 169, 59, 0.25);
+	background: linear-gradient(180deg, #2f2724, #241f1c);
+}
+
+.idw .id-side .id-cell {
+	flex: 1;
+	border-bottom: 0;
+}
+
+.idw .id-mid {
+	display: flex;
+	flex-shrink: 0;
+	justify-content: space-around;
+	margin: 0 6px;
+	padding: 3px 2px;
+	border-top: 1px dashed rgba(226, 169, 59, 0.3);
+	border-bottom: 1px dashed rgba(226, 169, 59, 0.3);
+	font-size: 9px;
+	text-align: center;
+	opacity: 0.9;
+}
+
+.idw .id-mid b {
+	display: block;
+	font-size: 12px;
+	color: #f4e9d8;
+}
+
+/* goods: stock against need per good, one row per era */
+.idw .id-goods {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-height: 0;
+	margin-top: 3px;
+}
+
+.idw .id-gg {
+	display: grid;
+	grid-template-columns: 26px repeat(5, minmax(0, 1fr));
+	align-items: center;
+	gap: 2px;
+}
+
+.idw .id-gg > span {
+	font-size: 9px;
+	font-weight: 600;
+	opacity: 0.6;
+}
+
+.idw .id-gc {
+	position: relative;
+	height: 15px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: rgba(0, 0, 0, 0.28);
+	color: #8fe39d;
+	font-size: 9px;
+	line-height: 15px;
+	text-align: center;
+}
+
+.idw .id-gc i {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	background: rgba(10, 172, 35, 0.45);
+}
+
+.idw .id-gc.id-short {
+	color: #ff9a9a;
+}
+
+.idw .id-gc.id-short i {
+	background: rgba(210, 142, 5, 0.5);
+}
+
+.idw .id-gc.id-none {
+	background: none;
+}
+
+.idw .id-gc b {
+	position: relative;
+	font-weight: 600;
+}
+
+.idw .id-note {
+	margin: 4px 0;
+	font-size: 10px;
+	opacity: 0.6;
+	white-space: normal;
+}
+
+/* editor of a goods goal */
+.idw .id-cell.id-edit {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	margin: 0;
+}
+
+.idw .id-cell.id-edit label {
+	display: flex;
+	justify-content: space-between;
+	gap: 4px;
+	font-size: 10px;
+}
+
+.idw .id-cell.id-edit select,
+.idw .id-cell.id-edit input {
+	width: 60%;
+	background: #2a2522;
+	color: #f4e9d8;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 3px;
+	font: inherit;
+}
+
+.idw .id-buttons {
+	display: flex;
+	gap: 4px;
+	margin-top: auto;
 }

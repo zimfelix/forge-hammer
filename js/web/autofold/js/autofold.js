@@ -95,6 +95,7 @@ let AutoFold = {
 	Update: () => {
 		let town = AutoFold.Stack.includes('town');
 		if (AutoFold.TownOpen && !town) Investment.LeaveList();
+		if (!AutoFold.TownOpen && town) Investment.StartVisit?.();
 		AutoFold.TownOpen = town;
 		if (!town) AutoFold.Fold('Investment');
 		if (!AutoFold.Stack.length) AutoFold.Fold('OwnPartBox');

@@ -25,6 +25,9 @@ let InvestChart = {
 		// now, same as in the top bar: one panel with free, running and safe profit on top of each other = Σ
 		net: { kind: 'bank', color: 4, state: true },
 		openFp: { kind: 'bank', panel: 'net', color: 3, state: true, sized: true, hidden: true },
+		// since 20.12.2026 (wish of the user) the running FP are split: safe ones count in Σ, unsafe ones lie on top, outside Σ
+		openSafeFp: { kind: 'bank', panel: 'net', color: 0, state: true, sized: true, hidden: true },
+		openUnsafeFp: { kind: 'bank', panel: 'net', color: 3, state: true, sized: true, hidden: true },
 		openSafeProfit: { kind: 'bank', panel: 'net', color: 6, state: true, sized: true, signed: true, hidden: true },
 		free: { kind: 'bank', panel: 'net', color: 2, state: true, hidden: true },
 		// made so far: finished investments and the running ones with a safe place. All three (with count) count the same investments
@@ -50,10 +53,12 @@ let InvestChart = {
 	Strip: { weight: 0.4 },
 	// room above the highest and below the lowest value of every curve, share of the range
 	Room: 0.08,
-	Modes: ['sum', 'day', 'week'],
-	// steps of the total: the first one that needs no more than MaxSteps points
-	Steps: [[1, 'hour'], [2, 'hour'], [4, 'hour'], [8, 'hour'], [1, 'day'], [2, 'day'], [4, 'day'], [1, 'week'], [2, 'week'], [1, 'month'], [2, 'month'], [3, 'month']],
-	MaxSteps: 30,
+	// Day / Week removed 20.12.2026 (wish of the user: the period buttons show the same, both were faulty)
+	Modes: ['sum'],
+	// steps of the total: the first one that needs no more than MaxSteps points. 6 h and 12 h and MaxSteps 45 instead of 30
+	// since 20.12.2026 (wish of the user): the bars may get thinner for a while instead of jumping from 4 h to 8 h soon
+	Steps: [[1, 'hour'], [2, 'hour'], [4, 'hour'], [6, 'hour'], [8, 'hour'], [12, 'hour'], [1, 'day'], [2, 'day'], [4, 'day'], [1, 'week'], [2, 'week'], [1, 'month'], [2, 'month'], [3, 'month']],
+	MaxSteps: 45,
 	// more days / weeks than this are a line, the bars would be too thin
 	MaxBars: 45,
 	// the return is always the one of the last days, a single finished investment says nothing yet
@@ -138,8 +143,7 @@ let InvestChart = {
 			m = moment(start).startOf(step[1] === 'week' ? 'isoWeek' : step[1]);
 		xs.push(start);
 		while (+m.add(step[0], step[1]) < now) if (+m > start) xs.push(+m);
-		// a tiny last step would look like a kink
-		if (xs.length > 2 && now - xs.at(-1) < length(step) * 0.3) xs.pop();
+		// the last step stays even when it is tiny (20.12.2026): taking it away made the last bar jump between merged and not
 		xs.push(now);
 		return { xs: xs, ends: xs, days: step[1] !== 'hour' };
 	},
@@ -202,9 +206,17 @@ let InvestChart = {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return [];
 		let wealth = await Tracking.db.wealth.toArray(), from = wealth[0]?.time ?? Infinity;
 		let rows = (await Tracking.db.daily.toArray()).filter(r => r.time < from).concat(wealth)
-			.map(r => Object.assign({}, r, { free: r.fp, net: typeof r.fp === 'number' ? r.fp + r.openFp + r.openSafeProfit : null }));
+			.map(r => Object.assign({}, r, { free: r.fp }));
 		if (typeof FPSpent !== 'undefined') rows = FPSpent.Fill(rows, d, all);
-		return InvestChart.Estimate(rows.sort((a, b) => a.time - b.time), all);
+		rows = InvestChart.Estimate(rows.sort((a, b) => a.time - b.time), all);
+		// after Estimate: older states get their safe part there. Σ = free + safe FP + their profit (20.12.2026)
+		for (let r of rows) {
+			let num = v => typeof v === 'number';
+			if (num(r.openFp) && num(r.openSafeFp)) r.openUnsafeFp = Math.max(0, r.openFp - r.openSafeFp);
+			if (num(r.openFpSmall) && num(r.openSafeFpSmall)) r.openUnsafeFpSmall = Math.max(0, r.openFpSmall - r.openSafeFpSmall);
+			r.net = num(r.fp) && num(r.openSafeFp) ? r.fp + r.openSafeFp + (r.openSafeProfit || 0) : null;
+		}
+		return rows;
 	},
 
 
@@ -386,7 +398,9 @@ let InvestChart = {
 			all = sums(open), chosen = sums(InvestStats.OfSize(open, size));
 		return {
 			openFp: chosen.fp, openN: chosen.n, free: isFinite(stock) ? stock : null, openSafeProfit: chosen.safe.profit, openSafeN: chosen.safe.n, openSafeFp: chosen.safe.fp,
-			net: isFinite(stock) ? stock + all.fp + all.safe.profit : null,
+			openUnsafeFp: chosen.fp - chosen.safe.fp,
+			// same as Σ in the top bar: only what comes back for sure
+			net: isFinite(stock) ? stock + all.safe.fp + all.safe.profit : null,
 			spent: typeof FPSpent !== 'undefined' && FPSpent.Now ? FPSpent.Now.total : null
 		};
 	},
@@ -440,7 +454,7 @@ let InvestChart = {
 	/**
 	 * Layers of the first panel, from the bottom. Free FP have no stake size; changes: only the sum, if it is known.
 	 */
-	Layers: (s) => s.size >= 0 ? ['openFp', 'openSafeProfit'] : s.chart.mode === 'sum' ? ['openFp', 'openSafeProfit', 'free'] : ['net'],
+	Layers: (s) => s.size >= 0 ? ['openSafeFp', 'openSafeProfit', 'openUnsafeFp'] : s.chart.mode === 'sum' ? ['openSafeFp', 'openSafeProfit', 'free', 'openUnsafeFp'] : ['net'],
 
 
 	/**
@@ -544,8 +558,7 @@ let InvestChart = {
 	 */
 	Controls: (all, d, s) => {
 		let t = key => FH.t('Boxes.InvestChart.' + key), c = s.chart, count = InvestChart.Now(() => InvestStats.OfSize(all, s.size), d, s).count;
-		return `<span class="btn-group" title="${FH.HTML.Tooltip(t('ModeDesc'))}">${InvestChart.Modes.map(v => `<button class="btn btn-slim${v === c.mode ? ' btn-active' : ''}" data-chart-mode="${v}">${t('Mode.' + v)}</button>`).join('')}</span>
-			<button class="btn btn-slim${c.arc ? ' btn-active' : ''}" data-chart-arc title="${FH.HTML.Tooltip(t('ArcDesc'))}">${t('Arc')}</button>
+		return `<button class="btn btn-slim${c.arc ? ' btn-active' : ''}" data-chart-arc title="${FH.HTML.Tooltip(t('ArcDesc'))}">${t('Arc')}</button>
 			<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === 'ratio' ? ' btn-active' : ''}" data-chart-ratio="ratio" style="--line:${InvestChart.Color('count')}">${InvestChart.Label('count')} <b>${InvestChart.Text(count, 'count')}</b></button>`
 			+ Object.keys(InvestChart.OwnViews).filter(key => !InvestChart.OwnViews[key].depth).map(key => {
 				let last = InvestChart.Own.findLast(r => typeof r[key] === 'number');
@@ -564,7 +577,8 @@ let InvestChart = {
 			open = InvestChart.Current(Object.values(d.open), s.size),
 			counted = m => InvestChart.CountText(m, list(m), from, Date.now(), open.openSafeN, open.openN - open.openSafeN),
 			title = m => {
-				if (m === 'spent' && typeof FPSpent !== 'undefined') return FPSpent.Title();
+				// spent: own hover view with bars (FPSpent.TipHtml), no plain title
+				if (m === 'spent' && typeof FPSpent !== 'undefined') return '';
 				let text = FH.t('Boxes.InvestChart.Desc.' + m);
 				return InvestChart.Made[m] || m === 'percent' ? text + '\n\n' + counted(m) : text;
 			};
@@ -620,7 +634,7 @@ let InvestChart = {
 			time = InvestChart.TimeText(index),
 			lines = series.map(v => `<i style="background:${v.color}"></i>${FH.HTML.escapeHtml(v.name)}: ` + (mode === 'sum' && !v.rate ? `<b>${InvestChart.Text(v.levels[index], v.key)}</b>`
 				: `<b>${InvestChart.Text(v.values[index] ?? (v.rate ? 0 : null), v.key, true)}</b> → ${InvestChart.Text(v.levels[index], v.key)}`));
-		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.levels[index] ?? 0), 0))}</b>`);
+		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.key === 'openUnsafeFp' ? 0 : v.levels[index] ?? 0), 0))}</b>`);
 		for (let v of series) if (InvestChart.Made[v.key] || v.key === 'percent') lines.push(counted(v.key, index));
 		$tip.html([`<strong>${time}</strong>`].concat(lines).join('<br>'));
 
@@ -678,7 +692,11 @@ let InvestChart = {
 				outText = !net ? text(right + 12, y + 3, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
 					// the open ones have no outcome yet: how many are running and with how much
 					: x.open ? text(right + 12, y, '⧗ ' + InvestChart.Short(x.n, 1), 'start', i) + text(right + 12, y + 9, '⧗ ' + InvestChart.Short(Math.round(x.fp), 1), 'start', i, 'is-sub')
-					: text(right + 12, y, short(x.profit), 'start', i, x.profit < 0 ? 'is-loss' : '') + (x.fp ? text(right + 12, y + 9, InvestStats.Signed(x.profit / x.fp * 100) + '%', 'start', i, 'is-sub') : '');
+					// three figures (wish of the user, 20.12.2026; replaces the decision of 19.12.): what came back (= width of the
+					// band on the right), the profit, the return
+					: text(right + 12, y - 6, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
+						+ text(right + 12, y + 3, short(x.profit), 'start', i, x.profit < 0 ? 'is-loss' : '')
+						+ (x.fp ? text(right + 12, y + 12, InvestStats.Signed(x.profit / x.fp * 100) + '%', 'start', i, 'is-sub') : '');
 			return `<path data-band="${i}" fill="${x.open ? 'url(#is-open-fade)' : x.color}" d="${path}"/>`
 				+ mark(left - 9, y, x.color, i) + text(left - 12, y + 3, InvestChart.Short(Math.round(x.fp), 1), 'end', i)
 				+ mark(right + 4, y, x.color, i) + outText;
@@ -729,6 +747,8 @@ let InvestChart = {
 		clearTimeout(InvestChart.OpenTimer);
 		if (InvestChart.Open?.kind === kind) return;
 		InvestChart.HideRatio();
+		// the tab was left or the window lost the focus before the timer ran (wish of the user, 20.12.2026)
+		if (!$('#invest-stats').is(':visible') || !document.hasFocus()) return;
 		let button = $(`#invest-stats [data-chart-ratio="${kind}"]`)[0], points = kind === 'ratio' ? InvestChart.Data?.ratio() : InvestChart.OwnPoints(kind);
 		if (!button || !points?.length) return;
 		let $stats = $('#invest-stats'), $view = $('<div class="is-ratio"><span></span><div><canvas></canvas></div></div>').appendTo($stats),
@@ -738,6 +758,16 @@ let InvestChart = {
 		InvestChart.Open = { points: points, active: null, kind: kind };
 		InvestChart.Open.chart = new Chart($view.find('canvas')[0], kind === 'ratio' ? InvestChart.RatioConfig(points) : InvestChart.OwnConfig(points, kind));
 		InvestChart.RatioHead();
+	},
+
+
+	/**
+	 * Closes the view and forgets a pinned one: leaving the tab, the town hall or the window, opening the box.
+	 */
+	CloseRatio: () => {
+		InvestChart.Pinned = false;
+		$('#invest-stats [data-chart-ratio]').removeClass('btn-active');
+		InvestChart.HideRatio();
 	},
 
 

@@ -11,7 +11,7 @@ let InvestStats = {
 
 	Key: 'InvestStats',
 	Day: 86400000,
-	Periods: [7, 30, 0], // days, 0 = everything
+	Periods: [1, 7, 30, 0], // days, 0 = everything; 1 = last 24 h in hour steps (wish of the user, 19.12.2026)
 	// the recorded states are split at the same limit (Tracking.SyncWealth), so it must not change.
 	// The filter by stake size is gone since 19.12.2026 (wish of the user): size is always -1 = all
 	Sizes: [{ max: 10, name: '1–10' }, { max: Infinity, name: '> 10' }],
@@ -25,18 +25,23 @@ let InvestStats = {
 		let s = JSON.parse(FH.Storage.getItem(InvestStats.Key) || '{}');
 		// choice of an older design: start once with the new overview
 		if (s.chart?.design !== InvestChart.Defaults.design) s = { days: s.days, chart: { arc: s.chart?.arc ?? true } };
-		return { days: s.days ?? 0, size: -1, chart: Object.assign({}, InvestChart.Defaults, s.chart) };
+		// Day / Week are gone since 20.12.2026 (wish of the user): always the total
+		return { days: s.days ?? 0, size: -1, chart: Object.assign({}, InvestChart.Defaults, s.chart, { mode: 'sum' }) };
 	},
 
 
 	/**
-	 * Period back to all, when the player leaves the town hall. The way of drawing stays.
+	 * Back to the standard (period all, arc on) when the player leaves the town hall or the tab, or the box is opened
+	 * again (wish of the user, 20.12.2026). The chosen metrics stay.
 	 */
-	Reset: () => {
+	Reset: (draw = true) => {
+		InvestChart.CloseRatio();
 		let s = InvestStats.Load();
-		if (!s.days) return;
-		FH.Storage.setItem(InvestStats.Key, JSON.stringify(Object.assign(s, { days: 0 })));
-		InvestStats.Refresh();
+		if (!s.days && s.chart.arc) return;
+		s.days = 0;
+		s.chart.arc = true;
+		FH.Storage.setItem(InvestStats.Key, JSON.stringify(s));
+		if (draw) InvestStats.Refresh();
 	},
 
 
@@ -134,8 +139,18 @@ let InvestStats = {
 	Init: () => {
 		FH.HTML.AddCssFile('investstats');
 		$('#invest-stats')
-			.on('click', '[data-days]', function () { InvestStats.Set({ days: Number(this.dataset.days) }); });
+			.on('click', '[data-days]', function () { InvestStats.Set({ days: Number(this.dataset.days) }); })
+			// "spent": bars per part on hover (fpspent)
+			.on('mouseenter', '[data-chart-metric="spent"]', function () {
+				if (typeof FPSpent === 'undefined') return;
+				let $stats = $('#invest-stats'), at = this.getBoundingClientRect(), box = $stats[0].getBoundingClientRect(),
+					$tip = $(FPSpent.TipHtml()).appendTo($stats);
+				$tip.css({ top: at.bottom - box.top + 4, left: Math.max(4, Math.min(at.left - box.left, box.width - $tip.outerWidth() - 4)) });
+			})
+			.on('mouseleave', '[data-chart-metric="spent"]', () => $('#invest-stats .is-spent-tip').remove());
 		InvestChart.Bind($('#invest-stats'));
+		// the box was closed: start with the standard
+		InvestStats.Reset(false);
 		InvestStats.Refresh();
 	}
 };
@@ -148,3 +163,6 @@ let InvestStats = {
 		return leave?.(...args);
 	};
 }
+
+// switching to another window closes the views of the buttons (Points, Battles …)
+window.addEventListener('blur', () => InvestChart.CloseRatio());

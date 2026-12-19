@@ -1,7 +1,7 @@
 /* Fork module: hotkeys */
 #Hotkeys {
-	width: 340px;
-	height: 230px;
+	width: 420px;
+	height: 290px;
 }
 
 #HotkeysBody {
@@ -16,6 +16,12 @@
 #HotkeysBody .hk-table td {
 	padding: 2px 4px;
 	white-space: nowrap;
+}
+
+/* long action texts wrap, so the key never gets cut off (⌥↩, 20.12.2026) */
+#HotkeysBody .hk-table td:first-child {
+	white-space: normal;
+	width: 100%;
 }
 
 #HotkeysBody .hk-key {

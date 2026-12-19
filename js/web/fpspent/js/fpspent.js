@@ -27,6 +27,13 @@ FH.proxy.addRawHandler((xhr, requestData) => {
 
 FH.proxy.addCustomHandler('ResourcesUpdated', () => FPSpent.SeeBar());
 
+// FP paid into a GB (own or of others): the tracker and the own levels take it over a moment later, then the figure is
+// drawn again, not only at the next list of the town hall (wish of the user, 20.12.2026)
+FH.proxy.addHandler('GreatBuildingsService', 'contributeForgePoints', () => {
+	clearTimeout(FPSpent.Redraw);
+	FPSpent.Redraw = setTimeout(() => typeof InvestStats !== 'undefined' && InvestStats.Refresh(), 1500);
+});
+
 // after the technologies module has taken over the answer
 FH.proxy.addMetaHandler('research', () => setTimeout(() => FPSpent.SeeResearch(), 0));
 for (let method of ['getProgress', 'spendForgePoints', 'payTechnology']) {
@@ -42,6 +49,7 @@ let FPSpent = {
 	Bar: null,
 	// latest result of Update
 	Now: null,
+	Redraw: null,
 
 
 	/**
@@ -107,8 +115,13 @@ let FPSpent = {
 	 * saw running have no time and always count.
 	 */
 	Own: (time = Infinity) => {
-		if (typeof GBLevels === 'undefined' || !GBLevels.Timer) return null;
-		return Object.values(GBLevels.Rows).reduce((sum, r) => sum + (r.done && r.ran && r.time > time ? 0 : r.own), 0);
+		let now = time === Infinity;
+		// not loaded yet (a minute after the start): the last known total, else the figure jumped by all own FP (20.12.2026)
+		if (typeof GBLevels === 'undefined' || !GBLevels.Timer) return now ? FPSpent.Load().own ?? null : null;
+		let own = Object.values(GBLevels.Rows).reduce((sum, r) => sum + (r.done && r.ran && r.time > time ? 0 : r.own), 0);
+		// stored without Save: that would draw again
+		if (now && own !== FPSpent.Load().own) FH.Storage.setItem(FPSpent.Key, JSON.stringify(Object.assign(FPSpent.Load(), { own: own })));
+		return own;
 	},
 
 
@@ -184,6 +197,26 @@ let FPSpent = {
 			next = r.spent = Math.min(out + (r.spOwn ?? (FPSpent.Own(r.time) || 0)) + research + (r.spOther || 0), next);
 		}
 		return rows;
+	},
+
+
+	/**
+	 * Hover view of the figure (wish of the user, 20.12.2026): one bar per part instead of lines of text. Bars side by side
+	 * of the same scale, the value beside them; what is not complete is said below.
+	 */
+	TipHtml: () => {
+		let now = FPSpent.Now, t = (key, values) => FH.helper.str.Replacer(FH.t('Boxes.FPSpent.' + key), values || {}), num = InvestStats.Num,
+			esc = FH.HTML.escapeHtml;
+		if (!now) return `<div class="is-spent-tip">${esc(t('Desc'))}</div>`;
+		let parts = [['Out', now.out, '#338ced'], ['Own', now.own, '#0aac23'], ['Research', now.research, '#9887ef'], ['Other', now.other, '#d28e05']],
+			max = Math.max(1, ...parts.map(p => p[1] || 0)),
+			notes = [now.before ? t('Out') + ' ' + t('Before', { fp: num(now.before) }) : '', now.research === null ? t('Research') + ': ' + t('ResearchMissing') : '',
+				t('Other') + ' ' + t('Since', { date: moment(now.since).format('DD.MM.YYYY') })].filter(Boolean);
+		return `<div class="is-spent-tip"><div class="is-spent-head">${esc(t('Desc'))}: <b>≥ ${num(now.total)}</b></div>`
+			+ parts.map(([key, value, color]) => `<div class="is-spent-row"><span class="is-spent-name">${esc(t(key))}</span>`
+				+ `<span class="is-spent-bar"><i style="width:${((value || 0) / max * 100).toFixed(1)}%;background:${color}"></i></span>`
+				+ `<b>${value === null ? '–' : num(value)}</b></div>`).join('')
+			+ `<div class="is-spent-notes">${notes.map(esc).join('<br>')}</div></div>`;
 	},
 
 

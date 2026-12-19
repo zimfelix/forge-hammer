@@ -130,12 +130,14 @@ let Investment = {
 		h.push(`<li class="tab-contributions"><a href="#invest-contributions">${FH.t('Boxes.Investment.Tabs.Contributions')}</a></li>`);
 		h.push(`<li class="tab-mygbs"><a href="#invest-mygbs">${FH.t('Boxes.Investment.Tabs.MyGBs')}</a></li>`);
 		h.push(`<li class="tab-stats"><a href="#invest-stats">${FH.t('Boxes.InvestStats.Tab')}</a></li>`);
-		h.push(`<li class="tab-depth"><a href="#invest-depth">${FH.t('Boxes.InvestDepth.Tab')}</a></li>`);
+		h.push(`<li class="tab-bp"><a href="#invest-bp">${FH.t('Boxes.InvestDepth.TabBP')}</a></li>`);
+		h.push(`<li class="tab-goods"><a href="#invest-goods">${FH.t('Boxes.InvestDepth.TabGoods')}</a></li>`);
 		h.push('</ul>');
 		h.push('<div id="invest-contributions"></div>');
 		h.push('<div id="invest-mygbs"></div>');
 		h.push('<div id="invest-stats"></div>');
-		h.push('<div id="invest-depth"></div>');
+		h.push('<div id="invest-bp"></div>');
+		h.push('<div id="invest-goods"></div>');
 		h.push('</div>');
 
 		$('#InvestmentBody').html(h.join(''));
@@ -163,8 +165,8 @@ let Investment = {
 		let easy_animate_start_values = {
 			investsto: Investment.Einsatz,
 			rewardsto: Investment.Ertrag,
-			totalsto: (StrategyPoints.AvailableFP + Investment.Ertrag + Investment.Einsatz),
-			returnsto: (Investment.Ertrag + Investment.Einsatz),
+			totalsto: (StrategyPoints.AvailableFP + Investment.Ertrag + (Investment.Counted || 0)),
+			returnsto: (Investment.Ertrag + (Investment.Counted || 0)),
 			medalssto: Investment.Medals
 		}
 
@@ -236,7 +238,7 @@ let Investment = {
 			t.push(`<div id="daily-fp-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.DailyFPDesc'))}">${FH.t('Boxes.Investment.Short.DailyFP')} <strong class="daily-fp">${dailyFp > 0 ? FH.HTML.Format(dailyFp) : '–'}</strong></div>`);
 		}
 		t.push(`<div id="invest-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Invested'))}">${FH.t('Boxes.Investment.Short.Invested')} <strong class="invest-storage">0</strong></div>`);
-		t.push(`<div id="reward-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Profit') + (removeUnsafeCalc ? ' (' + FH.t('Boxes.Investment.Safe') + ')' : ''))}">${removeUnsafeCalc ? FH.t('Boxes.Investment.Short.Profit').replace(/:$/, '') + '<span class="safe"> ✓</span>:' : FH.t('Boxes.Investment.Short.Profit')} <strong class="reward-storage">0</strong></div>`);
+		// fork: no profit figure (wish of the user, 20.12.2026): it is in ↩ and Σ and in the tab "statistics"
 		if (showProfitPercent === 1) {
 			t.push(`<div id="profit-percent-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ProfitPercentDesc'))}">${FH.t('Boxes.Investment.Short.ProfitPercent')} <strong class="profit-percent">–</strong></div>`);
 		}
@@ -275,6 +277,8 @@ let Investment = {
 			'<th class="is-number text-center invest-tooltip cat-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Cat.Desc')) + '"><span class="inv-cat inv-cat-head"></span></th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>' +
 			'<th class="is-number text-center invest-tooltip gbgold-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Gold')) + '"><span class="gold-tier"></span></th>');
+		// fork: activity right of the gold, left of the progress (wish of the user, 20.12.2026)
+		h.push('<th class="is-number text-center invest-tooltip activity-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Activity.Desc')) + '">' + FH.t('Boxes.Investment.Activity.Short') + '</th>');
 
 		if (showEntryDate) {
 			h.push('<th class="is-number invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.EntryTimeDesc')) + '">' + FH.t('Boxes.Investment.Overview.EntryTime') + '</th>');
@@ -291,8 +295,7 @@ let Investment = {
 		}
 
 		h.push('<th class="is-number text-center" data-type="invest-group">&nbsp;</th>' +
-			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '') + '</th>' +
-			'<th class="is-number text-center invest-tooltip inv-rest-head" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RestFPDesc')) + '">' + FH.t('Boxes.Investment.Short.Rest') + '</th>' +
+			'<th class="is-number text-center invest-tooltip inv-head" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '') + '</th>' +
 			'<th class="is-number text-center invest-tooltip gbratio" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RatioDesc')) + '">&times;</th>' +
 			'<th class="is-number text-center invest-tooltip gbback" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.BackDesc')) + '">↩︎</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.ProfitDesc')) + '">' + FH.t('Boxes.Investment.Overview.Profit') + '</th>');
@@ -304,7 +307,7 @@ let Investment = {
 		}
 		
 		
-		h.push('<th class="is-number text-center invest-tooltip activity-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Activity.Desc')) + '">' + FH.t('Boxes.Investment.Activity.Short') + '</th></tr></thead><tbody class="invest-group">');
+		h.push('</tr></thead><tbody class="invest-group">');
 
 		let CurrentGB = await IndexDB.db.investhistory.reverse().toArray();
 
@@ -362,6 +365,7 @@ let Investment = {
 				${Investment.BuildCatCell(contribution['playerId'])}`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
 			h.push(`<td class="is-number text-center gbgold" data-number="${isGold ? 1 : 0}">${isGold ? '<span class="gold-tier"></span>' : ''}</td>`);
+			h.push(Investment.BuildActivityCell(activity, contribution['playerId']));
 			
 			if (showEntryDate) {
 				h.push(`<td class="is-numeric" data-number="${moment(contribution['date']).format('YYMMDDHHmm')}">${moment(contribution['date']).format(FH.t('Date'))}</td>`);
@@ -381,7 +385,6 @@ let Investment = {
 
 			h.push(`<td class="is-number text-center" data-number="${contribution['rank']}"><img class="rank invest-tooltip" data-placement="left" src="${FH.extUrl}js/web/x_img/gb_p${rankImageValue}.png" title="${FH.HTML.Tooltip(Investment.BuildRewardTip(contribution, !!isGold))}" /></td>`);
 			h.push(`<td class="is-number text-center gbinvestment" data-number="${contribution['currentFp']}">${contribution['currentFp']}</td>`);
-			h.push(`<td class="is-number text-center gbrest" data-number="${restFp}">${restFp}</td>`);
 			h.push(Investment.BuildRatioCell(RealProfit, restFp));
 			h.push(`<td class="is-number text-center gbback" data-number="${Profit}">${Profit}</td>`);
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
@@ -395,13 +398,13 @@ let Investment = {
 			}
 			
 
-			// the note button is gone (19.12.2026): notes with Cmd / Ctrl + click, the activity takes its place
-			h.push(`${Investment.BuildActivityCell(activity, contribution['playerId'])}</tr>`);
+			h.push('</tr>');
 		}
 
 		h.push('</tbody></table>');
 
-		if (lastupdate) {
+		// fork: no date line under the table (wish of the user, 20.12.2026: not needed, room for rows)
+		if (false && lastupdate) {
 			let uptodateClass = 'uptodate';
 
 			let date = moment(lastupdate).unix();
@@ -894,7 +897,12 @@ let Investment = {
 		let percent = Investment.Counted > 0 ? Math.round(Ertrag / Investment.Counted * 100) : null;
 		$('.profit-percent').text(percent === null ? '–' : (percent > 0 ? '+' : '') + (percent === 0 ? '0' : FH.HTML.Format(percent)) + '%');
 
-		let sumReturn = Einsatz + Ertrag;
+		// fork (wish of the user, 20.12.2026): back and total only count what comes back for sure. With "only safe"
+		// (removeUnsafeCalc) the FP in unsafe places are left out, Inv still shows all of them
+		let sumReturn = Investment.Counted + Ertrag;
+		// the tooltip may already have taken the title over
+		let investTitle = FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Invested') + '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.InvestedSplit'), { safe: FH.HTML.Format(Investment.Counted), unsafe: FH.HTML.Format(Einsatz - Investment.Counted) }));
+		$('#invest-bar').attr({ 'title': investTitle, 'data-original-title': investTitle, 'data-bs-original-title': investTitle });
 		let returnstart = (startvalues.returnsto !== sumReturn) ? startvalues.returnsto : 0;
 
 		$('.return-storage').easy_number_animate({
@@ -903,7 +911,7 @@ let Investment = {
 			duration: 750
 		});
 
-		let sumTotal = (StrategyPoints.AvailableFP + Ertrag + Einsatz);
+		let sumTotal = (StrategyPoints.AvailableFP + Ertrag + Investment.Counted);
 		let totalstart = (startvalues.totalsto !== sumTotal) ? startvalues.totalsto : 0;
 
 		$('.total-storage-invest').easy_number_animate({

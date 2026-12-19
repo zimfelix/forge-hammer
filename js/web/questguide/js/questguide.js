@@ -507,21 +507,42 @@ let QuestGuide = {
 
 
 	/**
-	 * Tooltip as a small grid, one symbol per line: 🎯 task, 🏠 buildings, ⛏ prepare, 🎁 reward, ⏭/❗/💎 abort.
+	 * Conditions of a task (" & ") that are research only, in every alternative (" / "): they have no way around
+	 * (wish of the user, 20.12.2026), so the lookahead and the tooltip point them out.
+	 */
+	Forced: (task) => String(task || '').split(' & ').filter(part => {
+		let alts = QuestGuide.Brief(part).split(' / ').filter(Boolean);
+		return alts.length && alts.every(a => /erforsch|research|technolog|Tech\./i.test(a));
+	}),
+
+
+	/**
+	 * Tooltip as a small table (wish of the user, 20.12.2026: easier to read): name on top, then label | value per line.
+	 * The task one condition per line, alternatives with a thin "or", research without alternative in orange; reward bold
+	 * and gold, abort in the colour of its kind.
 	 */
 	TipGrid: (o) => {
 		let esc = FH.HTML.escapeHtml,
 			t = (key, x = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), x),
-			rows = [`<b>${esc(o.name || '')}</b>${QuestGuide.Number(o.q) ? ' ' + QuestGuide.Number(o.q) : ''}${o.kind ? ' · ' + t('Kind_' + o.kind) : ''}${o.when ? ' · ' + o.when : ''}`],
+			head = `<div class="qg-tg-head"><b>${esc(o.name || '')}</b>${QuestGuide.Number(o.q) ? ' ' + QuestGuide.Number(o.q) : ''}</div>`
+				+ (o.kind || o.when ? `<div class="qg-tg-sub">${[o.kind ? t('Kind_' + o.kind) : '', o.when || ''].filter(Boolean).join(' · ')}</div>` : ''),
 			badges = QuestGuide.Badges(o.prepare),
-			buildings = QuestGuide.Buildings(o.prepare || o.task);
-		if (o.task) rows.push('🎯 ' + esc(QuestGuide.Brief(o.task)));
-		if (buildings.length) rows.push('🏠 ' + esc(buildings.join(', ')));
-		if (badges.length) rows.push('⛏ ' + esc(badges.join(' · ')));
-		if (o.reward) rows.push('🎁 ' + o.reward);
-		if (o.skip) rows.push(t('Skip_' + o.skip));
-		if (o.note) rows.push(`<small>${o.note}</small>`);
-		return rows.join('<br>');
+			buildings = QuestGuide.Buildings(o.prepare || o.task),
+			forced = QuestGuide.Forced(o.task),
+			rows = [],
+			row = (label, value, cls = '') => rows.push(`<tr${cls ? ` class="${cls}"` : ''}><th>${label}</th><td>${value}</td></tr>`);
+		if (o.task) {
+			let parts = String(o.task).split(' & ').map(part => {
+				let alts = QuestGuide.Brief(part).split(' / ').map(esc).join(` <span class="qg-tg-or">${esc(t('TipOr'))}</span> `);
+				return forced.includes(part) ? `<span class="qg-tg-forced">🧪 ${alts} <small>(${esc(t('TipForced'))})</small></span>` : alts;
+			});
+			row('🎯 ' + esc(t('TipTask')), parts.join('<br>'));
+		}
+		if (buildings.length) row('🏠 ' + esc(t('TipBuildings')), esc(buildings.join(', ')));
+		if (badges.length) row('⛏ ' + esc(t('TipPrepare')), esc(badges.join(' · ')));
+		if (o.reward) row('🎁 ' + esc(t('TipReward')), `<b class="qg-tg-reward">${o.reward}</b>`);
+		if (o.skip) row('', esc(t('Skip_' + o.skip)), 'qg-tg-skip-' + o.skip);
+		return head + (rows.length ? `<table class="qg-tg">${rows.join('')}</table>` : '') + (o.note ? `<small>${o.note}</small>` : '');
 	},
 
 
@@ -863,8 +884,11 @@ let QuestGuide = {
 			types = QuestGuide.AheadModes[QuestGuide.Ahead()[column]] || [],
 			rows = [],
 			add = (steps, kind, title, task, words, q, keep) => {
-				let needs = QuestGuide.Needs(task, types);
-				if (!needs.html) return;
+				let needs = QuestGuide.Needs(task, types),
+					// research without alternative: shown even when nothing else is to prepare (20.12.2026)
+					forced = QuestGuide.Forced(task).length ? `<span class="qg-forced" title="${QuestGuide.Tip(t('TipForcedDesc'))}">🧪!</span>` : '';
+				if (!needs.html && !forced) return;
+				needs = { html: forced + needs.html };
 				let skip = QuestGuide.Skip(kind, q, keep),
 					when = steps === null ? t('InAge') : steps ? t('In', { steps: steps }) : t('InNow');
 				rows.push(`<div class="qg-ahead-row" title="${QuestGuide.Tip(QuestGuide.TipGrid({ name: title, q: q, kind: kind, when: when, task: task, prepare: task, reward: words, skip: skip }))}"><b>${steps === null ? (q?.i ? '#' + q.i : '?') : steps ? '+' + steps : '▶'}</b><b>${{ must: '❗', keep: '', skip: '⏭', '': '' }[skip]}</b>${needs.html}</div>`);

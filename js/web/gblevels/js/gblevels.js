@@ -54,6 +54,7 @@ let GBLevels = {
 
 	Init: async () => {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return setTimeout(GBLevels.Init, 2000);
+		GBLevels.LoadBonuses();
 		for (let row of await Tracking.db.levels.toArray()) {
 			let key = GBLevels.Key(row.gb, row.level);
 			GBLevels.Rows[key] = GBLevels.Merge(row, GBLevels.Rows[key]);
@@ -64,6 +65,8 @@ let GBLevels = {
 				for (let row of await Tracking.db.progress.orderBy('time').toArray()) (GBLevels.Progress[row.gb] ||= []).push(row);
 				GBLevels.Timer = setInterval(GBLevels.Snap, 60000);
 				await GBLevels.Snap();
+				// the own FP are known now: "spent" in the tab "statistics" (fpspent)
+				if (typeof InvestStats !== 'undefined') InvestStats.Refresh();
 			}
 			catch (e) { console.warn('[GBLevels]', e); }
 		}
@@ -250,6 +253,49 @@ let GBLevels = {
 
 	Entities: () => Object.values(FH.Main.CityMapData).filter(e => e.type === 'greatbuilding' && (e.player_id === undefined || e.player_id == FH.Player.ID)),
 	Entity: (gb) => GBLevels.Entities().find(e => e.cityentity_id === gb),
+
+
+	/**
+	 * Great buildings built (or put out of the inventory) after the game start: the list of the investments box only knows
+	 * the city of the start (CheckProgress), the city map is kept up to date (wish of the user, 20.12.2026: lighthouse).
+	 */
+	/**
+	 * Effects of every GB per level (FoE-Bibel, dev/gb-bonuses.py). Only a local copy: no licence to publish it, so the file
+	 * is never committed and the effects are missing without it (20.12.2026).
+	 */
+	Bonuses: null,
+	FxColors: ['#338ced', '#e24d8b', '#0aac23'],
+	LoadBonuses: async () => {
+		if (GBLevels.Bonuses) return;
+		GBLevels.Bonuses = await fetch(FH.extUrl + 'js/web/gblevels/data/gb-bonuses.json').then(r => r.ok ? r.json() : { gbs: {} }).catch(() => ({ gbs: {} }));
+	},
+
+
+	/**
+	 * Effects from the built level to 100 levels later (as far as the data goes): [{ label, unit, color, points }].
+	 */
+	Effects: (gb, level) => {
+		let list = GBLevels.Bonuses?.gbs?.[gb]?.bonuses || [];
+		return list.slice(0, 3).map((b, i) => ({
+			label: b.label, unit: b.unit, color: GBLevels.FxColors[i],
+			points: b.values.map((v, n) => ({ x: n + 1, y: v })).filter(p => p.y !== null && p.x >= Math.max(level, 1) && p.x <= level + 100)
+		})).filter(e => e.points.length);
+	},
+
+
+	FxText: (e, v) => v === undefined || v === null ? '–' : FH.HTML.Format(v) + (e.unit ? ' ' + e.unit : ''),
+
+
+	AddBuilt: () => {
+		let list = Investment.ProgressList || (Investment.ProgressList = []);
+		for (let e of GBLevels.Entities()) {
+			if (list.some(x => x.CeId === e.cityentity_id)) continue;
+			let st = e.state || {}, fp = st.invested_forge_points || 0;
+			list.push({ CeId: e.cityentity_id, Name: FH.Main.CityEntities?.[e.cityentity_id]?.name || e.cityentity_id, PrevLevel: e.level, NewLevel: e.level,
+				PrevFP: fp, PrevNeeded: st.forge_points_for_level_up || null, NewFP: fp, Needed: st.forge_points_for_level_up || 0, DeltaFP: 0, Changed: false });
+		}
+		list.sort((a, b) => (b.Changed - a.Changed) || a.Name.localeCompare(b.Name));
+	},
 
 
 	/**
@@ -456,6 +502,7 @@ let GBLevels = {
 			GBLevels.Reset();
 		}
 
+		GBLevels.AddBuilt();
 		let s = GBLevels.Load(),
 			gbs = Investment.ProgressList.map(e => ({ id: e.CeId, name: e.Name, entry: e, levels: GBLevels.Levels(e.CeId, e.NewLevel).map(v => Object.assign(v, { name: e.Name })) }));
 		if (!gbs.some(g => g.id === s.gb)) s.gb = '';
@@ -543,6 +590,18 @@ let GBLevels = {
 			</tr>`);
 			if (open) h.push(`<tr class="gbl-detail"><td colspan="7">${GBLevels.DetailHtml(g)}</td></tr>`);
 		}
+		// every other GB of the game, pale, to look at its costs and effects (wish of the user, 20.12.2026)
+		let built = new Set(gbs.map(g => g.id)),
+			missing = Object.keys(GreatBuildings.Levels || {}).filter(id => !built.has(id) && FH.Main.CityEntities?.[id])
+				.map(id => ({ id: id, name: FH.Main.CityEntities[id].name || id, entry: { NewLevel: 0 }, levels: [], missing: true }))
+				.sort((a, b) => a.name.localeCompare(b.name));
+		if (missing.length) h.push(`<tr class="gbl-missing-head"><td colspan="7">${t('NotBuilt', { n: missing.length })}</td></tr>`);
+		for (let g of missing) {
+			let open = g.id === GBLevels.Open, first = GreatBuildings.Levels[g.id]?.FPCosts?.[0];
+			h.push(`<tr class="gbl-row gbl-missing${open ? ' open' : ''}" data-gb="${FH.HTML.escapeHtml(g.id)}" ${title(t('MissingDesc'))}>
+				<td>${FH.HTML.escapeHtml(g.name)}</td><td>–</td><td class="progress">${first ? '0 / ' + num(first) : ''}</td><td></td><td></td><td></td><td></td></tr>`);
+			if (open) h.push(`<tr class="gbl-detail"><td colspan="7">${GBLevels.DetailHtml(g)}</td></tr>`);
+		}
 		return h.join('') + '</tbody></table>';
 	},
 
@@ -589,7 +648,24 @@ let GBLevels = {
 			]
 		}) : `<div class="gbl-empty">${t('NoPlan')}</div>`));
 
-		h.push(chart(`${t('Cost')} <span>FP / ${level}</span><span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: #d8cfc4"></i>${t('CostAll')}</span><span class="gbl-key" ${GBLevels.Title(t('NetDesc'))}><i class="own"></i>${t('CostOwn')}</span>`, costs.length ? GBLevels.Chart({
+		// effects of the next 100 levels (wish of the user, 20.12.2026): each line in its own scale (other units), the blue
+		// box names them with the value now and at the end
+		let built = g.entry?.NewLevel || 0, fx = GBLevels.Effects(g.id, built);
+		h.push(chart(`${t('Effects')} <span>${t('EffectsNext')}</span>`, fx.length ? (() => {
+			let end = Math.max(...fx.map(e => e.points[e.points.length - 1].x)), start = Math.min(...fx.map(e => e.points[0].x));
+			return `<div class="gbl-fx">${fx.map(e => `<div><i style="background: ${e.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(e.label)}</span> <b>${GBLevels.FxText(e, e.points[0].y)}</b> → ${GBLevels.FxText(e, e.points[e.points.length - 1].y)}</div>`).join('')}</div>`
+				+ GBLevels.Chart({
+					x: start === end ? [start - 1, end + 1] : [start, end], title: levelTitle, y: [0, 100], yTicks: [],
+					xTicks: GBLevels.Ticks(start, end, 5, true).map(n => ({ v: n, text: n })),
+					lines: fx.map(e => {
+						let top = Math.max(...e.points.map(p => p.y), 1e-9);
+						return { name: e.label, color: e.color, text: v => GBLevels.FxText(e, e.points.find(p => p.x === v)?.y), points: e.points.map(p => ({ x: p.x, y: p.y / top * 100 })) };
+					})
+				});
+		})() : `<div class="gbl-empty">${t(GBLevels.Bonuses?.gbs?.[g.id] ? 'NoEffectsLeft' : 'NoEffects')}</div>`));
+
+		// a GB not built yet (missing, 20.12.2026): only what it would cost and do
+		if (!g.missing) h.push(chart(`${t('Cost')} <span>FP / ${level}</span><span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: #d8cfc4"></i>${t('CostAll')}</span><span class="gbl-key" ${GBLevels.Title(t('NetDesc'))}><i class="own"></i>${t('CostOwn')}</span>`, costs.length ? GBLevels.Chart({
 			x: x, title: levelTitle, y: [0, max], xTicks: ticks, yTicks: GBLevels.Ticks(0, max, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })),
 			lines: [
 				{ name: t('CostAll'), color: '#d8cfc4', text: v => { let x = costs.find(f => f.level === v); return x ? num(x.cost) + ' FP' : null; }, points: costs.map(v => ({ x: v.level, y: v.cost })) },
@@ -597,8 +673,8 @@ let GBLevels = {
 			]
 		}) : `<div class="gbl-empty">${t('OpenHint')}</div>`));
 
-		let times = GBLevels.Times(g.id, g.levels), points = GBLevels.Thin(times);
-		h.push(chart(`<i style="background: #00a888"></i>${t('OverTime')}`, points.length > 1 ? GBLevels.TimeChart([{ name: g.name, color: '#00a888', text: GBLevels.Last(times, GBLevels.LevelText), points: points.map(p => ({ x: p.t, y: p.value })) }], points[0].t, points[points.length - 1].t, 3, true) : `<div class="gbl-empty">${t('NoTime')}</div>`));
+		let times = g.missing ? [] : GBLevels.Times(g.id, g.levels), points = GBLevels.Thin(times);
+		if (!g.missing) h.push(chart(`<i style="background: #00a888"></i>${t('OverTime')}`, points.length > 1 ? GBLevels.TimeChart([{ name: g.name, color: '#00a888', text: GBLevels.Last(times, GBLevels.LevelText), points: points.map(p => ({ x: p.t, y: p.value })) }], points[0].t, points[points.length - 1].t, 3, true) : `<div class="gbl-empty">${t('NoTime')}</div>`));
 
 		return `<div class="gbl-open"><div class="gbl-panels">${h.join('')}</div></div>`;
 	},

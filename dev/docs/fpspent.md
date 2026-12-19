@@ -15,3 +15,5 @@ Fork: letzte Kennzahl im Tab „Auswertung“ (`js/web/fpspent/`, gezeichnet von
 Immer mit „≥“ zeigen, weil Fehlendes nicht belegbar ist. Gemessen wird nur die FP-Leiste, nicht der Vorrat: Pakete füllen die Leiste und sind keine Ausgabe. Speicher `FPSpent`; `techs`/`unpriced` dienen der Kontrolle der Forschung.
 
 Verlauf: `wealth` speichert je halbe Stunde `spOut`, `spOwn`, `spResearch`, `spOther` (ohne Index, keine neue Dexie-Version); `spOut` ohne `before`, das kommt beim Zeichnen dazu. Ältere Zeilen werden aus `openFp` und `bookings` abgeleitet (`Fill`), Forschung bekommt dort den ersten bekannten Wert, damit die Kurve beim ersten Öffnen des Forschungsbaums nicht springt. Die Kurve fällt nie.
+
+- **Live und ohne Sprung** (20.12.2026): `Own()` nimmt vor dem Laden von GBLevels den zuletzt gemerkten Wert (`own` im Speicher `FPSpent`). Vorher fehlten bis dahin alle eigenen FP (37.242 statt 48.034). Nach jeder FP-Einzahlung (`contributeForgePoints`) und nach dem ersten Laden von GBLevels zeichnet „Auswertung“ neu.

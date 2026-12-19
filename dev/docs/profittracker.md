@@ -11,3 +11,5 @@ Fork: Rendite (%) und Gewinn (Belohnung inkl. Arche-Bonus − Einsatz) je Spiele
 - Schutz der Tracker-Summen (`55d14acab`): Kompass lädt normal, kein Fehlalarm. Die Warnung und das Wiederherstellen sind nur simuliert getestet (greift erst ab 5 verbuchten Investments).
 
 **Blaupausen** (seit 19.12.2026, erst einmal Sammelstelle): Jeder Eintrag merkt Platz `r` und Blaupausen dieses Platzes ohne Bonus `bb` (aus `reward.blueprintRewards`, wie das Spiel sie schickt). Beim Verbuchen `bp` = `bb` mit dem Bonus des Aufstiegs, nur wenn der Platz feststeht (sicher, oder Endplatz = `r`), sonst ohne `bp`. Nie schätzen; ältere Buchungen haben keinen Wert.
+
+- **Spalte 🏰 im Freunde-Kompass** (20.12.2026): nur abgeschlossene Investments (verbucht + wartend), laufende nicht (`Count`).

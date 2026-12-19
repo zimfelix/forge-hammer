@@ -306,7 +306,8 @@ let ProfitTracker = {
 	/**
 	 * All investments at this player since the tracker started: finished, waiting and running.
 	 */
-	Count: (s) => s ? s.n + s.waitN + s.openN : 0,
+	// finished ones only (booked + waiting for the final place), not the running ones (wish of the user, 20.12.2026)
+	Count: (s) => s ? s.n + s.waitN : 0,
 
 
 	/**

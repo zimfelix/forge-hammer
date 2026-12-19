@@ -23,7 +23,9 @@ let Hotkeys = {
 		// investments only (wish of the user, 19.12.2026): tick off every row and every finished GB, only while the box is
 		// open on its tab "Contributions"; elsewhere the key is left to the game. Its hint is only shown in that box (boxes)
 		seeAll: { def: 'Alt+Enter', boxes: ['Investment'], when: () => typeof Investment !== 'undefined' && $('#Investment').is(':visible:not(.closed)')
-			&& $('#InvestmentBody .investment-tabs li.tab-contributions.active').length > 0 && $('#InvestmentTable').length > 0, run: () => Investment.SeeEverything() }
+			&& $('#InvestmentBody .investment-tabs li.tab-contributions.active').length > 0 && $('#InvestmentTable').length > 0, run: () => Investment.SeeEverything() },
+		// the same, and the finished GBs leave the list at once (wish of the user, 20.12.2026)
+		clearDone: { def: 'Ctrl+Enter', boxes: ['Investment'], when: () => Hotkeys.Actions.seeAll.when(), run: () => Investment.ClearDone() }
 	},
 
 	// boxes the actions leave alone

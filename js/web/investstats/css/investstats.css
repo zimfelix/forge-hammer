@@ -225,3 +225,52 @@
 	min-height: 0;
 	overflow: hidden;
 }
+
+/* "spent": bars per part on hover (fpspent, 20.12.2026) */
+#invest-stats .is-spent-tip {
+	position: absolute;
+	z-index: 4;
+	width: 230px;
+	box-sizing: border-box;
+	padding: 6px 8px;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 6px;
+	background: #26211e;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+	pointer-events: none;
+	font-size: 11px;
+}
+
+#invest-stats .is-spent-head {
+	margin-bottom: 5px;
+}
+
+#invest-stats .is-spent-row {
+	display: grid;
+	grid-template-columns: 74px 1fr 52px;
+	align-items: center;
+	gap: 6px;
+	margin: 3px 0;
+}
+
+#invest-stats .is-spent-bar {
+	height: 8px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+#invest-stats .is-spent-bar i {
+	display: block;
+	height: 100%;
+	border-radius: 2px;
+}
+
+#invest-stats .is-spent-row b {
+	text-align: right;
+}
+
+#invest-stats .is-spent-notes {
+	margin-top: 5px;
+	opacity: 0.6;
+	font-size: 10px;
+}

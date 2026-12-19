@@ -348,3 +348,19 @@ div#RecurringQuestsBox {
 #RecurringQuestsBoxBody .qg-needs .qg-aid {
 	color: #9cc8ff;
 }
+
+/* tooltip as a table (20.12.2026): thin labels, bold values, research without alternative in orange */
+.qg-tg-head { font-size: 1.1em; }
+.qg-tg-sub { opacity: 0.6; font-size: 0.9em; margin-bottom: 3px; }
+.qg-tg { border-collapse: collapse; margin-top: 2px; text-align: left; }
+.qg-tg th { font-weight: normal; opacity: 0.6; padding: 2px 8px 2px 0; vertical-align: top; white-space: nowrap; }
+.qg-tg td { font-weight: 600; padding: 2px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.qg-tg tr:first-child td { border-top: 0; }
+.qg-tg-or { font-weight: normal; opacity: 0.55; font-style: italic; }
+.qg-tg-forced { color: #f0a030; }
+.qg-tg-forced small { font-weight: normal; opacity: 0.8; }
+.qg-tg-reward { color: #e2c15b; }
+.qg-tg-skip-must td { color: #eb6263; }
+.qg-tg-skip-keep td { color: #6fb4ff; }
+.qg-tg-skip-skip td { font-weight: normal; opacity: 0.7; }
+#RecurringQuestsBoxBody .qg-forced { color: #f0a030; font-weight: bold; margin-right: 3px; }

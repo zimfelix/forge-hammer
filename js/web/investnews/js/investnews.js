@@ -21,6 +21,24 @@ Object.assign(Investment, {
 	OnlyChanged: false,
 
 
+	// the next list starts "New" and shows the contributions (ShowLook). True from the start: the first visit after the
+	// game start had none (20.12.2026)
+	LookPending: true,
+	JumpPending: true,
+
+
+	/**
+	 * Town hall opened (autofold module): a new visit, also when the end of the last one was not noticed. If the list is
+	 * already there, "New" starts at once.
+	 */
+	StartVisit: () => {
+		Investment.LookPending = Investment.JumpPending = true;
+		if (!$('#InvestmentTable').length) return;
+		Investment.ShowLook();
+		Investment.ApplyFilter();
+	},
+
+
 	// order of the rows in "New" { key: # when the row showed up first }, until the town hall is closed
 	NewOrder: null,
 
@@ -151,6 +169,17 @@ Object.assign(Investment, {
 		for (let k of keys) news[k].seen = Date.now();
 		FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
 		Investment.ShowNews();
+	},
+
+
+	/**
+	 * Hotkey ⌃↩ (wish of the user, 20.12.2026): ticks off every row like ⌥↩ and takes all finished GBs out of the list at
+	 * once, instead of keeping them pale until the town hall is closed.
+	 */
+	ClearDone: () => {
+		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {};
+		if ($('#InvestmentTable tbody tr[data-grown]').filter((i, el) => Number(el.dataset.grown) > 0).length) Investment.SeeAll();
+		if (Object.keys(news).length) Investment.CheckNews(Object.keys(news));
 	},
 
 
@@ -345,14 +374,15 @@ Object.assign(Investment, {
 		Investment.NewsObserver = new ResizeObserver(() => {
 			let ths = [...table.querySelectorAll('thead th')],
 				check = ths.findIndex(th => th.classList.contains('check-col')),
-				rest = ths.findIndex(th => th.classList.contains('inv-rest-head')),
+				inv = ths.findIndex(th => th.classList.contains('inv-head')),
 				zero = news.getBoundingClientRect().left,
 				left = i => ths[i].getBoundingClientRect().left - zero;
 			// tab not visible, no widths yet
-			if (!table.offsetWidth || check < 0 || rest < 0) return;
+			if (!table.offsetWidth || check < 0 || inv < 0) return;
 
-			// #, player | ✓ | category | building, gold | dates, progress, rank | invested | rest, × | ↩ = reward | profit
-			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 4), left(rest - 1), left(rest), left(rest + 2), left(rest + 3), left(rest + 4)];
+			// #, player | ✓ | category | building, gold, activity | dates, progress, rank | invested | × | ↩ = reward | profit
+			// (column "Left" gone since 20.12.2026)
+			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 5), left(inv), left(inv + 1), left(inv + 2), left(inv + 3), left(inv + 4)];
 			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
 			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
 		});

@@ -647,16 +647,18 @@
 
 #InvestmentBody .investment-tabs > ul.horizontal {
 	align-items: center;
+	/* the totals never get cut: too narrow, they move to a second row (wish of the user, 20.12.2026) */
+	flex-wrap: wrap;
 }
 
+/* room after the last tab and on the right for longer numbers, written out in full (1.500.000) */
 #InvestmentBody .invest-totals {
 	display: flex;
 	gap: 12px;
 	margin-left: auto;
-	padding-right: 6px;
+	padding-left: 18px;
+	padding-right: 18px;
 	white-space: nowrap;
-	min-width: 0;
-	overflow: hidden;
 }
 
 /* the arrow glyph sits high in the line, move it to the middle like % and the sum sign */
@@ -693,9 +695,9 @@
 	white-space: nowrap;
 }
 
-/* Invested | Rest FP: two columns with a divider */
+/* divider right of Invested (column Left gone since 20.12.2026) */
 #InvestmentBody td.gbinvestment,
-#InvestmentBody th.inv-rest-head {
+#InvestmentBody th.inv-head {
 	border-right: 1px solid var(--border-table-top);
 }
 
