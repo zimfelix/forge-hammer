@@ -37,6 +37,9 @@ let QuestGuide = {
 	Before: {},
 	Opened: {},
 	Products: null,
+	Entities: null,
+	BuildingNames: null,
+	GermanCache: null,
 	SeenNow: null,
 
 
@@ -477,29 +480,61 @@ let QuestGuide = {
 
 
 	WikiRow: (q, note) => {
-		let esc = FH.HTML.escapeHtml;
-		return QuestGuide.Row(q.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(q.w)), QuestGuide.Later(q)), q.a, (note || '') + ' ' + QuestGuide.Number(q) + (q.c ? ' ⚠️' : ''), `<b>${esc(q.n)}</b><br>${esc(q.a || '')}<br>➜ ${QuestGuide.Words(q)}${q.c ? '<br>⚠️ ' + FH.t('Boxes.QuestGuide.Check') : ''}`);
+		return QuestGuide.Row(q.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(q.w)), QuestGuide.Later(q)), QuestGuide.Task(q), (note || '') + ' ' + QuestGuide.Number(q) + (q.c ? ' ⚠️' : ''),
+			QuestGuide.TipGrid({ name: q.n, q: q, kind: q.k, task: QuestGuide.Task(q), reward: QuestGuide.Words(q), skip: QuestGuide.Skip(q.k, q, QuestGuide.Keep(q)), note: q.c ? '⚠️ ' + FH.t('Boxes.QuestGuide.Check') : '' }));
 	},
 
 
 	/**
 	 * Cell of the overview: reward and short task, everything else in the tooltip.
 	 */
-	Cell: (name, chips, task, info, now, q, prepare = task) => {
+	/**
+	 * o: { now, q, kind, prepare (task for the badges), reward (html), keep (diamonds possible), note }
+	 */
+	Cell: (name, chips, task, o = {}) => {
 		let esc = FH.HTML.escapeHtml,
-			needs = QuestGuide.Needs(prepare);
-		return `<div class="qg-cell${now ? ' qg-now' : ''}" title="${QuestGuide.Tip(`<b>${esc(name)}</b>${task ? '<br>' + esc(QuestGuide.Brief(task)) : ''}${info ? '<br>' + info : ''}${needs.tip}`)}"><span class="qg-chips">${chips}</span><span class="qg-task">${esc(QuestGuide.Brief(task) || name)}</span><u>${QuestGuide.Number(q)}</u></div>`;
+			tip = QuestGuide.TipGrid({ name: name, q: o.q, kind: o.kind, when: o.now ? FH.t('Boxes.QuestGuide.InNow') : '', task: task, prepare: o.prepare ?? task, reward: o.reward, skip: QuestGuide.Skip(o.kind, o.q, o.keep), note: o.note });
+		return `<div class="qg-cell${o.now ? ' qg-now' : ''}" title="${QuestGuide.Tip(tip)}"><span class="qg-chips">${chips}</span><span class="qg-task">${esc(QuestGuide.Brief(task) || name)}</span><u>${QuestGuide.Number(o.q)}</u></div>`;
+	},
+
+
+	/**
+	 * Abort or keep: 'must' = cannot be aborted (main quests, s: 0), 'keep' = diamonds possible (fixed, dice, a later
+	 * quest of the series, or not known), 'skip' = can be aborted and no diamonds are known. Other rewards (FP, goods)
+	 * do not count. Event quests: not known.
+	 */
+	Skip: (kind, q, keep) => !kind || kind === 'event' ? '' : kind === 'story' || q?.s === 0 ? 'must' : keep ? 'keep' : 'skip',
+
+
+	/**
+	 * Tooltip as a small grid, one symbol per line: 🎯 task, 🏠 buildings, ⛏ prepare, 🎁 reward, ⏭/❗/💎 abort.
+	 */
+	TipGrid: (o) => {
+		let esc = FH.HTML.escapeHtml,
+			t = (key, x = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), x),
+			rows = [`<b>${esc(o.name || '')}</b>${QuestGuide.Number(o.q) ? ' ' + QuestGuide.Number(o.q) : ''}${o.kind ? ' · ' + t('Kind_' + o.kind) : ''}${o.when ? ' · ' + o.when : ''}`],
+			badges = QuestGuide.Badges(o.prepare),
+			buildings = QuestGuide.Buildings(o.prepare || o.task);
+		if (o.task) rows.push('🎯 ' + esc(QuestGuide.Brief(o.task)));
+		if (buildings.length) rows.push('🏠 ' + esc(buildings.join(', ')));
+		if (badges.length) rows.push('⛏ ' + esc(badges.join(' · ')));
+		if (o.reward) rows.push('🎁 ' + o.reward);
+		if (o.skip) rows.push(t('Skip_' + o.skip));
+		if (o.note) rows.push(`<small>${o.note}</small>`);
+		return rows.join('<br>');
 	},
 
 
 	/**
 	 * What can be prepared, as short badges in the cell ("🔨4× 1h", "🧺10K📦", "👍5"), the full text in the tooltip.
 	 */
+	Badges: (task) => QuestGuide.Needs(task).badges,
+
+
 	Needs: (task, types = ['make', 'gather', 'aid']) => {
 		let esc = FH.HTML.escapeHtml,
-			t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
 			needs = QuestGuide.Prepare(task).filter(n => types.includes(n.type));
-		if (!needs.length) return { html: '', tip: '' };
+		if (!needs.length) return { html: '', badges: [] };
 		let k = x => x.replace(/^(\d+(?:[.,]\d+)?)([KM])\/(.*)\2$/, '$1/$3$2'),
 			badge = n => {
 				let text = n.text,
@@ -518,14 +553,14 @@ let QuestGuide = {
 					rest = QuestGuide.Short(text).replace(/\([^)]*\)/g, ' ').replace(/\S+\/\S+\s*$/, '').replace(new RegExp(unit.source, 'gi'), ' '),
 					count = (rest.match(/(\d+)\s*(?:×|x\b|mal\b|times?\b)/i) || rest.match(/\b(\d+)\b/) || [])[1],
 					words = rest.replace(/\d+\s*(?:×|x\b|mal\b|times?\b)?/gi, ' ')
-						.replace(/\b(?:many|some|an?|the|of|barrels?|in|einer?|einen?|produzier\w*|produce|fertig\w*|finish|abschlie\w*|production|produktion\w*|building|produktionsstätten?|herstellen|-)\b/gi, ' ')
+						.replace(/\b(?:many|some|mehrmals|einige|an?|the|of|barrels?|in|einer?|einen?|produzier\w*|produce|fertig\w*|finish|abschlie\w*|production|produktion\w*|building|produktionsstätten?|herstellen|-)\b/gi, ' ')
 						.split(/\s+/).filter(w => w.length > 2 && !/produkt|production|^-/i.test(w)),
 					product = (words.pop() || '').replace(/^\p{Ll}/u, c => c.toUpperCase()).slice(0, 10);
 				return '🔨' + [count && count + '×', product, time].filter(Boolean).join(' ');
 			};
 		return {
 			html: `<span class="qg-needs">${needs.map(n => `<i class="qg-${n.type}">${esc(badge(n))}</i>`).join('')}</span>`,
-			tip: `<br>${t('Prepare')}: ${needs.map(n => esc(badge(n))).join(' · ')}`
+			badges: needs.map(badge)
 		};
 	},
 
@@ -553,11 +588,14 @@ let QuestGuide = {
 			chips = QuestGuide.FromGame(quest);
 		// fixed diamonds the game covers and the reward text did not show
 		if (row.result === 'fixed' && !chips.some(c => c.kind === 'dia')) chips.unshift({ kind: 'dia', amount: row.amount, hidden: true });
-		let live = QuestGuide.LiveTask(quest);
+		let live = QuestGuide.LiveTask(quest),
+			wiki = QuestGuide.Find(quest)[0];
 		// the joke texts of the jester only make sense in the wiki entry
-		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(chips, row.later) + (row.check ? '⚠️' : ''), live,
-			text + (row.wiki ? ' · ' + t('FromWiki', { year: row.year || '?' }) : '') + (row.check ? ' · ' + t('Check') : ''), true, QuestGuide.Resolve(quest),
-			QuestGuide.Prepare(live).length ? live : quest.successConditions ? '' : QuestGuide.Find(quest)[0]?.a);
+		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(chips, row.later) + (row.check ? '⚠️' : ''), live, {
+			now: true, q: QuestGuide.Resolve(quest), kind: kind, keep: row.result !== 'none', reward: QuestGuide.Said(chips),
+			prepare: QuestGuide.Prepare(live).length ? live : quest.successConditions ? '' : wiki && QuestGuide.Task(wiki),
+			note: text + (row.wiki ? ' · ' + t('FromWiki', { year: row.year || '?' }) : '') + (row.check ? ' · ' + t('Check') : '')
+		});
 	},
 
 
@@ -608,7 +646,7 @@ let QuestGuide = {
 			if (kind === 'event' && event) h.push(`<label class="qg-eventnr" title="${QuestGuide.Tip(t('EventNrDesc'))}">${t('EventNr')} <input type="number" min="1" max="${event.quests.length}" value="${at || ''}"></label>`);
 			for (let { quest } of next[kind].slice(0, 5)) {
 				h.push(quest.event ? QuestGuide.EventWikiCell(quest)
-					: QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(quest.w)), QuestGuide.Later(quest)) + (quest.c ? '⚠️' : ''), quest.a, '➜ ' + QuestGuide.Words(quest), false, quest));
+					: QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(quest.w)), QuestGuide.Later(quest)) + (quest.c ? '⚠️' : ''), QuestGuide.Task(quest), { q: quest, kind: quest.k, keep: QuestGuide.Keep(quest), reward: QuestGuide.Words(quest) }));
 			}
 			h.push('</div>');
 			ahead.push(QuestGuide.BuildAhead(kind, kind === 'story' ? offered.story : kind === 'side' ? offered.side : [...QuestGuide.Events, ...offered.bonus], next[kind]));
@@ -642,13 +680,13 @@ let QuestGuide = {
 
 
 	// event currencies get no boost of the Château
-	EventWikiCell: (q) => QuestGuide.Cell(q.n, QuestGuide.Chips(QuestGuide.FromWiki(q.w)), q.a, '➜ ' + FH.HTML.escapeHtml(q.w || '?'), false, q),
+	EventWikiCell: (q) => QuestGuide.Cell(q.n, QuestGuide.Chips(QuestGuide.FromWiki(q.w)), QuestGuide.Task(q), { q: q, kind: 'event', reward: FH.HTML.escapeHtml(QuestGuide.German(q.w) || '?') }),
 
 
 	EventCell: (quest) => {
 		let event = QuestGuide.Event(),
 			at = event && QuestGuide.Load().eventAt[event.page];
-		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(QuestGuide.FromGame(quest)), QuestGuide.LiveTask(quest), FH.t('Boxes.QuestGuide.Kind_event'), true, at ? { i: at } : null);
+		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(QuestGuide.FromGame(quest)), QuestGuide.LiveTask(quest), { now: true, q: at ? { i: at } : null, kind: 'event', reward: QuestGuide.Said(QuestGuide.FromGame(quest)) });
 	},
 
 
@@ -661,7 +699,7 @@ let QuestGuide = {
 	Prepare: (task) => String(task || '').split(/ & | \/ /).map(part => {
 		let aid = /motivi|polier|\baid\b|motivat|polish/i.test(part),
 			make = !aid && (/produzier|\bproduce\b/i.test(part) || (/produktion|production/i.test(part) && /fertig|abschlie|schlie(ß|ss)e|finish|complete/i.test(part))),
-			gather = !aid && !make && /sammel|\bgather\b|\bcollect\b/i.test(part) && !/ereignis|incident|silber|silver/i.test(part);
+			gather = !aid && !make && /sammel|samml|\bgather\b|\bcollect\b/i.test(part) && !/ereignis|incident|silber|silver/i.test(part);
 		return (aid || make || gather) && { type: aid ? 'aid' : make ? 'make' : 'gather', text: part.trim().replace(/\.$/, '') };
 	}).filter(Boolean),
 
@@ -687,24 +725,125 @@ let QuestGuide = {
 	 */
 	Duration: (text) => {
 		if (/\d\s*-?\s*(min|stunde|hour|h\b|tag|day)|minuten|stunden/i.test(text)) return '';
-		if (!QuestGuide.Products) {
-			QuestGuide.Products = new Map();
-			for (let entity of Object.values(FH.Main.CityEntities || {})) {
-				if (entity.type !== 'production' || !Array.isArray(entity.available_products)) continue;
-				for (let product of entity.available_products) {
-					let name = QuestGuide.Plain(product.name);
-					if (name.length > 3 && product.production_time) QuestGuide.Products.set(name, product.production_time);
-				}
-			}
-			if (!QuestGuide.Products.size) QuestGuide.Products = null;
-		}
+		QuestGuide.LoadEntities();
 		let plain = ' ' + QuestGuide.Plain(text) + ' ',
 			// the last letters differ between singular and plural
 			found = [...(QuestGuide.Products || [])].filter(([name]) => plain.includes(' ' + (name.length > 6 ? name.slice(0, -2) : name))).sort((a, b) => b[0].length - a[0].length)[0];
 		if (!found) return '';
-		let minutes = Math.round(found[1] / 60);
+		let minutes = Math.round(found[1].time / 60);
 		return minutes < 60 ? minutes + 'min' : Math.round(minutes / 6) / 10 + 'h';
 	},
+
+
+	/**
+	 * German names from the game's own building data, in the language of the game: Products (product -> { time,
+	 * building }), Entities (English key from the id, "P_HighMiddleAge_Bakery" -> "bakery" -> { name, products by
+	 * seconds }) and the building names to find in a task.
+	 */
+	LoadEntities: () => {
+		if (QuestGuide.Entities) return;
+		let entities = Object.values(FH.Main.CityEntities || {});
+		if (!entities.length) return;
+		QuestGuide.Products = new Map();
+		QuestGuide.Entities = new Map();
+		QuestGuide.BuildingNames = [];
+		for (let entity of entities) {
+			let products = {};
+			for (let product of Array.isArray(entity.available_products) ? entity.available_products : []) {
+				let name = QuestGuide.Plain(product.name);
+				if (!product.production_time) continue;
+				products[product.production_time] = product.name;
+				if (entity.type === 'production' && name.length > 3) QuestGuide.Products.set(name, { time: product.production_time, building: entity.name });
+			}
+			let key = String(entity.id || '').split('_').pop().toLowerCase().replace(/\d+$/, '');
+			if (key.length > 2 && entity.name && !QuestGuide.Entities.has(key)) QuestGuide.Entities.set(key, { name: entity.name, products: products });
+			if (['production', 'residential', 'goods', 'culture', 'military'].includes(entity.type) && QuestGuide.Plain(entity.name).length > 4) QuestGuide.BuildingNames.push(entity.name);
+		}
+		QuestGuide.BuildingNames = [...new Set(QuestGuide.BuildingNames)];
+	},
+
+
+	// "Town Houses" -> the entity "..._Townhouse"
+	Entity: (words) => {
+		let key = String(words).toLowerCase().replace(/[^a-z]/g, '');
+		return QuestGuide.Entities?.get(key) || QuestGuide.Entities?.get(key.replace(/ies$/, 'y')) || QuestGuide.Entities?.get(key.replace(/e?s$/, ''));
+	},
+
+
+	/**
+	 * Buildings a task needs: named in the task, or making the product it names.
+	 */
+	Buildings: (task) => {
+		QuestGuide.LoadEntities();
+		if (!task || !QuestGuide.BuildingNames) return [];
+		let plain = ' ' + QuestGuide.Plain(task) + ' ',
+			found = QuestGuide.BuildingNames.filter(name => plain.includes(' ' + QuestGuide.Plain(name) + ' '));
+		for (let [name, product] of QuestGuide.Products) {
+			if (plain.includes(' ' + (name.length > 6 ? name.slice(0, -2) : name))) found.push(product.building);
+		}
+		return [...new Set(found)].slice(0, 3);
+	},
+
+
+	/**
+	 * Task of a quest of the collection in German: as it is when the German page has one, else translated.
+	 */
+	Task: (q) => QuestGuide.German(q?.a),
+
+
+	// diamonds possible: fixed, dice, a later quest of the series or not known
+	Keep: (q) => q.d !== undefined || QuestGuide.Later(q).length > 0 || !!q.r || !!q.u,
+
+
+	/**
+	 * English tasks of the wiki in German: building and product names from the game's data, the remaining words from
+	 * a short list. Names the game does not have stay English.
+	 */
+	German: (text) => {
+		text = String(text || '');
+		if (!/\b(?:the|and|of|from|some|times|Build|Pay|Produce|Gather|Collect|Research|Recruit|Conquer|Have|Scout|Win|Defeat|Spend|Finish|Make|Acquire|Delete|Solve|Infiltrate|Motivate|Polish|Visit|Open|Exchange|Donate)\b/.test(text)) return text;
+		let cache = QuestGuide.GermanCache ||= new Map();
+		QuestGuide.LoadEntities();
+		if (cache.has(text)) return cache.get(text);
+		let units = { min: 60, h: 3600, d: 86400 },
+			out = text
+				// "Bakery 5min Produce 5 cakes" -> "5-mal Kuchen produzieren"
+				.replace(/\b([A-Z][a-z]+(?: [A-Z][a-z]+)?) (\d+)(min|h|d)\s+Produce\s+([^&]+?)(?=\s*&|$)/g, (all, building, n, unit, rest) => {
+					let product = QuestGuide.Entity(building)?.products[n * units[unit]],
+						count = (rest.match(/\b(\d+)\b/) || [])[1];
+					return product ? `${count ? count + '-mal ' : ''}${product} produzieren` : all;
+				})
+				.replace(/\b(?:In a production building, )?finish (?:an? )?(\d+)-(minute|hour|day) production (\d+|some) times?(?: in a production building)?/gi,
+					(all, n, unit, count) => `${count === 'some' ? 'mehrmals' : count + '-mal'} eine ${n}-${{ minute: 'Minuten', hour: 'Stunden', day: 'Tage' }[unit.toLowerCase()]}-Produktion fertigstellen`)
+				// building names of the game
+				.replace(/\b[A-Z][a-z]+(?: [A-Z][a-z]+)?\b/g, words => QuestGuide.Entity(words)?.name || words.split(' ').map(w => QuestGuide.Entity(w)?.name || w).join(' '));
+		for (let [from, to] of QuestGuide.Words_de) out = out.replace(from, to);
+		out = out.replace(/\s+/g, ' ').trim();
+		if (QuestGuide.Entities) cache.set(text, out);
+		return out;
+	},
+
+
+	Words_de: [
+		[/\bForge Points?\b/gi, 'FP'], [/\bresidential buildings?\b/gi, 'Wohngebäude'], [/\bculture buildings?\b/gi, 'Kulturgebäude'],
+		[/\bproduction buildings?\b/gi, 'Produktionsgebäude'], [/\bgoods buildings?\b/gi, 'Gütergebäude'], [/\bmilitary units?\b/gi, 'Militäreinheiten'],
+		[/\bmilitary buildings?\b/gi, 'Militärgebäude'], [/\b(?:from|of) your age\b/gi, 'deines Zeitalters'], [/\bfrom the previous age\b/gi, 'des vorherigen Zeitalters'],
+		[/\bwithout losing\b/gi, 'ohne Niederlage'], [/\bwithout fighting\b/gi, 'ohne Kampf'], [/\bowned by\b/gi, 'von'], [/\bof each\b/gi, 'je'],
+		[/\bMake people enthusiastic\b/gi, 'Bevölkerung begeistern'], [/\bby trading\b/gi, 'durch Handel'], [/\be\.g\./gi, 'z. B.'], [/\bguild treasury\b/gi, 'Gildenschatzkammer'],
+		[/\ball technologies of the\b/gi, 'alle Technologien des'], [/\bStone Age\b/g, 'Steinzeit'], [/\bBronze Age\b/g, 'Bronzezeit'], [/\bIron Age\b/g, 'Eisenzeit'],
+		[/\bEarly Middle Ages?\b/g, 'Frühen Mittelalters'], [/\bHigh Middle Ages?\b/g, 'Hochmittelalters'], [/\bLate Middle Ages?\b/g, 'Spätmittelalters'], [/\bColonial Age\b/g, 'Kolonialzeit'], [/(\d+) times?\b/gi, '$1-mal'], [/\bsome times?\b/gi, 'mehrmals'],
+		[/\bGather\b/gi, 'Sammle'], [/\bCollect\b/gi, 'Sammle'], [/\bPay\b/gi, 'Zahle'], [/\bSpend\b/gi, 'Verbrauche'], [/\bBuild\b/gi, 'Baue'],
+		[/\bResearch\b/gi, 'Erforsche'], [/\bRecruit\b/gi, 'Rekrutiere'], [/\bConquer\b/gi, 'Erobere'], [/\bAcquire\b/gi, 'Erwirb'], [/\bScout\b/gi, 'Erkunde'],
+		[/\bDefeat\b/gi, 'Besiege'], [/\bSolve\b/gi, 'Löse'], [/\bWin\b/gi, 'Gewinne'], [/\bHave\b/gi, 'Besitze'], [/\bDelete\b/gi, 'Lösche'],
+		[/\bInfiltrate\b/gi, 'Infiltriere'], [/\bProduce\b/gi, 'Produziere'], [/\bDonate\b/gi, 'Spende'], [/\bExchange\b/gi, 'Tausche'], [/\bVisit\b/gi, 'Besuche'],
+		[/\bOpen\b/gi, 'Öffne'], [/\bUpgrade\b/gi, 'Verbessere'], [/\bMotivate\b/gi, 'Motiviere'], [/\bPolish\b/gi, 'Poliere'],
+		[/\bcoins\b/gi, 'Münzen'], [/\bsupplies\b/gi, 'Vorräte'], [/\bgoods\b/gi, 'Güter'], [/\bunits\b/gi, 'Einheiten'], [/\bunit\b/gi, 'Einheit'],
+		[/\bsectors\b/gi, 'Sektoren'], [/\bsector\b/gi, 'Sektor'], [/\bprovinces\b/gi, 'Provinzen'], [/\bprovince\b/gi, 'Provinz'], [/\bbattles\b/gi, 'Kämpfe'],
+		[/\bnegotiations?\b/gi, 'Verhandlung'], [/\barmy\b/gi, 'Armee'], [/\bdecorations?\b/gi, 'Dekorationen'], [/\broads?\b/gi, 'Straßen'],
+		[/\btechnologies\b/gi, 'Technologien'], [/\btechnology\b/gi, 'Technologie'], [/\bitems?\b/gi, 'Gegenstände'], [/\bbuildings?\b/gi, 'Gebäude'],
+		[/\bmedium-sized\b/gi, 'mittelgroße'], [/\bsmall\b/gi, 'kleine'], [/\bcomplex\b/gi, 'komplexe'], [/\bsimple\b/gi, 'einfache'], [/\bthis\b/gi, 'diese'],
+		[/\bsome\b/gi, 'einige'], [/\ball\b/gi, 'alle'], [/\band\b/gi, 'und'], [/\bor\b/gi, 'oder'], [/\bfrom\b/gi, 'aus'], [/\bthe\b/gi, ''], [/\bof\b/gi, '']
+	],
 
 
 	// lookahead per column: off, only what can be produced or left uncollected in advance, or everything
@@ -726,9 +865,9 @@ let QuestGuide = {
 			add = (steps, kind, title, task, words, q, keep) => {
 				let needs = QuestGuide.Needs(task, types);
 				if (!needs.html) return;
-				let skip = kind === 'event' ? '' : kind === 'story' || q?.s === 0 ? 'must' : keep ? 'keep' : 'skip',
+				let skip = QuestGuide.Skip(kind, q, keep),
 					when = steps === null ? t('InAge') : steps ? t('In', { steps: steps }) : t('InNow');
-				rows.push(`<div class="qg-ahead-row" title="${QuestGuide.Tip(`<b>${esc(title)}</b> · ${t('Kind_' + kind)} ${QuestGuide.Number(q)} · ${when}<br>${esc(QuestGuide.Brief(task))}${needs.tip}`)}"><b>${steps === null ? (q?.i ? '#' + q.i : '?') : steps ? '+' + steps : '▶'}</b><b>${{ must: '❗', keep: '', skip: '⏭', '': '' }[skip]}</b>${needs.html}</div>`);
+				rows.push(`<div class="qg-ahead-row" title="${QuestGuide.Tip(QuestGuide.TipGrid({ name: title, q: q, kind: kind, when: when, task: task, prepare: task, reward: words, skip: skip }))}"><b>${steps === null ? (q?.i ? '#' + q.i : '?') : steps ? '+' + steps : '▶'}</b><b>${{ must: '❗', keep: '', skip: '⏭', '': '' }[skip]}</b>${needs.html}</div>`);
 			};
 		if (!types.length) return '';
 		let event = QuestGuide.Event(),
@@ -738,12 +877,12 @@ let QuestGuide = {
 				task = QuestGuide.LiveTask(quest),
 				rewards = QuestGuide.FromGame(quest);
 			// the joke texts of the jester only make sense in the wiki entry
-			if (!QuestGuide.Prepare(task).length && !quest.successConditions) task = QuestGuide.Find(quest)[0]?.a;
+			if (!QuestGuide.Prepare(task).length && !quest.successConditions && QuestGuide.Find(quest)[0]) task = QuestGuide.Task(QuestGuide.Find(quest)[0]);
 			add(0, kind, quest.title || quest.windowTitle, task, QuestGuide.Said(rewards), kind === 'event' ? (at ? { i: at } : null) : QuestGuide.Resolve(quest), kind !== 'event' && QuestGuide.Judge(quest).result !== 'none');
 		}
 		for (let { quest: q, steps } of next) {
-			if (q.event) add(steps, 'event', q.n, q.a, esc(q.w || '?'), q, true);
-			else add(steps, q.k, q.n, q.a, QuestGuide.Words(q), q, q.d !== undefined || QuestGuide.Later(q).length || q.r || q.u);
+			if (q.event) add(steps, 'event', q.n, QuestGuide.Task(q), esc(QuestGuide.German(q.w) || '?'), q, true);
+			else add(steps, q.k, q.n, QuestGuide.Task(q), QuestGuide.Words(q), q, QuestGuide.Keep(q));
 		}
 		return `<div class="qg-ahead"><h5 title="${QuestGuide.Tip(t('AheadDesc'))}">${t('Ahead', { count: rows.length })}</h5>${rows.join('') || `<i>${t('PrepareNone')}</i>`}</div>`;
 	},
@@ -793,13 +932,13 @@ let QuestGuide = {
 		for (let group in next) for (let n of next[group]) {
 			let q = n.quest,
 				gem = q.event ? /diamant|diamond/i.test(q.w || '') : q.d !== undefined || QuestGuide.Later(q).length;
-			if (gem) add(n.steps, q.event ? 'event' : q.k, q.n, q.a, q.event ? QuestGuide.FromWiki(q.w) : QuestGuide.Boosted(QuestGuide.FromWiki(q.w)), q.event ? [] : QuestGuide.Later(q), q);
+			if (gem) add(n.steps, q.event ? 'event' : q.k, q.n, QuestGuide.Task(q), q.event ? QuestGuide.FromWiki(q.w) : QuestGuide.Boosted(QuestGuide.FromWiki(q.w)), q.event ? [] : QuestGuide.Later(q), q);
 		}
 		list.sort((a, b) => (a.steps ?? 999) - (b.steps ?? 999));
 		if (!list.length) return '';
 		let row = g => {
 				let when = g.steps === null ? t('InAge') : g.steps ? t('In', { steps: g.steps }) : t('InNow');
-				return `<div class="qg-gem" title="${QuestGuide.Tip(`<b>${esc(g.title)}</b> · ${t('Kind_' + g.kind)} ${QuestGuide.Number(g.q)} · ${when}${g.task ? '<br>' + esc(g.task) : ''}<br>➜ ${g.words}`)}"><b>${g.steps === null ? (g.q?.i ? '#' + g.q.i : '?') : g.steps ? '+' + g.steps : '▶'}</b><b>${t('Short_' + g.kind)}</b><span class="qg-chips">${g.chips}</span><span>${QuestGuide.TaskIcons(g.task)} ${esc(QuestGuide.Brief(g.task) || g.title)}</span></div>`;
+				return `<div class="qg-gem" title="${QuestGuide.Tip(QuestGuide.TipGrid({ name: g.title, q: g.q, kind: g.kind, when: when, task: g.task, reward: g.words }))}"><b>${g.steps === null ? (g.q?.i ? '#' + g.q.i : '?') : g.steps ? '+' + g.steps : '▶'}</b><b>${t('Short_' + g.kind)}</b><span class="qg-chips">${g.chips}</span><span>${QuestGuide.TaskIcons(g.task)} ${esc(QuestGuide.Brief(g.task) || g.title)}</span></div>`;
 			};
 		return `<h4 class="qg-head" title="${QuestGuide.Tip(t('GemsDesc'))}">${t('Gems', { count: list.length })}</h4>${list.slice(0, 3).map(row).join('')}`
 			+ (list.length > 3 ? `<details data-key="gems"><summary>${t('More', { count: list.length - 3 })}</summary>${list.slice(3).map(row).join('')}</details>` : '');
