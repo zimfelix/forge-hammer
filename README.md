@@ -115,6 +115,10 @@ Extends the existing box "Recurring Quests":
 
 Collapse, close, reopen or rearrange all boxes with one key, freely assignable. They only act on the boxes of the extension, never on the game.
 
+<img src="dev/docs/img/quote.svg" width="760" alt="“Given the opportunity, players will optimize the fun out of a game.” Soren Johnson, designer of Civilization 4">
+
+*Whether this applies here, let the reader judge.*
+
 ## Installation
 
 For Chrome, Brave, Edge and other Chromium browsers on a computer. Not for Firefox or Safari. Live tested on a Mac with Brave, not yet on Windows.
@@ -186,9 +190,3 @@ forge-hammer-personal/
 This is a personal fork of [Forge Hammer](https://github.com/outoftheline/forge-hammer), itself a fork of the FoE Helper, licensed under the [AGPL](LICENSE.md). The foundation is their work: [support them on Ko-Fi](https://ko-fi.com/forgehammer). Please report problems with the features above here, not there.
 
 Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.
-
----
-
-<img src="dev/docs/img/quote.svg" width="760" alt="“Given the opportunity, players will optimize the fun out of a game.” Soren Johnson, designer of Civilization 4">
-
-*Whether this applies here, let the reader judge.*
