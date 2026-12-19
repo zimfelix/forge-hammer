@@ -75,7 +75,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 ## Stand
 
-**Einziges nächstes Ziel (Stand 18.12.2026):** Maximum der Freundesliste finden, also die Sendegrenze für Freundschaftsanfragen (siehe „Offene Tests“). Alles Weitere erst danach.
+**Maximum der Freundesliste (19.12.2026):** Liste ist voll (140), davon 130 gesendet. Eine eigene Sendegrenze wurde nicht erreicht, mehr lässt sich gerade nicht testen. Details: `dev/docs/friendscompass.md`.
 
 | Version | Datum | Status |
 |---|---|---|
@@ -93,10 +93,9 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 **Offene Tests:**
 
-- **Sendegrenze** (aktiv): weiter senden bis zur ersten Ablehnung mit anderer Meldung (Screenshot, Kompass-Zeile, Diagnose kopieren) oder bis über 100 gesendete.
 - **Ablehnung durch andere** (nur abwarten, blockiert nichts): Spieler verschwindet aus den offenen Anfragen (⧗ −1, → gleich), im Verlauf steht „Anfrage abgelehnt oder zurückgezogen“. Läuft über `LiveAnswer` wie die Annahme (`friend_revoked`). Fehler nur, wenn das Spiel die Ablehnung meldet und der Spieler im Kompass offen bleibt.
 
-**Diagnose:** `js/web/fcprobe/` und der Eintrag `fcprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen, sobald die Sendegrenze geklärt ist.
+**Diagnose:** `js/web/fcprobe/` und der Eintrag `fcprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen erst, wenn der Nutzer die Diagnose für abgeschlossen erklärt.
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 

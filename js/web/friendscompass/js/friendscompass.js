@@ -490,10 +490,11 @@ let FriendsCompass = {
 	},
 
 
-	// own requests (accepted + open) that can be out at once: not known yet, null shows "?". 89 worked on 17.12.2026 (66 + 22 + 1)
+	// own requests (accepted + open) that can be out at once: not known, null shows "?". 130 worked on 19.12.2026,
+	// so a limit of 120 (with 20 received ones) does not apply, or not any more
 	SendLimit: null,
-	SendProven: 89,
-	// InnoGames support (de, 17.12.2026), not confirmed in the game yet
+	SendProven: 130,
+	// InnoGames support (de, 17.12.2026), confirmed by the user on 19.12.2026
 	MaxFriends: 140,
 
 
@@ -529,7 +530,7 @@ let FriendsCompass = {
 				o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { date: moment(o.from).format('DD.MM.YY HH:mm') }) : '',
 				since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(since).format('DD.MM.YYYY') : ''
 			].filter(Boolean).join('\n');
-		return `<span class="fc-cap${total < max && (!limit || sent < limit) ? '' : ' fc-cap-full'}" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
+		return `<span class="fc-cap" title="${FH.HTML.escapeHtml(title)}">${text}</span>`;
 	},
 
 

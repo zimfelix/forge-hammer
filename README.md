@@ -29,7 +29,7 @@ Did you add them, or did they add you? After 50 friends nobody knows, and asking
 |---|---|
 | **→ 62** | you asked, they said yes |
 | **⧗ 36** | you asked, they are still thinking about it. Some have been thinking for a while |
-| **98/?** | all requests you have sent. The game does not reveal the limit, so neither can we |
+| **98/?** | all requests you have sent. 130 have worked so far, so the 120 you may have heard of does not seem to apply. Whether there is a limit at all: question mark |
 | **← 10** | they asked you. Enjoy it, it is the smaller number |
 | **Σ 108/140** | friends plus open requests: how full your friends list is. 140 is the maximum |
 

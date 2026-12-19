@@ -93,10 +93,6 @@
 	opacity: 0.6;
 }
 
-#FriendsCompassBody .fc-cap-full {
-	color: var(--text-danger, #e05050);
-}
-
 #FriendsCompassBody .btn-active {
 	filter: brightness(1.4);
 	outline: 1px solid var(--text-highlight);
