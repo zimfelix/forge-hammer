@@ -65,30 +65,36 @@ div#RecurringQuestsBox {
 	gap: 6px;
 }
 
+/* one line per quest: reward, short task, number; everything else in the tooltip */
 #RecurringQuestsBoxBody .qg-others .qg-cell {
+	display: flex;
+	gap: 3px;
 	box-sizing: border-box;
-	height: 37px;
-	padding: 1px 3px;
+	height: 16px;
+	padding: 1px 2px;
 	overflow: hidden;
+	white-space: nowrap;
 	border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 #RecurringQuestsBoxBody .qg-others .qg-now {
-	min-height: 37px;
-	height: auto;
 	border-radius: 3px;
 	background: rgba(255, 255, 255, 0.1);
 }
 
+#RecurringQuestsBoxBody .qg-cell .qg-chips {
+	flex: 0 1 auto;
+	max-width: 65%;
+}
+
 #RecurringQuestsBoxBody .qg-cell .qg-task {
-	display: -webkit-box;
+	flex: 1 1 0;
+	min-width: 0;
 	overflow: hidden;
-	font-size: 10px;
-	line-height: 1.15;
-	opacity: 0.75;
-	overflow-wrap: anywhere;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
+	font-size: 9px;
+	line-height: 14px;
+	text-overflow: ellipsis;
+	opacity: 0.7;
 }
 
 #RecurringQuestsBoxBody .qg-chips {
@@ -112,44 +118,6 @@ div#RecurringQuestsBox {
 #RecurringQuestsBoxBody .qg-chips .qg-fp,
 #RecurringQuestsBoxBody .qg-chips .qg-bp {
 	color: #ffb84d;
-}
-
-#RecurringQuestsBoxBody .qg-prepare {
-	width: 100%;
-	border-collapse: collapse;
-}
-
-#RecurringQuestsBoxBody .qg-prepare td {
-	width: auto;
-	padding: 1px 3px 1px 0;
-	font-size: 11px;
-	font-weight: normal;
-	line-height: 1.2;
-	text-align: left;
-	vertical-align: top;
-	color: #f3eee6;
-	border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-#RecurringQuestsBoxBody .qg-prepare td:nth-child(-n+3) {
-	width: 1%;
-	white-space: nowrap;
-	color: var(--text-highlight);
-}
-
-#RecurringQuestsBoxBody .qg-prepare td:last-child {
-	width: 1%;
-	padding-right: 0;
-}
-
-#RecurringQuestsBoxBody .qg-prepare .qg-make,
-#RecurringQuestsBoxBody .qg-prepare .qg-gather,
-#RecurringQuestsBoxBody .qg-prepare .qg-aid {
-	display: inline;
-}
-
-#RecurringQuestsBoxBody .qg-prepare .qg-make b {
-	color: #9be29b;
 }
 
 #RecurringQuestsBoxBody details summary {
@@ -219,8 +187,7 @@ div#RecurringQuestsBox {
 	opacity: 0.55;
 }
 
-/* the original box sets the last column of every table large */
-#RecurringQuestsBoxBody .qg-others .qg-prepare td:last-child,
+/* the original box sets text large and dark */
 #RecurringQuestsBoxBody .qg-others .qg-chips,
 #RecurringQuestsBoxBody .qg-others .qg-chips i {
 	font-size: 10px;
@@ -232,21 +199,11 @@ div#RecurringQuestsBox {
 	color: #ffb84d;
 }
 
-#RecurringQuestsBoxBody .qg-chips u {
+#RecurringQuestsBoxBody .qg-cell u {
 	margin-left: auto;
 	font-size: 9px;
 	text-decoration: none;
 	opacity: 0.6;
-}
-
-#RecurringQuestsBoxBody .qg-others .qg-prepare td {
-	padding: 1px 3px 0 0;
-	font-size: 10px;
-	line-height: 1.15;
-}
-
-#RecurringQuestsBoxBody .qg-others .qg-prepare td:nth-child(3) {
-	padding-right: 2px;
 }
 
 /* long rewards give way, the number stays readable */
@@ -258,6 +215,136 @@ div#RecurringQuestsBox {
 }
 
 #RecurringQuestsBoxBody .qg-cell .qg-chips .qg-dia,
-#RecurringQuestsBoxBody .qg-chips u {
+#RecurringQuestsBoxBody .qg-cell u {
 	flex: none;
+}
+
+/* quests with diamonds at the bottom: when, kind, diamonds, task as symbols in one line */
+#RecurringQuestsBoxBody .qg-others .qg-gem {
+	display: grid;
+	grid-template-columns: auto auto auto minmax(0, 1fr);
+	column-gap: 4px;
+	padding: 1px 0;
+	font-size: 10px;
+	line-height: 1.15;
+	white-space: nowrap;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#RecurringQuestsBoxBody .qg-gem b {
+	font-weight: normal;
+	color: var(--text-highlight);
+}
+
+#RecurringQuestsBoxBody .qg-gem span:not(.qg-chips) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* number of the current event quest, entered by the player */
+#RecurringQuestsBoxBody .qg-others .qg-eventnr {
+	display: block;
+	margin: 1px 0;
+	font-size: 10px;
+	font-weight: normal;
+	color: var(--text-highlight);
+}
+
+#RecurringQuestsBoxBody .qg-eventnr input {
+	width: 42px;
+	padding: 0 2px;
+	font-size: 10px;
+	line-height: 1.2;
+}
+
+/* lookahead below the next quests of each column, scrolls on its own */
+#RecurringQuestsBoxBody .qg-others .qg-ahead {
+	margin-top: 1px;
+}
+
+/* lines: across below the quests (with a little room for more event quests above), between the columns, before the diamonds */
+#RecurringQuestsBoxBody .qg-others .qg-columns {
+	padding-bottom: 6px;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-columns > div + div {
+	padding-left: 4px;
+	border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-ahead-columns {
+	padding: 2px 0 4px;
+	border-top: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-ahead-columns + .qg-head,
+#RecurringQuestsBoxBody .qg-others .qg-columns + .qg-head {
+	margin-top: 2px;
+	border-top: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+#RecurringQuestsBoxBody .qg-ahead h5 {
+	margin: 0;
+	padding: 1px 0;
+	font-size: 10px;
+	color: var(--text-highlight);
+}
+
+#RecurringQuestsBoxBody .qg-ahead > i {
+	font-size: 10px;
+	opacity: 0.6;
+}
+
+/* one line per row, the badges are short enough; cut only as a last resort */
+#RecurringQuestsBoxBody .qg-others .qg-ahead-row {
+	display: flex;
+	column-gap: 3px;
+	overflow: hidden;
+	white-space: nowrap;
+	font-size: 10px;
+	line-height: 1.25;
+	border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#RecurringQuestsBoxBody .qg-ahead-row > b {
+	flex: none;
+	font-weight: normal;
+	color: var(--text-highlight);
+}
+
+#RecurringQuestsBoxBody .qg-ahead-row > b:empty {
+	display: none;
+}
+
+#RecurringQuestsBoxBody .qg-settings label {
+	display: block;
+	font-weight: normal;
+}
+
+/* what can be prepared, as badges */
+#RecurringQuestsBoxBody .qg-needs {
+	display: flex;
+	flex: 1 1 0;
+	column-gap: 4px;
+	min-width: 0;
+	overflow: hidden;
+	font-size: 10px;
+	line-height: 1.2;
+}
+
+#RecurringQuestsBoxBody .qg-needs i {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	font-style: normal;
+	text-overflow: ellipsis;
+	color: #9be29b;
+}
+
+#RecurringQuestsBoxBody .qg-needs .qg-gather {
+	color: #ffd27a;
+}
+
+#RecurringQuestsBoxBody .qg-needs .qg-aid {
+	color: #9cc8ff;
 }

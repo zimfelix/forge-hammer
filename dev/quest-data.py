@@ -3,6 +3,8 @@
 
 Run by hand when newer data is wanted, the extension itself never loads anything from the web:
     python3 dev/quest-data.py [cache folder]
+    python3 dev/quest-data.py --event "2026 Winter Event"   only the quests of the running event, the rest stays
+    python3 dev/quest-data.py --event                       removes them again
 
 Writes
     dev/data/quests.json                   everything: titles, age, task, reward, follow-up quests, dates
@@ -567,7 +569,44 @@ def side_ages(quests, steps):
     print(joined, "side quests joined")
 
 
+def event(page):
+    """Quests of an event page of the English edition: { page, date, quests: [{ i: number, g: quest giver, p: main|daily, a: task, w: reward }] }"""
+    query = ask("en", action="query", redirects=1, prop="revisions", rvprop="timestamp|content", rvslots="main", titles=page)["query"]["pages"][0]
+    assert "revisions" in query, f"no page {page!r}"
+    revision = query["revisions"][0]
+    text, part, quests = re.sub(r"<!--.*?-->", "", revision["slots"]["main"]["content"], flags=re.S), None, []
+    for match in re.finditer(r"^===*\s*([^=]+?)\s*=*==\s*$|\{\{\s*Event Quest\s*\|", text, re.M):
+        # only "Main Quests" and "Daily Quests", not the rival challenge
+        if match.group(1):
+            head = match.group(1).lower()
+            part = "daily" if "daily" in head and "quest" in head else "main" if "main" in head and "quest" in head else None
+            continue
+        f = fields(text[match.start():], "{{")
+        if not part or not f.get("Number", "").isdigit():
+            continue
+        # Condition1, Or1 (the player may do that instead), Condition2, ...
+        task = [plain(f["Condition%d" % n]) + (" / " + plain(f["Or%d" % n]) if plain(f.get("Or%d" % n, "")) else "")
+                for n in range(1, 10) if plain(f.get("Condition%d" % n, ""))]
+        quests.append({"i": int(f["Number"]), "g": plain(f.get("QuestGiver", "")), "p": part, "a": " & ".join(task)[:220], "w": brief(plain(f.get("Reward", "")))[:160]})
+    assert quests, f"no quests on {page!r}"
+    print(len(quests), "event quests on", query["title"])
+    return {"page": query["title"], "date": revision["timestamp"][:10], "quests": quests}
+
+
+def write_small(target, date, small, events):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text('{"source":' + json.dumps(SOURCE) + ',"date":"' + date + '","events":' + json.dumps(events, ensure_ascii=False, separators=(",", ":")) + ',"quests":[\n'
+                      + ",\n".join(json.dumps(o, ensure_ascii=False, separators=(",", ":")) for o in small) + "\n]}\n", "utf-8")
+
+
 def main():
+    target = ROOT / "js/web/questguide/data/quests.json"
+    old = json.loads(target.read_text("utf-8")) if target.exists() else {"quests": [], "events": []}
+    if "--event" in sys.argv:
+        # the running event only: the quests of the ages stay as they are
+        pages = sys.argv[sys.argv.index("--event") + 1:]
+        write_small(target, old.get("date", ""), old["quests"], [event(page) for page in pages])
+        return
     cache = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
     quests = collect(cache)
     leads(quests)
@@ -596,9 +635,8 @@ def main():
             if q.get("twin"): o["z"] = 1  # the same quest stands there with its German page, or a branch without a place
             if q["abort"] is False: o["s"] = 0  # cannot be skipped
         small.append(o)
-    target = ROOT / "js/web/questguide/data/quests.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text('{"source":' + json.dumps(SOURCE) + ',"date":"' + today + '","quests":[\n' + ",\n".join(json.dumps(o, ensure_ascii=False, separators=(",", ":")) for o in small) + "\n]}\n", "utf-8")
+    # an imported event stays until the next import
+    write_small(target, today, small, old.get("events", []))
     print(len(quests), "quests,", collections.Counter(q["kind"] for q in quests))
 
 

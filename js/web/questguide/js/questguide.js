@@ -31,6 +31,10 @@ let QuestGuide = {
 	Names: {},
 	// other quests that are offered right now
 	Others: [],
+	// quests of a running event, from the game
+	Events: [],
+	// quests of the collection that lead to a name: { name: [quests] }
+	Before: {},
 	Opened: {},
 	Products: null,
 	SeenNow: null,
@@ -39,9 +43,10 @@ let QuestGuide = {
 	/**
 	 * quests: { id: { title, era, next: [ids seen after it, latest first], miss, hit, dia } }, old: tries of past ages,
 	 * samples: raw rewards per state, to check the assumptions above with real data.
+	 * events: event quests as the game sent them, eventAt: { wiki page of the event: number of the current quest }.
 	 */
 	Load: () => {
-		if (!QuestGuide.Data) QuestGuide.Data = Object.assign({ quests: {}, old: { miss: 0, hit: 0 }, samples: {}, others: {} }, JSON.parse(FH.Storage.getItem(QuestGuide.StorageKey) || '{}'));
+		if (!QuestGuide.Data) QuestGuide.Data = Object.assign({ quests: {}, old: { miss: 0, hit: 0 }, samples: {}, others: {}, events: {}, eventAt: {} }, JSON.parse(FH.Storage.getItem(QuestGuide.StorageKey) || '{}'));
 		return QuestGuide.Data;
 	},
 
@@ -214,10 +219,13 @@ let QuestGuide = {
 		if (QuestGuide.Wiki) return;
 		QuestGuide.Wiki = { quests: [] };
 		QuestGuide.Wiki = await fetch(FH.extUrl + 'js/web/questguide/data/quests.json').then(r => r.json()).catch(() => ({ quests: [], failed: true }));
-		for (let quest of QuestGuide.Wiki.quests) {
+		QuestGuide.Wiki.quests.forEach((quest, i) => {
+			// place in the collection: side quests stand in the order of their links
+			quest.o = i;
 			(QuestGuide.Names[quest.n] ||= []).push(quest);
+			for (let name of quest.x || []) (QuestGuide.Before[name] ||= []).push(quest);
 			for (let title of quest.t) (QuestGuide.Titles[QuestGuide.Plain(title)] ||= []).push(quest);
-		}
+		});
 		QuestGuide.MarkTwins();
 		Recurring.RefreshGui();
 	},
@@ -277,14 +285,24 @@ let QuestGuide = {
 	SeeOthers: (list) => {
 		if (!Array.isArray(list)) return;
 		let data = QuestGuide.Load(),
-			skip = /event|season|rival|challenge|daily|outpost|settlement|milestone/i;
+			skip = /event|season|rival|challenge|daily|outpost|settlement|milestone/i,
+			key = q => [q.type, q.category, q.questGiver?.id].join(' '),
+			named = list.filter(q => !QuestGuide.IsRecurring(q) && (q.title || q.windowTitle));
 		QuestGuide.SeenNow = null;
-		QuestGuide.Others = list.filter(q => !QuestGuide.IsRecurring(q) && (q.title || q.windowTitle) && !skip.test([q.type, q.category, q.questGiver?.id].join(' ')));
+		QuestGuide.Others = named.filter(q => !skip.test(key(q)));
+		// quests of a running event, not their rival and daily challenges
+		QuestGuide.Events = named.filter(q => /event/i.test(key(q)) && !/rival|challenge/i.test(key(q)));
 		for (let quest of QuestGuide.Others) {
 			data.others[quest.id] ||= { title: quest.title || quest.windowTitle, type: [quest.type, quest.category].filter(Boolean).join('/'), era: FH.CurrentEraID, first: QuestGuide.Raw(quest) };
 		}
+		// kept raw to learn how the game names and counts event quests
+		for (let quest of QuestGuide.Events) {
+			data.events[quest.id] ||= { title: quest.title || quest.windowTitle, type: key(quest), at: Date.now(), task: QuestGuide.LiveTask(quest), first: QuestGuide.Raw(quest) };
+		}
 		let ids = Object.keys(data.others);
 		for (let id of ids.filter(id => !data.others[id].end).slice(0, Math.max(0, ids.length - 1500))) delete data.others[id];
+		ids = Object.keys(data.events);
+		for (let id of ids.slice(0, Math.max(0, ids.length - 300))) delete data.events[id];
 		QuestGuide.Save();
 	},
 
@@ -296,9 +314,13 @@ let QuestGuide = {
 	 * A side, main or bonus quest was collected or aborted by the player.
 	 */
 	End: (id, end) => {
-		let quest = (FH.Main.Quests || []).find(q => q.id === id),
-			entry = QuestGuide.Load().others[id];
+		let data = QuestGuide.Load(),
+			quest = (FH.Main.Quests || []).find(q => q.id === id),
+			entry = data.others[id] || data.events[id];
 		if (!entry || !quest || (end === 'done' && quest.state !== 'collectReward')) return;
+		// the next event quest follows the collected one
+		let event = data.events[id] && entry.end !== 'done' && QuestGuide.Event();
+		if (event && end === 'done' && data.eventAt[event.page]) data.eventAt[event.page]++;
 		entry.end = end;
 		QuestGuide.SeenNow = null;
 		if (end === 'done') entry.last = QuestGuide.Raw(quest);
@@ -449,6 +471,11 @@ let QuestGuide = {
 	},
 
 
+	// rewards in words, as they are
+	Said: (rewards) => rewards.map(c => c.kind === 'dice' ? '🎲' : c.kind === 'secret' ? '🔒?' : (c.hidden ? '🔒 ' : '') + FH.HTML.Format(c.amount) + ' '
+		+ (c.kind === 'dia' ? '💎' : c.kind === 'other' ? FH.HTML.escapeHtml(c.name) : FH.t('Boxes.QuestGuide.Chip_' + c.kind))).join(' & ') || '?',
+
+
 	WikiRow: (q, note) => {
 		let esc = FH.HTML.escapeHtml;
 		return QuestGuide.Row(q.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(q.w)), QuestGuide.Later(q)), q.a, (note || '') + ' ' + QuestGuide.Number(q) + (q.c ? ' ⚠️' : ''), `<b>${esc(q.n)}</b><br>${esc(q.a || '')}<br>➜ ${QuestGuide.Words(q)}${q.c ? '<br>⚠️ ' + FH.t('Boxes.QuestGuide.Check') : ''}`);
@@ -458,10 +485,60 @@ let QuestGuide = {
 	/**
 	 * Cell of the overview: reward and short task, everything else in the tooltip.
 	 */
-	Cell: (name, chips, task, info, now, q) => {
-		let esc = FH.HTML.escapeHtml;
-		return `<div class="qg-cell${now ? ' qg-now' : ''}" title="${QuestGuide.Tip(`<b>${esc(name)}</b>${task ? '<br>' + esc(task) : ''}${info ? '<br>' + info : ''}`)}"><span class="qg-chips">${chips}<u>${QuestGuide.Number(q)}</u></span><span class="qg-task">${esc(QuestGuide.Brief(task) || name)}</span></div>`;
+	Cell: (name, chips, task, info, now, q, prepare = task) => {
+		let esc = FH.HTML.escapeHtml,
+			needs = QuestGuide.Needs(prepare);
+		return `<div class="qg-cell${now ? ' qg-now' : ''}" title="${QuestGuide.Tip(`<b>${esc(name)}</b>${task ? '<br>' + esc(QuestGuide.Brief(task)) : ''}${info ? '<br>' + info : ''}${needs.tip}`)}"><span class="qg-chips">${chips}</span><span class="qg-task">${esc(QuestGuide.Brief(task) || name)}</span><u>${QuestGuide.Number(q)}</u></div>`;
 	},
+
+
+	/**
+	 * What can be prepared, as short badges in the cell ("🔨4× 1h", "🧺10K📦", "👍5"), the full text in the tooltip.
+	 */
+	Needs: (task, types = ['make', 'gather', 'aid']) => {
+		let esc = FH.HTML.escapeHtml,
+			t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
+			needs = QuestGuide.Prepare(task).filter(n => types.includes(n.type));
+		if (!needs.length) return { html: '', tip: '' };
+		let k = x => x.replace(/^(\d+(?:[.,]\d+)?)([KM])\/(.*)\2$/, '$1/$3$2'),
+			badge = n => {
+				let text = n.text,
+					progress = (text.match(/(\S+)\/(\S+)\s*$/) || []).slice(1).join('/');
+				if (n.type === 'aid') return '👍' + (progress ? k(progress) : (text.match(/\d+/) || [''])[0]);
+				if (n.type === 'gather') {
+					// "30000 Münzen einsammeln 22K/30K" -> "🪙22/30K"
+					let icon = /m(ü|u)nze|coins?/i.test(text) ? '🪙' : /vorr(ä|a)te|supplies/i.test(text) ? '📦' : /g(ü|u)ter|goods/i.test(text) ? '⚒' : '',
+						amount = text.replace(/\S+\/\S+\s*$/, '').match(/\d{1,3}(?:[.,]\d{3})+|\d+/);
+					return '🧺' + icon + (progress ? k(progress) : amount ? QuestGuide.Num(Number(amount[0].replace(/\D/g, ''))) : icon ? '' : QuestGuide.Brief(QuestGuide.Short(text)).split(/[,(]/)[0].slice(0, 10));
+				}
+				// production: count, short product name, duration: "🔨4× Bier 24h"
+				let unit = /(\d+)\s*-?\s*(minuten|minutes?|min|stunden|stunde|hours?|h|tage?|days?|d)\b/i,
+					size = text.match(unit),
+					time = QuestGuide.Duration(text) || (size ? size[1] + { m: 'min', s: 'h', h: 'h', t: 'd', d: 'd' }[size[2][0].toLowerCase()] : ''),
+					rest = QuestGuide.Short(text).replace(/\([^)]*\)/g, ' ').replace(/\S+\/\S+\s*$/, '').replace(new RegExp(unit.source, 'gi'), ' '),
+					count = (rest.match(/(\d+)\s*(?:×|x\b|mal\b|times?\b)/i) || rest.match(/\b(\d+)\b/) || [])[1],
+					words = rest.replace(/\d+\s*(?:×|x\b|mal\b|times?\b)?/gi, ' ')
+						.replace(/\b(?:many|some|an?|the|of|barrels?|in|einer?|einen?|produzier\w*|produce|fertig\w*|finish|abschlie\w*|production|produktion\w*|building|produktionsstätten?|herstellen|-)\b/gi, ' ')
+						.split(/\s+/).filter(w => w.length > 2 && !/produkt|production|^-/i.test(w)),
+					product = (words.pop() || '').replace(/^\p{Ll}/u, c => c.toUpperCase()).slice(0, 10);
+				return '🔨' + [count && count + '×', product, time].filter(Boolean).join(' ');
+			};
+		return {
+			html: `<span class="qg-needs">${needs.map(n => `<i class="qg-${n.type}">${esc(badge(n))}</i>`).join('')}</span>`,
+			tip: `<br>${t('Prepare')}: ${needs.map(n => esc(badge(n))).join(' · ')}`
+		};
+	},
+
+
+	/**
+	 * Kind of task as symbols, for the short list of diamonds.
+	 */
+	TaskIcons: (task) => [
+		['⚔', /erober|besitz bringen|besieg|kampf|kämpf|schlacht|armee|defeat|conquer|battle|fight|\bwin\b|army/i], ['🤝', /verhandl|negotiat/i],
+		['🔭', /auskundschaft|scout/i], ['🕵', /infiltr/i], ['🧪', /erforsch|research|technolog/i], ['🪖', /rekrut|recruit|einheit|\bunits?\b/i],
+		['🏗', /\bbau|errichte|build|construct/i], ['🔨', /produzier|produktion|produce|production/i], ['👍', /motivi|polier|\baid\b|motivat|polish/i],
+		['🪙', /münze|coins?\b/i], ['📦', /vorräte|supplies/i], ['⚒', /güter|goods/i], ['FP', /forge|\bFP\b/i]
+	].filter(([, test]) => test.test(task || '')).map(([icon]) => icon).slice(0, 3).join(''),
 
 
 	LiveTask: (quest) => (quest.successConditions || []).filter(c => !c.maxProgress || (c.currentProgress || 0) < c.maxProgress)
@@ -476,8 +553,11 @@ let QuestGuide = {
 			chips = QuestGuide.FromGame(quest);
 		// fixed diamonds the game covers and the reward text did not show
 		if (row.result === 'fixed' && !chips.some(c => c.kind === 'dia')) chips.unshift({ kind: 'dia', amount: row.amount, hidden: true });
-		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(chips, row.later) + (row.check ? '⚠️' : ''), QuestGuide.LiveTask(quest),
-			text + (row.wiki ? ' · ' + t('FromWiki', { year: row.year || '?' }) : '') + (row.check ? ' · ' + t('Check') : ''), true, QuestGuide.Resolve(quest));
+		let live = QuestGuide.LiveTask(quest);
+		// the joke texts of the jester only make sense in the wiki entry
+		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(chips, row.later) + (row.check ? '⚠️' : ''), live,
+			text + (row.wiki ? ' · ' + t('FromWiki', { year: row.year || '?' }) : '') + (row.check ? ' · ' + t('Check') : ''), true, QuestGuide.Resolve(quest),
+			QuestGuide.Prepare(live).length ? live : quest.successConditions ? '' : QuestGuide.Find(quest)[0]?.a);
 	},
 
 
@@ -486,38 +566,89 @@ let QuestGuide = {
 
 
 	/**
-	 * Overview without scrolling: one column per kind, the offered quest on top. Below the next five main and bonus
-	 * quests. The order of side quests cannot be foreseen, so only the possible ones stand there, diamonds first.
+	 * Overview without scrolling: main, side and a third column for event and bonus quests that only takes space while
+	 * one of them is offered. The offered quest on top, below the next five. Quests with diamonds stand at the bottom.
 	 */
 	BuildOthers: () => {
 		let t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
 			offered = { story: [], side: [], bonus: [] },
 			next = {},
+			event = QuestGuide.Event(),
 			h = [];
 		QuestGuide.SeenNow = null;
 		for (let quest of QuestGuide.Others) offered[QuestGuide.Kind(quest) || 'side'].push(quest);
 		next.story = QuestGuide.Next('story', 50);
 		next.side = QuestGuide.Possible();
-		if (offered.bonus.length) next.bonus = QuestGuide.Next('bonus', 50);
+		next.event = QuestGuide.EventNext(50).concat(offered.bonus.length ? QuestGuide.Next('bonus', 50) : []);
+		let live = {
+			story: offered.story.map(QuestGuide.LiveCell),
+			side: offered.side.map(QuestGuide.LiveCell),
+			event: QuestGuide.Events.map(QuestGuide.EventCell).concat(offered.bonus.map(QuestGuide.LiveCell))
+		};
 
 		h.push('<section class="qg-others">');
 		if (QuestGuide.Wiki.failed) h.push(`<p>${t('NoData')}</p>`);
+		// two rows of the same columns: the quests, below a line the lookahead
+		let ahead = [];
 		h.push('<div class="qg-columns">');
 		for (let kind in next) {
-			let { line, position } = QuestGuide.Line(kind),
+			if (kind === 'event' && !live.event.length) continue;
+			// the third column: event quests, else bonus quests
+			let shown = kind === 'event' && !QuestGuide.Events.length ? 'bonus' : kind,
+				{ line, position } = QuestGuide.Line(shown),
 				last = line[position],
-				count = kind === 'side' ? (next.side.length ? ' · ' + t('Possible', { count: next.side.length }) : '')
+				at = event && QuestGuide.Load().eventAt[event.page],
+				count = shown === 'side' ? (next.side.length ? ' · ' + t('Possible', { count: next.side.length }) : '')
+					: shown === 'event' ? (at ? ` ${at}/${event.quests.length}` : '')
 					: last ? ` ${last.i}/${Math.max(...line.filter(q => q.e[0] === last.e[0]).map(q => q.i))}` : '',
-				info = t(kind === 'side' ? 'SideDesc' : last ? 'NextDesc' : 'NextUnknown') + '<br>' + t('Symbols') + '<br><br>' + t('OthersDesc', { date: QuestGuide.Wiki.date || '?' });
-			h.push(`<div><h4 title="${QuestGuide.Tip(info)}">${t('Next_' + kind)}${count}</h4>`);
-			h.push(offered[kind].map(QuestGuide.LiveCell).join('') || `<div class="qg-cell qg-now"><span class="qg-task">–</span></div>`);
+				desc = shown === 'side' ? 'SideDesc' : shown === 'event' ? (event ? 'EventDesc' : 'EventNone') : last ? 'NextDesc' : 'NextUnknown',
+				info = t(desc, { page: event?.page || '', date: event?.date || '?' }) + '<br>' + t('Symbols') + '<br><br>' + t('OthersDesc', { date: QuestGuide.Wiki.date || '?' });
+			h.push(`<div><h4 title="${QuestGuide.Tip(info)}">${t('Next_' + shown)}${count}</h4>`);
+			h.push(live[kind].join('') || `<div class="qg-cell qg-now"><span class="qg-task">–</span></div>`);
+			if (kind === 'event' && event) h.push(`<label class="qg-eventnr" title="${QuestGuide.Tip(t('EventNrDesc'))}">${t('EventNr')} <input type="number" min="1" max="${event.quests.length}" value="${at || ''}"></label>`);
 			for (let { quest } of next[kind].slice(0, 5)) {
-				h.push(QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(quest.w)), QuestGuide.Later(quest)) + (quest.c ? '⚠️' : ''), quest.a, '➜ ' + QuestGuide.Words(quest), false, quest));
+				h.push(quest.event ? QuestGuide.EventWikiCell(quest)
+					: QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(quest.w)), QuestGuide.Later(quest)) + (quest.c ? '⚠️' : ''), quest.a, '➜ ' + QuestGuide.Words(quest), false, quest));
 			}
 			h.push('</div>');
+			ahead.push(QuestGuide.BuildAhead(kind, kind === 'story' ? offered.story : kind === 'side' ? offered.side : [...QuestGuide.Events, ...offered.bonus], next[kind]));
 		}
-		h.push('</div>' + QuestGuide.BuildPrepare(next) + QuestGuide.BuildList() + '</section>');
+		if (!live.event.length) delete next.event;
+		h.push('</div>');
+		if (ahead.some(Boolean)) h.push(`<div class="qg-columns qg-ahead-columns">${ahead.map(a => `<div>${a}</div>`).join('')}</div>`);
+		h.push(QuestGuide.BuildGems(next, offered) + QuestGuide.BuildList() + '</section>');
 		return h.join('');
+	},
+
+
+	/**
+	 * Event quests from the wiki, imported by hand with dev/quest-data.py --event. Only while the game offers event
+	 * quests, the last import counts.
+	 */
+	Event: () => QuestGuide.Events.length && QuestGuide.Wiki?.events?.length ? QuestGuide.Wiki.events[QuestGuide.Wiki.events.length - 1] : null,
+
+
+	/**
+	 * The next event quests after the current one. Its number is entered by the player and counts on with every
+	 * collected event quest; unknown = none, the wiki cannot tell where the player is.
+	 */
+	EventNext: (max) => {
+		let event = QuestGuide.Event(),
+			at = event && QuestGuide.Load().eventAt[event.page];
+		if (!at) return [];
+		return event.quests.filter(q => q.i > at).sort((a, b) => a.i - b.i).slice(0, max)
+			.map((q, i) => ({ quest: { ...q, n: q.g || '#' + q.i, event: true }, steps: i + 1 }));
+	},
+
+
+	// event currencies get no boost of the Château
+	EventWikiCell: (q) => QuestGuide.Cell(q.n, QuestGuide.Chips(QuestGuide.FromWiki(q.w)), q.a, '➜ ' + FH.HTML.escapeHtml(q.w || '?'), false, q),
+
+
+	EventCell: (quest) => {
+		let event = QuestGuide.Event(),
+			at = event && QuestGuide.Load().eventAt[event.page];
+		return QuestGuide.Cell(quest.title || quest.windowTitle, QuestGuide.Chips(QuestGuide.FromGame(quest)), QuestGuide.LiveTask(quest), FH.t('Boxes.QuestGuide.Kind_event'), true, at ? { i: at } : null);
 	},
 
 
@@ -540,6 +671,8 @@ let QuestGuide = {
 	 */
 	Short: (text) => {
 		let words = { ein: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwölf: 12, fünfzehn: 15, zwanzig: 20 };
+		// event quests: "In a production building, finish a 15-minute production some times"
+		text = text.replace(/^In (?:a production building|einer Produktionsstätte),?\s*/i, '').replace(/^finish (?:an? )?(.+?) production (\S+) times?\b/i, '$2× $1');
 		return text.replace(/^(\p{L}+)mal\s+/iu, (all, word) => words[word.toLowerCase()] ? words[word.toLowerCase()] + '× ' : all)
 			.replace(/^(\d+)[- ]?mal\s+/i, '$1× ')
 			.replace(/^(.*?)\s*\bproduce\s+(.*?)\s+(\d+) times?\b/i, '$3× $2 ($1)').replace(/ \(\)/, '')
@@ -574,40 +707,102 @@ let QuestGuide = {
 	},
 
 
+	// lookahead per column: off, only what can be produced or left uncollected in advance, or everything
+	AheadModes: { off: [], make: ['make', 'gather'], all: ['make', 'gather', 'aid'] },
+
+
+	Ahead: () => Object.assign({ story: 'make', side: 'make', event: 'all' }, QuestGuide.Load().ahead),
+
+
 	/**
-	 * Productions and aids within the offered, the next 50 main and the possible side quests (time open, so last).
+	 * Lookahead below the next quests of a column: the offered and the next 50 quests that need something prepared, one
+	 * line each with distance, ❗ cannot be aborted / ⏭ can go, and the badges. Everything else in the tooltip.
 	 */
-	BuildPrepare: (next) => {
+	BuildAhead: (column, live, next) => {
+		let esc = FH.HTML.escapeHtml,
+			t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
+			types = QuestGuide.AheadModes[QuestGuide.Ahead()[column]] || [],
+			rows = [],
+			add = (steps, kind, title, task, words, q, keep) => {
+				let needs = QuestGuide.Needs(task, types);
+				if (!needs.html) return;
+				let skip = kind === 'event' ? '' : kind === 'story' || q?.s === 0 ? 'must' : keep ? 'keep' : 'skip',
+					when = steps === null ? t('InAge') : steps ? t('In', { steps: steps }) : t('InNow');
+				rows.push(`<div class="qg-ahead-row" title="${QuestGuide.Tip(`<b>${esc(title)}</b> · ${t('Kind_' + kind)} ${QuestGuide.Number(q)} · ${when}<br>${esc(QuestGuide.Brief(task))}${needs.tip}`)}"><b>${steps === null ? (q?.i ? '#' + q.i : '?') : steps ? '+' + steps : '▶'}</b><b>${{ must: '❗', keep: '', skip: '⏭', '': '' }[skip]}</b>${needs.html}</div>`);
+			};
+		if (!types.length) return '';
+		let event = QuestGuide.Event(),
+			at = event && QuestGuide.Load().eventAt[event.page];
+		for (let quest of live) {
+			let kind = QuestGuide.Events.includes(quest) ? 'event' : QuestGuide.Kind(quest) || 'side',
+				task = QuestGuide.LiveTask(quest),
+				rewards = QuestGuide.FromGame(quest);
+			// the joke texts of the jester only make sense in the wiki entry
+			if (!QuestGuide.Prepare(task).length && !quest.successConditions) task = QuestGuide.Find(quest)[0]?.a;
+			add(0, kind, quest.title || quest.windowTitle, task, QuestGuide.Said(rewards), kind === 'event' ? (at ? { i: at } : null) : QuestGuide.Resolve(quest), kind !== 'event' && QuestGuide.Judge(quest).result !== 'none');
+		}
+		for (let { quest: q, steps } of next) {
+			if (q.event) add(steps, 'event', q.n, q.a, esc(q.w || '?'), q, true);
+			else add(steps, q.k, q.n, q.a, QuestGuide.Words(q), q, q.d !== undefined || QuestGuide.Later(q).length || q.r || q.u);
+		}
+		return `<div class="qg-ahead"><h5 title="${QuestGuide.Tip(t('AheadDesc'))}">${t('Ahead', { count: rows.length })}</h5>${rows.join('') || `<i>${t('PrepareNone')}</i>`}</div>`;
+	},
+
+
+	/**
+	 * Settings of the box: lookahead per column.
+	 */
+	Settings: () => {
+		let t = key => FH.t('Boxes.QuestGuide.' + key),
+			ahead = QuestGuide.Ahead(),
+			h = [`<div class="qg-settings"><b>${t('AheadSetting')}</b>`];
+		for (let column of ['story', 'side', 'event']) {
+			h.push(`<label>${t('Next_' + column)} <select data-column="${column}">${Object.keys(QuestGuide.AheadModes).map(mode => `<option value="${mode}"${ahead[column] === mode ? ' selected' : ''}>${t('Ahead_' + mode)}</option>`).join('')}</select></label>`);
+		}
+		h.push('</div>');
+		$('#RecurringQuestsBoxSettingsBox').append(h.join('')).find('.qg-settings select').on('change', function () {
+			let data = QuestGuide.Load();
+			data.ahead = Object.assign(QuestGuide.Ahead(), { [this.dataset.column]: this.value });
+			QuestGuide.Save();
+			QuestGuide.ShowOthers();
+			QuestGuide.Tooltips();
+		});
+	},
+
+
+	/**
+	 * Quests with diamonds and when they come: offered ones, the next main, bonus and event quests, then the possible
+	 * side quests, whose time cannot be foreseen. Kept apart, so the side column shows the side quests in their order.
+	 */
+	BuildGems: (next, offered) => {
 		let esc = FH.HTML.escapeHtml,
 			t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
 			list = [],
-			add = (steps, kind, title, task, chips, q, keep) => {
-				let needs = QuestGuide.Prepare(task);
-				if (needs.length) list.push({ steps: steps, kind: kind, title: title, needs: needs, chips: chips, q: q, skip: kind === 'story' || q?.s === 0 ? 'must' : keep ? 'keep' : 'skip' });
-			};
-
-		for (let quest of QuestGuide.Others) {
-			let wiki = QuestGuide.Find(quest)[0],
-				live = QuestGuide.LiveTask(quest);
-			// the joke texts of the jester only make sense in the wiki entry
-			add(0, QuestGuide.Kind(quest) || 'side', quest.title || quest.windowTitle, QuestGuide.Prepare(live).length ? live : quest.successConditions ? '' : wiki?.a, QuestGuide.Chips(QuestGuide.FromGame(quest)), QuestGuide.Resolve(quest), QuestGuide.Judge(quest).result !== 'none');
+			// only the diamonds stand in the row, the whole reward in the tooltip
+			add = (steps, kind, title, task, rewards, later, q) => list.push({ steps: steps, kind: kind, title: title, task: task, q: q, chips: QuestGuide.Chips(rewards.filter(c => c.kind === 'dia'), later), words: QuestGuide.Said(rewards) });
+		for (let quest of [...offered.story, ...offered.side, ...offered.bonus]) {
+			let judge = QuestGuide.Judge(quest),
+				rewards = QuestGuide.FromGame(quest);
+			if (judge.result === 'fixed' && !rewards.some(c => c.kind === 'dia')) rewards.unshift({ kind: 'dia', amount: judge.amount, hidden: true });
+			if (['fixed', 'lead'].includes(judge.result)) add(0, QuestGuide.Kind(quest) || 'side', quest.title || quest.windowTitle, QuestGuide.LiveTask(quest), rewards, judge.later, QuestGuide.Resolve(quest));
 		}
-		for (let kind in next) for (let n of next[kind]) add(n.steps, kind, n.quest.n, n.quest.a, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(n.quest.w)), QuestGuide.Later(n.quest)), n.quest, n.quest.d !== undefined || QuestGuide.Later(n.quest).length || n.quest.r || n.quest.u);
+		for (let quest of next.event ? QuestGuide.Events : []) {
+			let rewards = QuestGuide.FromGame(quest);
+			if (rewards.some(c => c.kind === 'dia')) add(0, 'event', quest.title || quest.windowTitle, QuestGuide.LiveTask(quest), rewards, [], null);
+		}
+		for (let group in next) for (let n of next[group]) {
+			let q = n.quest,
+				gem = q.event ? /diamant|diamond/i.test(q.w || '') : q.d !== undefined || QuestGuide.Later(q).length;
+			if (gem) add(n.steps, q.event ? 'event' : q.k, q.n, q.a, q.event ? QuestGuide.FromWiki(q.w) : QuestGuide.Boosted(QuestGuide.FromWiki(q.w)), q.event ? [] : QuestGuide.Later(q), q);
+		}
 		list.sort((a, b) => (a.steps ?? 999) - (b.steps ?? 999));
-
-		let rows = list.map(row => {
-			let needs = row.needs.map(n => {
-				let time = n.type === 'make' ? QuestGuide.Duration(n.text) : '';
-				return `<span class="qg-${n.type}">${{ make: '🔨', gather: '🧺', aid: '👍' }[n.type]}${esc(QuestGuide.Brief(n.type === 'aid' ? n.text : QuestGuide.Short(n.text)))}${time ? ` <b>${time}</b>` : ''}</span>`;
-			}).join(' ');
-			let number = QuestGuide.Number(row.q),
-				when = row.steps === null ? t('InAge') : row.steps ? t('In', { steps: row.steps }) : t('InNow');
-			return `<tr title="${QuestGuide.Tip(`<b>${esc(row.title)}</b> · ${t('Kind_' + row.kind)} ${number} · ${when} · ${t('Skip_' + row.skip)}<br>${row.needs.map(n => esc(n.text)).join('<br>')}`)}"><td>${row.steps === null ? '?' : row.steps ? '+' + row.steps : '▶'}</td><td>${t('Short_' + row.kind)}</td><td>${{ must: '❗', keep: '', skip: '⏭' }[row.skip]}</td><td>${needs}</td><td><span class="qg-chips">${row.chips}</span></td></tr>`;
-		});
-		let table = part => `<table class="qg-prepare">${part.join('')}</table>`;
-		return `<h4 class="qg-head" title="${QuestGuide.Tip(t('PrepareDesc'))}">${t('Prepare')}</h4>`
-			+ (rows.length ? table(rows.slice(0, 6)) : `<p>${t('PrepareNone')}</p>`)
-			+ (rows.length > 6 ? `<details data-key="prepare"><summary>${t('More', { count: rows.length - 6 })}</summary>${table(rows.slice(6))}</details>` : '');
+		if (!list.length) return '';
+		let row = g => {
+				let when = g.steps === null ? t('InAge') : g.steps ? t('In', { steps: g.steps }) : t('InNow');
+				return `<div class="qg-gem" title="${QuestGuide.Tip(`<b>${esc(g.title)}</b> · ${t('Kind_' + g.kind)} ${QuestGuide.Number(g.q)} · ${when}${g.task ? '<br>' + esc(g.task) : ''}<br>➜ ${g.words}`)}"><b>${g.steps === null ? (g.q?.i ? '#' + g.q.i : '?') : g.steps ? '+' + g.steps : '▶'}</b><b>${t('Short_' + g.kind)}</b><span class="qg-chips">${g.chips}</span><span>${QuestGuide.TaskIcons(g.task)} ${esc(QuestGuide.Brief(g.task) || g.title)}</span></div>`;
+			};
+		return `<h4 class="qg-head" title="${QuestGuide.Tip(t('GemsDesc'))}">${t('Gems', { count: list.length })}</h4>${list.slice(0, 3).map(row).join('')}`
+			+ (list.length > 3 ? `<details data-key="gems"><summary>${t('More', { count: list.length - 3 })}</summary>${list.slice(3).map(row).join('')}</details>` : '');
 	},
 
 
@@ -663,14 +858,24 @@ let QuestGuide = {
 
 
 	/**
-	 * Side quests of the current age that were not seen yet: diamonds, series with diamonds, dice, the rest. They can be
-	 * locked or over as well, so they have no number.
+	 * Side quests of the current age that were not seen yet, in the order of the links between their pages. Quests that
+	 * lead to a seen one are probably over and come last. They can be locked or over as well, so they have no number.
 	 */
 	Possible: () => {
-		let seen = QuestGuide.Seen();
+		let seen = QuestGuide.Seen(),
+			past = new Set(),
+			names = [...seen.keys()].map(q => q.n);
+		while (names.length) {
+			for (let q of QuestGuide.Before[names.pop()] || []) {
+				if (past.has(q)) continue;
+				past.add(q);
+				names.push(q.n);
+			}
+		}
 		return QuestGuide.Wiki.quests.filter(q => q.k === 'side' && !q.z && q.e.includes(FH.CurrentEraID) && !seen.has(q))
-			.sort((a, b) => QuestGuide.Rank(a) - QuestGuide.Rank(b) || b.e[0] - a.e[0])
-			.map(q => ({ quest: q, steps: null }));
+			.sort((a, b) => past.has(a) - past.has(b) || a.o - b.o)
+			// expected order of the wiki, not certain: a copy, the quest itself has no number
+			.map((q, i) => ({ quest: { ...q, i: i + 1 }, steps: null }));
 	},
 
 
@@ -728,6 +933,16 @@ let QuestGuide = {
 			this.open = !!QuestGuide.Opened[this.dataset.key];
 		}).on('toggle', function () {
 			QuestGuide.Opened[this.dataset.key] = this.open;
+		});
+		$body.find('.qg-eventnr input').on('change', function () {
+			let event = QuestGuide.Event(),
+				at = Math.round(Number(this.value));
+			if (!event) return;
+			if (at > 0) QuestGuide.Load().eventAt[event.page] = Math.min(at, event.quests.length);
+			else delete QuestGuide.Load().eventAt[event.page];
+			QuestGuide.Save();
+			QuestGuide.ShowOthers();
+			QuestGuide.Tooltips();
 		});
 		$body.find('.qg-filter button').on('click', function () {
 			QuestGuide.Load().filter = this.dataset.filter;
@@ -805,7 +1020,12 @@ let QuestGuide = {
 (() => {
 	let original = Recurring.BuildBox,
 		refresh = Recurring.RefreshGui,
-		init = Recurring.init;
+		init = Recurring.init,
+		settings = Recurring.ShowSettingsButton;
+	Recurring.ShowSettingsButton = () => {
+		settings();
+		QuestGuide.Settings();
+	};
 	Recurring.BuildBox = () => {
 		original();
 		QuestGuide.Extend();
