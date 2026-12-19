@@ -146,6 +146,31 @@
 	opacity: 0.8;
 }
 
+#invest-news .news-sort {
+	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
+}
+
+#invest-news .news-sort:hover,
+#invest-news .news-sort.sorted {
+	opacity: 1;
+	text-decoration: underline;
+}
+
+#invest-news .invest-news-head .news-player > span {
+	padding-left: 4px;
+}
+
+#invest-news .invest-news-head .news-place {
+	padding-left: 0;
+	text-align: center;
+}
+
+/* "New": safe ones need no look, slightly pale */
+#InvestmentBody #InvestmentTable.only-changed tbody tr[data-status="safe"],
+#InvestmentBody #InvestmentTable.only-changed tbody tr[data-status="out"] {
+	opacity: 0.6;
+}
+
 #invest-news .news-all {
 	text-align: center;
 	cursor: url('../../../../images/cursor_hover.cur'), auto !important;
@@ -166,8 +191,8 @@
 }
 
 #invest-news .invest-news-list {
-	/* three rows, so the table below stays visible in a small box */
-	max-height: 64px;
+	/* up to seven rows (wish of the user, 19.12.2026), the rest scrolls */
+	max-height: 150px;
 	overflow-x: hidden;
 	overflow-y: auto;
 }
@@ -294,6 +319,9 @@
 }
 #InvestmentBody table tbody td .error{
 	color: #f11616;
+}
+#InvestmentBody table tbody td .out {
+	color: #9a9a9a;
 }
 #InvestmentBody table tbody td .warning{
 	color: var(--text-highlight);

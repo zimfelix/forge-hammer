@@ -36,7 +36,49 @@ Object.assign(Investment, {
 	/**
 	 * safe = own FP >= rest FP: only players who already have FP in the building might still pass.
 	 */
-	GetStatus: (isSafe) => isSafe ? { key: 'safe', sort: 1, label: 'Boxes.Investment.Status.Safe' } : { key: 'unsafe', sort: 0, label: 'Boxes.Investment.Status.Unsafe' },
+	GetStatus: (isSafe, isOut) => isOut ? { key: 'out', sort: 2, label: 'Boxes.Investment.Status.Out' }
+		: isSafe ? { key: 'safe', sort: 1, label: 'Boxes.Investment.Status.Safe' } : { key: 'unsafe', sort: 0, label: 'Boxes.Investment.Status.Unsafe' },
+
+
+	/**
+	 * out = no place with a reward can bring a profit any more: all five places are held by others and each one is either
+	 * out of reach (own FP + rest FP do not pass its FP, a tie keeps the earlier one) or costs at least its reward.
+	 * Both only get worse until the level is done (FP of the others grow, the rest shrinks), so it stays true.
+	 * Checked when the GB is opened in the game, kept per GB with its level: InvestmentOut { player_entity: level }.
+	 */
+	CheckOut: (gb) => {
+		let entity = gb?.Entity, list = gb?.Rankings, total = entity?.state?.forge_points_for_level_up;
+		if (!entity || !Array.isArray(list) || gb.isPreviousLevel || !total || !entity.player_id || entity.player_id === FH.Player.ID) return;
+
+		let key = entity.player_id + '_' + entity.id,
+			level = Number(entity.level) || 0,
+			own = list.find(r => r.player?.player_id === FH.Player.ID)?.forge_points || 0,
+			reach = own + total - list.reduce((sum, r) => sum + (r.forge_points || 0), 0),
+			boost = typeof Parts !== 'undefined' && typeof Boosts !== 'undefined' ? Number(Parts.GetContributionBoost(gb.Tier)) : NaN,
+			places = list.filter(r => r.rank > 0 && r.reward),
+			// without the own Arc bonus only the reach counts
+			worthless = r => !isNaN(boost) && FH.Main.round((r.reward.strategy_point_amount || 0) * (100 + boost) / 100) <= r.forge_points + 1 - own,
+			isOut = [1, 2, 3, 4, 5].every(n => places.some(r => r.rank === n))
+				&& places.every(r => r.player?.player_id !== FH.Player.ID && r.forge_points > 0 && (reach <= r.forge_points || worthless(r))),
+			out = Investment.GetOut();
+		if (isOut === (out[key] === level)) return;
+		if (isOut) out[key] = level;
+		else delete out[key];
+		FH.Storage.setItem('InvestmentOut', JSON.stringify(out));
+
+		// open table: the row changes right away, back to safe/unsafe only with the next list
+		let $row = $('#InvestmentTable tbody tr[data-key]').filter((i, el) => el.dataset.key === key && Number(el.dataset.level) === level);
+		if (!isOut || !$row.length) return;
+		let status = Investment.GetStatus(false, true),
+			$cell = $row.attr('data-status', status.key).children('td.gbstatus');
+		$cell.attr('data-number', status.sort * 100000 + Number($cell.attr('data-number')) % 100000).html(`<span class="out">${FH.t(status.label)}</span>`);
+		Investment.ShowLook();
+		Investment.ApplyFilter();
+		Investment.RenderCompass();
+	},
+
+
+	GetOut: () => JSON.parse(FH.Storage.getItem('InvestmentOut') || '{}') || {},
 
 
 	/**
@@ -93,6 +135,7 @@ Object.assign(Investment, {
 				${option('all', 'Boxes.Investment.Filter.All')}
 				${option('unsafe', 'Boxes.Investment.Status.Unsafe')}
 				${option('safe', 'Boxes.Investment.Status.Safe')}
+				${option('out', 'Boxes.Investment.Status.Out')}
 				${option('loss', 'Boxes.Investment.Status.Loss')}
 			</select>
 			<select id="invest-filter-mark" title="${FH.t('Boxes.Investment.Filter.MarkAll')}">

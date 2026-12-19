@@ -205,6 +205,9 @@ let Investment = {
 
 		let b = [],
 			h = [];
+		// the game sends the list again after every opened GB: same view = same scroll position
+		let keepScroll = Investment.ShownChanged === Investment.OnlyChanged ? $('#InvestmentBody').scrollTop() || 0 : 0;
+		Investment.ShownChanged = Investment.OnlyChanged;
 		let InvestmentSettings = JSON.parse(FH.Storage.getItem('InvestmentSettings'));
 		let showEntryDate = (InvestmentSettings && InvestmentSettings.showEntryDate !== undefined) ? InvestmentSettings.showEntryDate : 0;
 		let showInvestmentIncreaseDate = (InvestmentSettings && InvestmentSettings.showInvestmentIncreaseDate !== undefined) ? InvestmentSettings.showInvestmentIncreaseDate : 0;
@@ -312,6 +315,7 @@ let Investment = {
 		let positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}');
 		let marks = Investment.GetMarks();
 		let look = Investment.GetLook();
+		let out = Investment.GetOut();
 
 		for (let x = 0; x < data.length; x++) {
 			const contribution = data[x];
@@ -342,7 +346,7 @@ let Investment = {
 			let activity = Investment.GetActivity(player);
 			let isGold = GreatBuildings.IsGoldTier(contribution.city_entity_id, (parseInt(contribution.level)||0)) ? ' gold' : '';
 
-			let status = Investment.GetStatus(isSafe);
+			let status = Investment.GetStatus(isSafe, out[contribution.playerId + '_' + contribution.entity_id] === (Number(contribution['level']) || 0));
 			let markKey = contribution.playerId + '_' + contribution.entity_id;
 			let mark = marks[markKey] || {};
 			let searchBase = FH.HTML.escapeHtml((contribution['playerName'] + ' ' + contribution['gbname']).toLowerCase());
@@ -382,7 +386,7 @@ let Investment = {
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
 			// second key: position in the game's list (page/row), so equal states stay in the in-game order
 			let posIndex = positions[contribution.playerId + '_' + contribution.entity_id];
-			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort * 100000 + (posIndex === undefined ? 9999 : posIndex)}"><span class="${isSafe ? 'success' : 'warning'}">${FH.t(status.label)}</span></td>`);
+			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort * 100000 + (posIndex === undefined ? 9999 : posIndex)}"><span class="${status.key === 'out' ? 'out' : isSafe ? 'success' : 'warning'}">${FH.t(status.label)}</span></td>`);
 			
 			if(showMedals) {
 				h.push(`<td class="is-number text-center gbmedals" data-number="${Medals}"><b class="${isSafe ? 'success' : 'warning'}">${FH.HTML.Format(Medals)}</b></td>`);
@@ -421,6 +425,7 @@ let Investment = {
 			Investment.ShowLook();
 			Investment.ApplyFilter();
 			Investment.RenderCompass();
+			$('#InvestmentBody').scrollTop(keepScroll);
 
 			$('#history-wrapper').off('click.investmark').on('click.investmark', '.invest-mark', function (e) {
 				e.stopPropagation();

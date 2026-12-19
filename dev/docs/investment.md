@@ -2,13 +2,15 @@
 
 ## Contributions: Spalten, Sortierung, Notizen (Wünsche des Nutzers, 19.12.2026)
 
-- **Status** nur sicher / unsicher (`GetStatus`), auch bei Verlust; Verlust = rote Zahl (`data-loss`, Filter „Minus“ zeigt beide).
+- **Status** sicher / unsicher / raus (`GetStatus`), auch bei Verlust; Verlust = rote Zahl (`data-loss`, Filter „Minus“ zeigt beide).
+- **raus** (19.12.2026, `CheckOut` beim Öffnen des LGs): alle 5 Plätze von anderen belegt und jeder davon unerreichbar (eigene FP + Rest-FP ≤ FP des Platzes, Gleichstand behält der Frühere) oder Belohnung inkl. eigenem Arche-Bonus ≤ Kosten (FP des Platzes + 1 − eigene FP). Wird nur schlechter, gilt also sicher bis zur nächsten Stufe (`InvestmentOut` { Schlüssel: Stufe }). Ohne bekannten Arche-Bonus zählt nur die Erreichbarkeit. Wird automatisch abgehakt wie sicher, in „Neu“ blass und ganz unten.
 - **Gewinn** = Belohnung inkl. Arche-Bonus − eigene FP, also ohne weiteres Zutun bei gleichem Platz. **↩** = eigene FP + Gewinn = Belohnung. **×** = Gewinn / Rest-FP; der Gewinn nach eigenem Fertigzahlen steht im Tooltip der Zelle.
 - **% oben** (`CalcFPs`) = Gewinn / Einsatz derselben LGs: Mit „nur sicher“ zählen auch beim Einsatz nur die sicheren (`Counted`). Bis 19.12.2026 stand dort der Einsatz aller LGs, der Wert war dadurch zu klein. **×** bleibt ein Faktor: 1 = Rest-FP genau gedeckt = +0 %.
 - **Sortierköpfe** (`KeepSort`, `SortBy`): absteigend → aufsteigend → neutral (Text: erst aufsteigend), ersetzt hier den Klick des gemeinsamen `tableSorter`. Gewinn: sichere immer zuerst, in beiden Richtungen. Gespeichert in `InvestmentSort`, neutral = kein Eintrag.
 - **Notiz:** höchstens ein Editor offen. Cmd/Strg + Klick auf die Zeile öffnet ihn und zeigt Freunde im Kompass (`FriendsCompass.ShowPlayer`, sonst bleibt der Kompass zu); Pfeil links/rechts wandert durch × und die Farben (× = keine Farbe, die Notiz bleibt; nur der Klick auf × löscht beides), nach dem Tippen bewegen die Pfeile den Cursor und erst Pfeil rechts am Textende führt zurück zu den Farben; Enter speichert. Die Liste der Einzahlungen unter der Zeile ist entfernt (`fphistory` wird weiter gespeichert).
 - **Truhe:** Tooltip mit FP, Medaillen und Blaupausen des eigenen Platzes inkl. Arche-Bonus, alles aus der Antwort des Spiels (`reward`), nichts berechnet.
-- Abgeschlossene LGs: höchstens 3 Zeilen sichtbar, Rest scrollbar, damit die Tabelle darunter sichtbar bleibt (Wunsch des Nutzers, 19.12.2026).
+- Abgeschlossene LGs: bis zu 7 Zeilen sichtbar, Rest scrollbar (Wunsch des Nutzers, 19.12.2026; vorher 3). Standard: neueste Abschlusszeit zuerst; Klick auf # im Kopf sortiert nach Seite/Zeile des anderen LGs (– zuletzt), Klick auf „Fertig“ zurück. Gespeichert in `InvestmentNewsSort`.
+- **„Neu“ abarbeiten** (19.12.2026): unsichere oben, sichere unten, je nach #. Die Reihenfolge wird beim ersten Erscheinen einer Zeile gemerkt (`NewOrder`): Anschauen oder Einzahlen verschiebt nichts, nur sicher werden schiebt nach unten. Neu nach Schließen des Rathauses oder Ausschalten von „Neu“. Sichere Zeilen sind dort leicht blass. Scrollposition bleibt beim Neuaufbau der Tabelle, solange die Ansicht gleich ist.
 - **Hover-Texte** (19.12.2026): höchstens zwei kurze Zeilen, auf einen Blick lesbar. `<br>` nur in Tooltips mit `invest-tooltip`, sonst Punkt.
 - Muss in 807 × 281 px ohne horizontales Scrollen passen; LG-Namen sind dafür auf 9em gekürzt.
 
