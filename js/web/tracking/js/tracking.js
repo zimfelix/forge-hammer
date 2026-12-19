@@ -13,11 +13,21 @@
  *              and the part of each with stakes of 1-10 FP (same names with Small)
  *              and all FP ever spent by part (spOut, spOwn, spResearch, spOther, see fpspent)
  *  - daily:    one row per day with the latest totals (investments, profit, FP, friends)
- * Only copies what the other modules already know, nothing is requested. Goods and units per day are recorded by the
- * stats module; their automatic deletion is switched off here unless the user has chosen a period.
+ *  - own:      own points, won battles and era, one row per half hour (since 19.12.2026)
+ *  - blueprints: every answer of the BlueprintService as it came (since 19.12.2026), evaluated later
+ * Only copies what the other modules already know, nothing is requested. Goods and units per hour and day are recorded by
+ * the stats module (statsTreasurePlayerH/D, all resources); their automatic deletion is switched off here unless the user has chosen a period.
  */
 
 FH.proxy.addHandler('StartupService', 'getData', () => setTimeout(Tracking.Init, 5000));
+
+// blueprints come per great building; the form is not known well yet, so the answer is kept as it came
+FH.proxy.addHandler('BlueprintService', 'all', (data, postData) => {
+	if (!data?.responseData) return;
+	let request = (Array.isArray(postData) ? postData : []).find(p => p?.requestClass === 'BlueprintService' && p.requestMethod === data.requestMethod)?.requestData;
+	Tracking.Blueprints.push({ time: Date.now(), method: data.requestMethod, request: request ?? null, data: data.responseData });
+	if (Tracking.db) Tracking.SyncBlueprints().catch(e => console.warn('[Tracking]', e));
+});
 
 let Tracking = {
 
@@ -26,6 +36,8 @@ let Tracking = {
 	KeepLog: 500,
 	KeepDone: 300,
 	WealthEvery: 30 * 60000,
+	// answers of the BlueprintService not in the database yet
+	Blueprints: [],
 
 
 	Init: async () => {
@@ -48,6 +60,10 @@ let Tracking = {
 		db.version(5).stores({
 			wealth: 'slot'
 		});
+		db.version(6).stores({
+			own: 'slot',
+			blueprints: '[method+time],time'
+		});
 		Tracking.KeepStats();
 		setTimeout(Tracking.Sync, 60000);
 		setInterval(Tracking.Sync, 300000);
@@ -64,7 +80,7 @@ let Tracking = {
 
 	Sync: async () => {
 		if (!Tracking.db) return;
-		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth]) {
+		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth, Tracking.SyncOwn, Tracking.SyncBlueprints]) {
 			try { await part(); }
 			catch (e) { console.warn('[Tracking]', e); }
 		}
@@ -154,6 +170,38 @@ let Tracking = {
 			openSafeFp: open.reduce((s, o) => s + (o.safe ? o.fp : 0), 0),
 			openSafeFpSmall: small.reduce((s, o) => s + (o.safe ? o.fp : 0), 0)
 		}, spent));
+	},
+
+
+	/**
+	 * Own points and won battles, as the game last sent them with a list that has the own city in it (friends, guild,
+	 * neighbours). The row of a half hour keeps its latest state, nothing is recorded while both are unknown.
+	 */
+	SyncOwn: async () => {
+		let self = FH.Players?.Dict?.[FH.Player.ID] || {},
+			compass = typeof FriendsCompass !== 'undefined' ? FriendsCompass.Load() : {},
+			score = self.Score ?? (compass.selfId ? compass.selfScore : undefined),
+			battles = self.WonBattles,
+			now = Date.now();
+		if (typeof score !== 'number' && typeof battles !== 'number') return;
+		await Tracking.db.own.put({
+			slot: Math.floor(now / Tracking.WealthEvery) * Tracking.WealthEvery,
+			time: now,
+			score: typeof score === 'number' ? score : null,
+			battles: typeof battles === 'number' ? battles : null,
+			era: FH.CurrentEra || null
+		});
+	},
+
+
+	SyncBlueprints: async () => {
+		if (!Tracking.Blueprints.length) return;
+		let rows = Tracking.Blueprints.splice(0);
+		try { await Tracking.db.blueprints.bulkPut(rows); }
+		catch (e) {
+			Tracking.Blueprints.unshift(...rows);
+			throw e;
+		}
 	},
 
 
