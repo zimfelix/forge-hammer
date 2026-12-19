@@ -17,6 +17,7 @@ let BoxLayout = {
 
 
 	Init: () => {
+		BoxLayout.Repair();
 		BoxLayout.AddButtons(document);
 
 		new MutationObserver(mutations => {
@@ -104,20 +105,55 @@ let BoxLayout = {
 
 	/**
 	 * Stores the box's current screen position (pixels from top left) and size as its default.
+	 * Always the unfolded size (bug of 19.12.2026: a folded box was stored with its header height only and then could
+	 * not be unfolded any more): folded, the size of the open box is taken from the box itself or its stored size.
 	 */
 	Save: (id) => {
 		let el = document.getElementById(id);
 		if (!el) return;
 
-		let all = BoxLayout.Load();
+		let all = BoxLayout.Load(),
+			size = $(el).hasClass('closed') ? BoxLayout.OpenSize(el, id, all[id]) : { w: Math.round($(el).width()), h: Math.round($(el).height()) };
 		all[id] = {
 			left: el.offsetLeft,
 			top: el.offsetTop,
-			w: Math.round($(el).width()),
-			h: Math.round($(el).height())
+			w: size.w,
+			h: size.h
 		};
 		FH.Storage.setItem(BoxLayout.StorageKey, JSON.stringify(all));
 		BoxLayout.Flash(el);
+	},
+
+
+	/**
+	 * Sizes saved from a folded box (before 19.12.2026): the height of the header only. Taken out, so the box opens with
+	 * its normal size again; the position stays.
+	 */
+	Repair: () => {
+		let all = BoxLayout.Load(), changed = false;
+		for (let id in all) {
+			if (!(all[id].h < BoxLayout.MinHeight)) continue;
+			delete all[id].h;
+			changed = true;
+			let size = (FH.Storage.getItem(id + 'Size') || '').split('|');
+			if (size.length === 2 && Number(size[1]) < BoxLayout.MinHeight) FH.Storage.removeItem(id + 'Size');
+		}
+		if (changed) FH.Storage.setItem(BoxLayout.StorageKey, JSON.stringify(all));
+	},
+
+
+	// lower than this is the header of a folded box, never a size to open with
+	MinHeight: 60,
+
+
+	/**
+	 * Size of a folded box when open: its own height in the style, else the size the box stores, else the old default.
+	 */
+	OpenSize: (el, id, old) => {
+		let stored = (FH.Storage.getItem(id + 'Size') || '').split('|').map(Number),
+			w = parseFloat(el.style.width) || stored[0] || old?.w || Math.round($(el).width()),
+			h = [parseFloat(el.style.height), stored[1], old?.h].find(v => v >= BoxLayout.MinHeight);
+		return { w: Math.round(w), h: h ? Math.round(h) : undefined };
 	},
 
 
@@ -131,10 +167,14 @@ let BoxLayout = {
 		if (!el || !d) return;
 
 		// keep it on screen if the window is smaller now
+		// a height saved folded (before 19.12.2026, or none known) keeps the current height
 		let w = Math.min(d.w, window.innerWidth),
-			h = Math.min(d.h, window.innerHeight - 10);
-		if (!$(el).hasClass('closed')) $(el).width(w).height(h);
-		FH.Storage.setItem(id + 'Size', w + '|' + h);
+			h = d.h >= BoxLayout.MinHeight ? Math.min(d.h, window.innerHeight - 10) : BoxLayout.OpenSize(el, id).h;
+		if (h) {
+			if (!$(el).hasClass('closed')) $(el).width(w).height(h);
+			FH.Storage.setItem(id + 'Size', w + '|' + h);
+		}
+		else if (!$(el).hasClass('closed')) $(el).width(w);
 
 		let left = Math.min(Math.max(d.left, 0), Math.max(window.innerWidth - $(el).outerWidth(), 0)),
 			top = Math.min(Math.max(d.top, 0), Math.max(window.innerHeight - 60, 0));
