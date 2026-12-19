@@ -1,6 +1,6 @@
 # Turning Forge of Empires into a Hedge Fund Simulator
 
-v1 · 19 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v1.zip) · [Install in 1 minute](#installation) · Made for one world only so far
+v1 · 19 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v1.zip) · [Install in 1 minute](#installation) 
 
 ## Friends compass: the heart of it all
 
