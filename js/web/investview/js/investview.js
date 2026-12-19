@@ -248,6 +248,8 @@ Object.assign(Investment, {
 		FH.Storage.removeItem('InvestmentFilter');
 		FH.Storage.removeItem('InvestmentSort');
 		Investment.OnlyChanged = false;
+		// the next list decides again whether "New" starts on (ShowLook)
+		Investment.LookPending = true;
 		$('#invest-look').removeClass('btn-active');
 		$('#invest-filter-status, #invest-filter-mark').val('all');
 		$('#invest-filter input').val('');
@@ -545,7 +547,7 @@ $(document).on('mousedown', '#InvestmentBody .investment-tabs > ul.horizontal > 
 	let leave = Investment.LeaveList;
 	Investment.LeaveList = (...args) => {
 		if (Investment.ResetFilter() && $('#InvestmentTable').length) {
-			Investment.ShowLook();
+			Investment.ShowLook(true);
 			Investment.ApplyFilter();
 		}
 		return leave?.(...args);

@@ -359,11 +359,18 @@ Object.assign(Investment, {
 
 	/**
 	 * Toggle for the changed ones and the news about finished GBs.
+	 * keep: the list is left, the start of the next visit decides about "New".
 	 */
-	ShowLook: () => {
+	ShowLook: (keep) => {
 		let amount = el => Number($(el).attr('data-grown')) || Number($(el).attr('data-seen')) || 0,
 			$rows = $('#InvestmentTable tbody tr[data-grown]'),
 			count = $rows.filter((i, el) => Number($(el).attr('data-grown')) > 0).length;
+
+		// a fresh visit starts with "New" when there is something new, once: switched off by hand it stays off
+		if (Investment.LookPending && !keep && $rows.length) {
+			Investment.LookPending = false;
+			if (count > 0) Investment.OnlyChanged = true;
+		}
 
 		$('#invest-look').toggleClass('btn-active', Investment.OnlyChanged).toggleClass('has-new', count > 0)
 			.text(`${FH.t('Boxes.Investment.Look.Changed')} ${count}`).attr('title', FH.t('Boxes.Investment.Look.Desc'));
