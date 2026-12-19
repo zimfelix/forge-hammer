@@ -1095,7 +1095,7 @@
   "Boxes.InvestChart.Metric.bp": "BP",
   "Boxes.InvestChart.Metric.goods": "Goods",
   "Boxes.InvestChart.Desc.bp": "Blueprints from finished investments (own place, Arc bonus included)\nCounted since 19 Dec 2026 only, older ones unknown",
-  "Boxes.InvestChart.Desc.goods": "All era goods together, read in the game\nBefore the first reading reconstructed from trade events",
+  "Boxes.InvestChart.Desc.goods": "All era goods together, read in the game\nBefore the first reading reconstructed per good (trades, production, research)",
   "Boxes.InvestChart.Net": "Net",
   "Boxes.InvestChart.Count": "__n__ invests",
   "Boxes.InvestChart.ArcDesc": "Changes of your Arc bonus",

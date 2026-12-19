@@ -58,6 +58,10 @@ let Tracking = {
 		[1797634800000, 1203887, 210]
 	],
 	OwnStep: 4 * 3600000,
+	// goods made before the recording, told by the user on 19.12.2026: 100 wine and 100 bronze every 8 hours on the first
+	// two days (16. and 17.12.), later only trades and a few quests (left out)
+	GoodsMade: [[16, 8], [16, 16], [17, 0], [17, 8], [17, 16], [18, 0]].flatMap(([day, hour]) =>
+		['wine', 'bronze'].map(good => ({ time: +new Date(2026, 11, day, hour), good: good, change: 100 }))),
 
 
 	Init: async () => {
@@ -84,6 +88,9 @@ let Tracking = {
 			own: 'slot',
 			blueprints: '[method+time],time'
 		});
+		db.version(7).stores({
+			goods: 'key,time,good'
+		});
 		Tracking.KeepStats();
 		setTimeout(Tracking.Sync, 60000);
 		setInterval(Tracking.Sync, 300000);
@@ -100,7 +107,7 @@ let Tracking = {
 
 	Sync: async () => {
 		if (!Tracking.db) return;
-		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth, Tracking.SyncOwn, Tracking.SeedOwn, Tracking.SyncBlueprints]) {
+		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth, Tracking.SyncOwn, Tracking.SeedOwn, Tracking.SeedGoods, Tracking.SyncBlueprints]) {
 			try { await part(); }
 			catch (e) { console.warn('[Tracking]', e); }
 		}
@@ -239,6 +246,64 @@ let Tracking = {
 		await Tracking.db.transaction('rw', Tracking.db.own, async () => {
 			if (old.length) await Tracking.db.own.bulkDelete(old);
 			if (rows.length) await Tracking.db.own.bulkPut(rows);
+		});
+	},
+
+
+	/**
+	 * Goods before the recording, one row per change of one good (ledger, 19.12.2026, wish of the user: every good on its own,
+	 * to be evaluated later). From the start of the reconstructed points to the first hourly reading of the stats module:
+	 *   start  stock before the first trade: what the first reading has more than all changes explain
+	 *   trade  a trade others accepted (event of the town hall, exact: ref = event id, player = partner)
+	 *   made   production told by the user (GoodsMade)
+	 *   use    what the first reading has less: research (told by the user), right after the last time the good came in
+	 * stock = amount of the good after the row. No good is ever below 0 (the start is raised, and the use with it).
+	 * All est: the changes of trades are exact, the stocks are not. Written again on every run, like SeedOwn.
+	 */
+	SeedGoods: async () => {
+		let start = Tracking.OwnBefore[0][0];
+		if (typeof EventHandler === 'undefined' || !EventHandler.db || typeof IndexDB === 'undefined') return;
+		await IndexDB.getDB();
+		let first = await IndexDB.db.statsTreasurePlayerH.orderBy('date').first();
+		if (!first?.resources || +first.date <= start) return;
+		let end = +first.date,
+			events = await EventHandler.db.Events.where('eventtype').equals('trade_accepted').toArray(),
+			changes = [];
+		for (let e of events) {
+			let time = +e.date;
+			if (time < start || time >= end) continue;
+			if (e.need?.good_id) changes.push({ time: time, good: e.need.good_id, change: Number(e.need.value) || 0, src: 'trade', ref: e.eventid, player: e.playerid });
+			if (e.offer?.good_id) changes.push({ time: time, good: e.offer.good_id, change: -(Number(e.offer.value) || 0), src: 'trade', ref: e.eventid, player: e.playerid });
+		}
+		for (let m of Tracking.GoodsMade) if (m.time >= start && m.time < end) changes.push(Object.assign({ src: 'made' }, m));
+
+		// goods: everything traded, and every good of an era with a stock at the first reading
+		let ids = typeof Stats !== 'undefined' && Stats.goodsSubTypes?.length ? Stats.goodsSubTypes : (FH.Goods?.List || []).map(g => g.id),
+			goods = new Set(changes.map(c => c.good).concat(ids.filter(id => Number(first.resources[id]) > 0))),
+			rows = [];
+		for (let good of goods) {
+			let mine = changes.filter(c => c.good === good).sort((a, b) => a.time - b.time),
+				gap = (Number(first.resources[good]) || 0) - mine.reduce((n, c) => n + c.change, 0),
+				stock = Math.max(0, gap), use = Math.max(0, -gap),
+				inTimes = mine.filter(c => c.change > 0).map(c => c.time),
+				useTime = Math.min(end - 1, (inTimes.length ? Math.max(...inTimes) : end - 60000) + 60000),
+				low = 0, run = stock;
+			// never below 0: a good given before it came in was there before
+			for (let c of mine.concat(use ? [{ time: useTime, change: -use }] : []).sort((a, b) => a.time - b.time)) low = Math.min(low, run += c.change);
+			stock -= low;
+			use -= low;
+			if (use) mine.push({ time: useTime, good: good, change: -use, src: 'use' });
+			mine.sort((a, b) => a.time - b.time);
+			if (stock) rows.push({ time: start, good: good, change: stock, src: 'start' });
+			rows.push(...mine);
+			run = 0;
+			for (let r of rows.filter(r => r.good === good)) r.stock = run += r.change;
+		}
+		for (let r of rows) Object.assign(r, { key: `${r.time}|${r.good}|${r.src}|${r.ref ?? ''}`, est: 1 });
+
+		await Tracking.db.transaction('rw', Tracking.db.goods, async () => {
+			await Tracking.db.goods.filter(r => !!r.est).delete();
+			if (rows.length) await Tracking.db.goods.bulkPut(rows);
 		});
 	},
 

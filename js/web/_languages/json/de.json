@@ -1093,7 +1093,7 @@
   "Boxes.InvestChart.Metric.bp": "BP",
   "Boxes.InvestChart.Metric.goods": "Güter",
   "Boxes.InvestChart.Desc.bp": "Blaupausen aus abgeschlossenen Investments (eigener Platz, mit Arche-Bonus)\nGezählt erst seit 19.12.2026, ältere ohne Wert",
-  "Boxes.InvestChart.Desc.goods": "Alle Güter der Zeitalter zusammen, im Spiel mitgelesen\nVor der ersten Messung aus den Handels-Ereignissen rekonstruiert",
+  "Boxes.InvestChart.Desc.goods": "Alle Güter der Zeitalter zusammen, im Spiel mitgelesen\nVor der ersten Messung je Gut rekonstruiert (Handel, Produktion, Forschung)",
   "Boxes.InvestChart.Net": "Net",
   "Boxes.InvestChart.Count": "__n__ Investments",
   "Boxes.InvestChart.ArcDesc": "Änderungen deines Arche-Bonus",

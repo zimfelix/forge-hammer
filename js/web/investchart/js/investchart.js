@@ -273,8 +273,8 @@ let InvestChart = {
 
 
 	/**
-	 * All goods of the eras together, as the stats module records them (hourly, older days daily). Only what was recorded:
-	 * the user traded most of them in jumps at unknown times (19.12.2026), so nothing is reconstructed.
+	 * All goods of the eras together, as the stats module records them (hourly, older days daily). Before that the
+	 * reconstruction of the tracking module (GoodsBefore).
 	 */
 	Goods: async () => {
 		if (typeof IndexDB === 'undefined') return [];
@@ -294,27 +294,22 @@ let InvestChart = {
 
 
 	/**
-	 * Goods before the recording, only drawn, never stored (est). The user got them by trading in jumps (19.12.2026). The
-	 * events of the town hall know the trades others accepted (time, goods received and given), but not the own accepted
-	 * ones nor what was used up: counted backwards they end below 0. So they give the form only: from 0 at the start of
-	 * the reconstructed points (16.12.2026), every trade adds the goods received, scaled so the curve ends exactly at the
-	 * first recorded amount. Without trades in that time there is nothing to draw.
+	 * Goods before the recording: the sum of the goods ledger of the tracking module (Tracking.SeedGoods, table goods, one
+	 * row per change of one good, est), every change a jump. It ends exactly at the first reading. Without it nothing is drawn.
 	 */
 	GoodsBefore: async (first, ids) => {
-		let start = typeof Tracking !== 'undefined' && Tracking.OwnBefore?.[0]?.[0];
-		if (!first || !start || first.time <= start || typeof EventHandler === 'undefined' || !EventHandler.db) return [];
+		if (!first || typeof Tracking === 'undefined' || !Tracking.db) return [];
 		let goods = new Set(ids),
-			trades = (await EventHandler.db.Events.where('eventtype').equals('trade_accepted').toArray())
-				.map(e => ({ t: +e.date, n: goods.has(e.need?.good_id) ? Number(e.need.value) || 0 : 0 }))
-				.filter(e => e.n > 0 && e.t >= start && e.t < first.time).sort((a, b) => a.t - b.t),
-			total = trades.reduce((n, e) => n + e.n, 0);
-		if (!total) return [];
-		let rows = [{ time: start, goods: 0, est: 1 }], sum = 0;
-		for (let e of trades) {
-			// one row just before and one after, so each trade is a jump
-			rows.push({ time: e.t - 1, goods: Math.round(first.goods * sum / total), est: 1 });
-			sum += e.n;
-			rows.push({ time: e.t, goods: Math.round(first.goods * sum / total), est: 1 });
+			ledger = (await Tracking.db.goods.orderBy('time').toArray()).filter(r => goods.has(r.good) && r.time < first.time),
+			stock = {}, rows = [], total = 0;
+		for (let i = 0; i < ledger.length; i++) {
+			let r = ledger[i];
+			// one row just before and one after, so each change is a jump
+			// trades of one moment can be 1 ms apart
+			if (rows.length && rows.at(-1).time < r.time - 1) rows.push({ time: r.time - 1, goods: total, est: 1 });
+			total += r.stock - (stock[r.good] || 0);
+			stock[r.good] = r.stock;
+			if (ledger[i + 1]?.time !== r.time) rows.push({ time: r.time, goods: total, est: 1 });
 		}
 		return rows;
 	},
