@@ -173,6 +173,12 @@ Object.assign(Investment, {
 
 
 	BuildFilterBar: () => {
+		// a newly opened box starts with the whole list
+		let body = document.getElementById('InvestmentBody');
+		if (body !== Investment.FilterBody) {
+			Investment.FilterBody = body;
+			Investment.ResetFilter();
+		}
 		let f = Investment.GetFilter();
 		let option = (value, key) => `<option value="${value}"${f.status === value ? ' selected' : ''}>${FH.t(key)}</option>`;
 		let markOption = (value, key) => `<option value="${value}"${f.mark === value ? ' selected' : ''}>${FH.t(key)}</option>`;
@@ -226,13 +232,27 @@ Object.assign(Investment, {
 		});
 
 		$('#invest-filter-reset').on('click', () => {
-			FH.Storage.removeItem('InvestmentFilter');
-			Investment.OnlyChanged = false;
-			$('#invest-look').removeClass('btn-active');
-			$('#invest-filter-status, #invest-filter-mark').val('all');
-			$('#invest-filter input').val('');
+			Investment.ResetFilter();
 			Investment.ApplyFilter();
 		});
+	},
+
+
+	/**
+	 * All filters of the list off, also "New", and the sort back to the order of the list. True if one was on.
+	 * The sort is kept only within one visit (the game sends the list again after every opened GB).
+	 */
+	ResetFilter: () => {
+		let changed = !!FH.Storage.getItem('InvestmentFilter') || !!FH.Storage.getItem('InvestmentSort') || Investment.OnlyChanged,
+			$sorted = $('#InvestmentTable tr.sorter-header th.ascending, #InvestmentTable tr.sorter-header th.descending').first();
+		FH.Storage.removeItem('InvestmentFilter');
+		FH.Storage.removeItem('InvestmentSort');
+		Investment.OnlyChanged = false;
+		$('#invest-look').removeClass('btn-active');
+		$('#invest-filter-status, #invest-filter-mark').val('all');
+		$('#invest-filter input').val('');
+		if ($sorted.length) Investment.SortBy($sorted);
+		return changed;
 	},
 
 
@@ -508,3 +528,26 @@ Object.assign(Investment, {
 	}
 
 });
+
+
+// every visit of the town hall starts with the whole list, like the other tabs (gblevels, investstats)
+// leaving a tab of the box does the same for that tab. mousedown: before tabslet has moved the active one
+$(document).on('mousedown', '#InvestmentBody .investment-tabs > ul.horizontal > li:not(.active) > a', () => {
+	let left = $('#InvestmentBody .investment-tabs > ul.horizontal > li.active > a').attr('href');
+	if (left === '#invest-contributions' && Investment.ResetFilter()) {
+		Investment.ShowLook();
+		Investment.ApplyFilter();
+	}
+	if (left === '#invest-stats' && typeof InvestStats !== 'undefined') InvestStats.Reset();
+});
+
+{
+	let leave = Investment.LeaveList;
+	Investment.LeaveList = (...args) => {
+		if (Investment.ResetFilter() && $('#InvestmentTable').length) {
+			Investment.ShowLook();
+			Investment.ApplyFilter();
+		}
+		return leave?.(...args);
+	};
+}
