@@ -15,6 +15,44 @@ Feel free to add documentation to our wiki, help out with translations via the i
 
 Additions of this personal fork (19 December 2026). Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.
 
+### Friends compass: the heart of it all
+
+Friendship is priceless. This box shows the return anyway, in percent.
+
+![Friends compass: friends as dots per page, categories, guild, points and profit per player](dev/docs/img/friends-compass.png)
+
+The game shows you five friends at a time and keeps quiet about what they are good for. The compass shows all of them in one box that does not exist in the original.
+
+**Everybody gets a drawer**
+
+| | Category | Who belongs there |
+|---|---|---|
+| 🔴 | **Friends** | people you actually like. Profit is optional |
+| 🔵 | **Boost group** | you scratch my Arc, I scratch yours |
+| 🟢 | **Snipe** | wonderful people with badly protected Great Buildings |
+| 🟣 | **Unknown** | no idea who that is, but they accepted |
+
+Every dot is a friend, every group of five a page in the game. So you know where to click, even if you have forgotten why you are friends.
+
+**Sniping: friendship with benefits**
+
+![Friends compass, snipe category: sorted by profit, with stake, return and running investments per player](dev/docs/img/friends-snipe.png)
+
+Sniping means paying just enough FP into somebody else's Great Building to take a place whose reward is worth more than your stake. The owner gets FP, you get the profit, and nobody talks about it.
+
+* **Sorted by profit:** the snipe list starts with your most valuable friends. Sentimental reasons are not a column
+* **Σ, % and profit** per player: what you paid, what it returned and what is still running (⧗). In the picture, 2 FP turned into +964. Real friendships rarely perform like that
+* **Suggestions:** you invest in somebody who is not in your guild? The compass politely suggests "S?". You still have to click it yourself, for your conscience
+* **Activity:** shows who has not been online for days. Some call it worrying, others call it an opportunity
+
+**And the paperwork**
+
+* Open requests, who asked whom, and how many friends still fit in
+* A log of everybody who joined, left or declined you. It never forgets, even if you would like to
+* Guild, rank and points of every friend
+
+The compass only displays and calculates. It never clicks, pays or sends anything: the moral responsibility stays with you.
+
 ### FP investments: all your places at a glance
 
 ![Contributions tab: filter bar, progress, stake, FP left, profit and state of every investment](dev/docs/img/investments.png)
@@ -25,17 +63,6 @@ The original box lists your investments. This version turns it into a tool to wo
 * **More figures:** what comes back, profit per missing FP, safe or unsafe, activity of the player
 * **New:** FP you have not looked at yet are orange until you tick them off, finished GBs appear above the table with their result
 * **Marks and notes** per GB, page compass that shows where a GB is in the list of the game
-
-### Friends compass: your friends list, sorted
-
-![Friends compass: friends as dots per page, categories, guild, points and profit per player](dev/docs/img/friends-compass.png)
-
-New box, not part of the original:
-
-* **Categories:** friends, boost group, snipe and unknown, shown as coloured dots per page of the game
-* **Activity, guild and points** of every friend, open requests and a log of all changes
-* **Return per player:** FP invested, return and profit, so you see which friends are worth it
-* **Suggestions** for the snipe category: players you invest in who are not in your guild
 
 ### Stats: what your investments earn
 
