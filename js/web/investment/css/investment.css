@@ -647,18 +647,20 @@
 
 #InvestmentBody .investment-tabs > ul.horizontal {
 	align-items: center;
-	/* the totals never get cut: too narrow, they move to a second row (wish of the user, 20.12.2026) */
-	flex-wrap: wrap;
+	/* never a second row (wish of the user, 20.12.2026) */
+	flex-wrap: nowrap;
 }
 
-/* room after the last tab and on the right for longer numbers, written out in full (1.500.000) */
+/* right aligned, so Σ stays at its place; the free room is on the left, up to the last tab (6 px), and a small buffer
+   on the right. Gaps shrink before anything is cut */
 #InvestmentBody .invest-totals {
 	display: flex;
-	gap: 12px;
+	gap: clamp(6px, 1vw, 12px);
 	margin-left: auto;
-	padding-left: 18px;
-	padding-right: 18px;
+	padding-left: 6px;
+	padding-right: 10px;
 	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 /* the arrow glyph sits high in the line, move it to the middle like % and the sum sign */
@@ -1070,8 +1072,9 @@
 	min-width: 8.5em;
 }
 
-/* FP in unsafe places beside the safe return (20.12.2026) */
+/* FP in unsafe places, filter bar left of the count (20.12.2026) */
 #InvestmentBody .return-risk {
 	color: #d28e05;
 	font-weight: bold;
+	margin-right: 8px;
 }

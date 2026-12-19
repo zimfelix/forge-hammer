@@ -249,7 +249,7 @@ let Investment = {
 			t.push(`<div id="profit-percent-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ProfitPercentDesc'))}">${FH.t('Boxes.Investment.Short.ProfitPercent')} <strong class="profit-percent">–</strong></div>`);
 		}
 		if (showReturn === 1) {
-			t.push(`<div id="return-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ReturnDesc'))}"><span class="return-arrow">${FH.t('Boxes.Investment.Short.Return').replace(/:$/, '')}</span>: <strong class="return-storage">0</strong> <span class="return-risk" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.RiskDesc'))}"></span></div>`);
+			t.push(`<div id="return-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ReturnDesc'))}"><span class="return-arrow">${FH.t('Boxes.Investment.Short.Return').replace(/:$/, '')}</span>: <strong class="return-storage">0</strong></div>`);
 		}
 		t.push(`<div id="total-fp" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.TotalFP'))}">${FH.t('Boxes.Investment.Short.Total')} <strong class="total-storage-invest">0</strong></div>`);
 		
@@ -906,7 +906,8 @@ let Investment = {
 		// fork (wish of the user, 20.12.2026): back and total only count what comes back for sure. With "only safe"
 		// (removeUnsafeCalc) the FP in unsafe places are left out, Inv still shows all of them
 		let sumReturn = Investment.SafeFp + Investment.SafeProfit;
-		// fork: FP in unsafe places right now, beside the safe return (wish of the user, 20.12.2026)
+		// fork: FP in unsafe places right now, in the filter bar left of the count (wish of the user, 20.12.2026: no room in
+		// the top bar, only visible on the tab Contributions)
 		let risk = Einsatz - Investment.SafeFp;
 		$('.return-risk').text(risk > 0 ? '⧗ ' + FH.HTML.Format(risk) : '');
 		// the tooltip may already have taken the title over
