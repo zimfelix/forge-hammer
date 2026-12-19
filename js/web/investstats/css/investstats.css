@@ -169,6 +169,15 @@
 	fill: rgba(216, 207, 196, 0.75);
 }
 
+#invest-stats .is-fan text.is-loss {
+	fill: #eb6263;
+}
+
+#invest-stats .is-fan text.is-sub {
+	font-size: 8px;
+	fill: rgba(216, 207, 196, 0.5);
+}
+
 #invest-stats .is-fan svg:hover path {
 	opacity: 0.5;
 }

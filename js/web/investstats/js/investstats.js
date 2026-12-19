@@ -28,6 +28,17 @@ let InvestStats = {
 	},
 
 
+	/**
+	 * Period and stake size back to all, when the player leaves the town hall. The way of drawing stays.
+	 */
+	Reset: () => {
+		let s = InvestStats.Load();
+		if (!s.days && s.size < 0) return;
+		FH.Storage.setItem(InvestStats.Key, JSON.stringify(Object.assign(s, { days: 0, size: -1 })));
+		InvestStats.Refresh();
+	},
+
+
 	Set: (change) => {
 		FH.Storage.setItem(InvestStats.Key, JSON.stringify(Object.assign(InvestStats.Load(), change)));
 		InvestStats.Refresh();
@@ -51,17 +62,21 @@ let InvestStats = {
 			// without the day of the level-up: last time it was seen running
 			date: o.d || o.t || o.date || null,
 			// reconstructed from before the tracker; c = several investments in one booking
-			est: !!o.est, c: o.c || 1
+			est: !!o.est, c: o.c || 1,
+			// safe place when last seen running
+			safe: !!o.safe
 		}));
 	},
 
 
 	Sum: (list) => {
-		let s = { n: 0, fp: 0, rw: 0 };
+		// plus / minus: profit and loss of the single ones, together the profit
+		let s = { n: 0, fp: 0, rw: 0, plus: 0, minus: 0 };
 		for (let o of list) {
 			s.n += o.c || 1;
 			s.fp += o.fp;
 			s.rw += o.rw;
+			s[o.rw >= o.fp ? 'plus' : 'minus'] += o.rw - o.fp;
 		}
 		s.profit = s.rw - s.fp;
 		s.percent = s.fp ? s.profit / s.fp * 100 : 0;
@@ -125,3 +140,12 @@ let InvestStats = {
 		InvestStats.Refresh();
 	}
 };
+
+
+{
+	let leave = Investment.LeaveList;
+	Investment.LeaveList = (...args) => {
+		InvestStats.Reset();
+		return leave?.(...args);
+	};
+}
