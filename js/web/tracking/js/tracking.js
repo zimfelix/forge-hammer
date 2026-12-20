@@ -27,7 +27,13 @@ FH.proxy.addHandler('StartupService', 'getData', () => setTimeout(Tracking.Init,
 FH.proxy.addHandler('BlueprintService', 'all', (data, postData) => {
 	if (!data?.responseData) return;
 	let request = (Array.isArray(postData) ? postData : []).find(p => p?.requestClass === 'BlueprintService' && p.requestMethod === data.requestMethod)?.requestData;
-	Tracking.Blueprints.push({ time: Date.now(), method: data.requestMethod, request: request ?? null, data: data.responseData });
+	// unlocked levels of the GB when the stock was seen: an unlock sends no blueprint answer, so the evaluation takes the
+	// pieces of a later unlock off by itself (20.12.2026)
+	let d = data.responseData, gb = d.cityentity_id || d.blueprints?.buildingId || d.building_id || d.cityEntityId,
+		max = null;
+	try { if (gb && typeof GBLevels !== 'undefined' && FH.Main.CityMapData) max = GBLevels.State(GBLevels.Entity(gb)).max; }
+	catch (e) { max = null; }
+	Tracking.Blueprints.push({ time: Date.now(), method: data.requestMethod, request: request ?? null, data: d, max: max ?? null });
 	if (Tracking.db) Tracking.SyncBlueprints().catch(e => console.warn('[Tracking]', e));
 });
 
@@ -336,6 +342,8 @@ let Tracking = {
 	Flow: [],
 	// trades others accepted while playing, not yet in a stock
 	PendingTrades: [],
+	// several stocks in one answer come at the same millisecond: a number keeps their rows apart
+	FlowSeq: 0,
 	Sources: [
 		['trade', /^(TradeService|MarketService)$/],
 		['battle', /^(BattlefieldService|GuildExpeditionService|GuildBattlegroundService|CampaignService|PVPArenaService|ArmyUnitManagementService)$/],
@@ -350,7 +358,7 @@ let Tracking = {
 		if (!resources || typeof resources !== 'object') return;
 		let ids = Tracking.GoodIds();
 		if (!ids.length) return;
-		let now = Date.now(), stock = Object.fromEntries(ids.map(id => [id, Number(resources[id]) || 0])),
+		let now = Date.now(), seq = ++Tracking.FlowSeq, stock = Object.fromEntries(ids.map(id => [id, Number(resources[id]) || 0])),
 			last = JSON.parse(FH.Storage.getItem(Tracking.FlowKey) || 'null');
 		FH.Storage.setItem(Tracking.FlowKey, JSON.stringify({ time: now, stock: stock }));
 		if (!last?.stock) return;
@@ -365,13 +373,14 @@ let Tracking = {
 			if (!(got in change) || change[got] < n) continue;
 			change[got] -= n;
 			Tracking.Flow.push({ key: `${now}|${got}|trade|${tr.id}`, time: now, good: got, change: n, stock: stock[got], src: 'trade', ref: tr.id, req: 'ws trade_accepted' });
-			if (gave in change && m) {
+			// the given goods only if this stock has them less: an own offer may have taken them when it was made, booked then
+			if (gave in change && m && change[gave] <= -m) {
 				change[gave] += m;
 				Tracking.Flow.push({ key: `${now}|${gave}|trade|${tr.id}`, time: now, good: gave, change: -m, stock: stock[gave], src: 'trade', ref: tr.id, req: 'ws trade_accepted' });
 			}
 		}
 		for (let id of ids) {
-			if (change[id]) Tracking.Flow.push({ key: `${now}|${id}`, time: now, good: id, change: change[id], stock: stock[id], src: src, req: req });
+			if (change[id]) Tracking.Flow.push({ key: `${now}|${seq}|${id}`, time: now, good: id, change: change[id], stock: stock[id], src: src, req: req });
 		}
 		if (Tracking.db && Tracking.Flow.length) Tracking.SyncGoodsFlow().catch(e => console.warn('[Tracking]', e));
 	},
