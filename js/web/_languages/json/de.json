@@ -171,6 +171,8 @@
   "Boxes.Calculator.ResultDesc": "Belohnung minus die FP, die du bis zum sicheren Platz noch zahlen musst",
   "Boxes.Calculator.TTSupport": "Beim Fördern mit __factor__%:",
   "Boxes.Calculator.TTOwnPlace": "Ab jetzt: __reward__ - __missing__ = __now__<br>Gesamt mit schon gezahlten __paid__: __total__",
+  "Boxes.Calculator.TotalDesc": "Gesamtergebnis, wenn du den Platz absicherst: Belohnung minus alle FP (schon eingezahlte plus noch fehlende)",
+  "Boxes.Calculator.TTTotal": "__reward__ - (__paid__ eingezahlt + __missing__ fehlen) = __total__",
   "Boxes.Calculator.RatioDesc": "Gewinn in Prozent der FP, die bis zum sicheren Platz noch fehlen. 0% = du bekommst genau alles zurück, +100% = doppelt so viel.",
   "Boxes.Calculator.SafeCost": "FP, ab denen der Platz sicher ist (niemand kann dich mehr verdrängen)",
   "Boxes.Calculator.SafeShort": "Sicher",

@@ -359,7 +359,8 @@ let Calculator = {
 			<th>#</th>
 			<th><span class="forgepoints" title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.Commitment'))}"></span></th>
 			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.SafeCost'))}">${FH.t('Boxes.Calculator.SafeShort')}</b></th>
-			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.ResultDesc'))}">+/-</b></th>`);
+			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.ResultDesc'))}">+/-</b></th>
+			<th><b title="${FH.HTML.Tooltip(FH.t('Boxes.Calculator.TotalDesc'))}">Σ</b></th>`);
 			h.push('<th><b title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.RatioDesc')) + '">%</b></th>');
 			h.push('<th><span class="blueprint" title="' + FH.HTML.Tooltip(FH.t('Boxes.Calculator.BPs')) + '"></span></th>');
 		h.push('</tr></thead>');
@@ -460,6 +461,7 @@ let Calculator = {
 				</td>
 				${Calculator.BuildSafeCostCell(rank)}
 				${Calculator.BuildProfitCell(rank, profitTooltip.join('<br>'))}
+				${Calculator.BuildTotalCell(rank)}
 				${Calculator.BuildRatioCell(rank)}
 				<td class="bpTier ${rank.bpTier}"><strong>${FH.HTML.Format(rank.bpReward)}</strong></td>
 			</tr>`);
@@ -504,6 +506,20 @@ let Calculator = {
 					+ (supportTooltip ? `<br><br>${FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTSupport'), { 'factor': Calculator.ForderBonus })}<br>${supportTooltip}` : '');
 
 		return `<td><strong class="${result.profit >= 0 ? 'success' : 'error'} td-tooltip copy-fp" data-copy="${result.profit}" data-original-title="${FH.HTML.Tooltip(tooltip)}">${signed(result.profit)}</strong></td>`;
+	},
+
+
+	/**
+	 * Fork: result of the whole investment when the place is made safe: reward - (FP already paid + FP still missing)
+	 * (wish of the user, 20.12.2026). Without own FP it equals +/- and is shown pale.
+	 */
+	BuildTotalCell: (rank) => {
+		let result = Calculator.Result(rank);
+		if (!result) return '<td>-</td>';
+		let total = rank.fpGrossReward - rank.ownPaid - result.missing,
+			text = (total > 0 ? '+' : '') + (total === 0 ? '0' : FH.HTML.Format(total)),
+			tip = FH.helper.str.Replacer(FH.t('Boxes.Calculator.TTTotal'), { 'reward': rank.fpGrossReward, 'paid': rank.ownPaid, 'missing': result.missing, 'total': text });
+		return `<td class="calc-total${rank.ownPaid > 0 ? '' : ' same'}"><strong class="${total >= 0 ? 'success' : 'error'} td-tooltip" data-original-title="${FH.HTML.Tooltip(tip)}">${text}</strong></td>`;
 	},
 
 

@@ -27,6 +27,19 @@ FH.proxy.addHandler('OtherPlayerService', 'getEventsPaginated', (data) => Profit
 FH.proxy.addHandler('BoostService', 'all', () => setTimeout(ProfitTracker.SeeBoost, 1000));
 FH.proxy.addHandler('CityMapService', 'reset', () => setTimeout(ProfitTracker.SeeBoost, 1000));
 
+// own GB changed, also levelled by others while playing (push): the boosts module reads the GB boosts only at the start
+// and on own payments, so the Arc bonus stayed old until the next reload (20.12.2026). Same signal as My GBs.
+{
+	let ownGBs = (data) => {
+		let gbs = [].concat(data?.responseData || []).filter(x => x?.type === 'greatbuilding' && x.player_id === FH.Player.ID);
+		if (!gbs.length || typeof Boosts === 'undefined') return;
+		Boosts.InitLB(gbs);
+		setTimeout(ProfitTracker.SeeBoost, 1000);
+	};
+	FH.proxy.addHandler('CityMapService', 'updateEntity', ownGBs);
+	FH.proxy.addWsHandler('CityMapService', 'updateEntity', ownGBs);
+}
+
 // first start: take over what the investments box already knows
 FH.proxy.addHandler('StartupService', 'getData', () => ProfitTracker.Seed());
 
