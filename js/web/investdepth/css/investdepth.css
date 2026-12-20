@@ -533,6 +533,8 @@
 
 .idw.id-bpw {
 	grid-template-columns: minmax(0, 1fr) 96px 226px;
+	/* the row never grows past the tab: else the curves on the right ran out at the bottom (20.12.2026) */
+	grid-template-rows: minmax(0, 1fr);
 	column-gap: 0;
 }
 
@@ -549,6 +551,9 @@
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
+	min-height: 0;
+	overflow: hidden auto;
+	scrollbar-width: none;
 	padding: 2px 6px;
 	border-left: 1px solid rgba(226, 169, 59, 0.25);
 	font-size: 10px;
@@ -591,7 +596,24 @@
 }
 
 .idw .id-sh b {
+	flex-shrink: 0;
 	font-size: 13px;
+}
+
+/* head of a curve: the name (or the select) gives way, the value stays inside (20.12.2026) */
+.idw .id-sh {
+	min-width: 0;
+	overflow: hidden;
+}
+
+.idw .id-sh > span:first-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.idw .id-sh select {
+	max-width: 100%;
 }
 
 /* small window of a column: goal level and GB */
@@ -787,4 +809,377 @@
 .idw .id-unknown {
 	color: rgba(244, 233, 216, 0.45);
 	cursor: help;
+}
+
+/* goods (H4, 20.12.2026): like the BP tab, columns | figures | net goods and a chosen curve */
+#invest-goods {
+	position: relative;
+	overflow: hidden;
+}
+
+.idw.id-goodsw .id-gw {
+	column-gap: 6px;
+}
+
+/* a column of the grid: one goal, or up to two exchanges one above the other */
+.idw .id-stack {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.idw .id-stack > .id-cell {
+	flex: 1;
+}
+
+.idw .id-gw > .id-stack + .id-stack {
+	box-shadow: -4px 0 0 -3px rgba(255, 255, 255, 0.09);
+}
+
+.idw.id-goodsw .id-goods {
+	overflow-y: auto;
+	scrollbar-width: thin;
+}
+
+/* symbols of the goods, from the sprite of upstream (technologies box), small */
+.idw .goods-sprite.id-ic {
+	flex-shrink: 0;
+	width: 14px;
+	height: 14px;
+	vertical-align: middle;
+}
+
+.idw .goods-sprite.id-ic::before {
+	zoom: 0.17;
+}
+
+.idw.id-goodsw .id-gc {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 1px;
+	flex-shrink: 0;
+}
+
+.idw.id-goodsw .id-gc .goods-sprite {
+	position: relative;
+}
+
+/* next era: a thin column, only what is missing, one below the other */
+.idw .id-cell.id-thin {
+	padding: 4px 3px 2px;
+}
+
+.idw .id-cell.id-thin .id-gl {
+	flex-direction: column;
+	gap: 0;
+}
+
+.idw .id-cell.id-thin .id-goods {
+	gap: 2px;
+}
+
+.idw .id-stage.id-warn b,
+.idw .id-stage.id-warn span {
+	color: #ffb539;
+}
+
+.idw .id-add {
+	cursor: pointer;
+}
+
+.idw .id-add:hover span {
+	color: #ffb539;
+	opacity: 1;
+}
+
+/* every good of an era goal like the technologies box, scrolls when long */
+#invest-goods .id-detail {
+	position: absolute;
+	top: 4px;
+	bottom: 4px;
+	left: 4px;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	width: 360px;
+	padding: 4px 6px;
+	border: 1px solid rgba(226, 169, 59, 0.5);
+	border-radius: 3px;
+	background: #1d1915;
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+	font-size: 10px;
+	color: #d8cfc4;
+}
+
+#invest-goods .id-detail .id-mt {
+	display: flex;
+	justify-content: space-between;
+	padding-bottom: 3px;
+	border-bottom: 1px solid rgba(226, 169, 59, 0.25);
+	font-size: 11px;
+	font-weight: 600;
+	color: #f4e9d8;
+}
+
+#invest-goods .id-detail .id-mt i {
+	font-style: normal;
+	cursor: pointer;
+	opacity: 0.7;
+}
+
+#invest-goods .id-dl2 {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+#invest-goods .id-drow {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) 52px 52px 56px;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 2px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+#invest-goods .id-drow span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#invest-goods .id-drow span:nth-child(n + 3) {
+	text-align: right;
+}
+
+#invest-goods .id-drow i {
+	font-style: normal;
+	opacity: 0.5;
+}
+
+#invest-goods .id-drow.id-mhead {
+	position: sticky;
+	top: 0;
+	border-bottom: 1px solid rgba(226, 169, 59, 0.25);
+	background: #1d1915;
+	opacity: 0.8;
+}
+
+/* bronze / gold as a dot instead of the word (20.12.2026), the colour comes from the span around it */
+.idw .id-dot {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-right: 3px;
+	border-radius: 50%;
+	background: currentColor;
+	vertical-align: 1px;
+}
+
+/* origin of the goods (H5, 20.12.2026): one thin bar per source, reconstructed part paler; name and value under the bar,
+   value green / red, rows apart (wish of the user, 20.12.2026) */
+.idw .id-or + .id-or {
+	margin-top: 5px;
+}
+
+.idw .id-or .id-fig {
+	margin-top: 1px;
+	font-size: 9px;
+	line-height: 11px;
+}
+
+.idw .id-or .id-fig span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.idw .id-or .id-fig b {
+	flex-shrink: 0;
+}
+
+.idw .id-or .id-fig b.id-pos {
+	color: #5fcf6a;
+}
+
+.idw .id-or .id-fig b.id-neg {
+	color: #e07a6a;
+}
+
+.idw .id-orb {
+	display: flex;
+	height: 4px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.idw .id-orb i {
+	height: 100%;
+}
+
+
+/* whole history of the goods, one line per era, over the whole tab (H6, 20.12.2026) */
+/* button in the line of net goods, with a ring so it can be seen (20.12.2026) */
+.idw .id-bigbtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 15px;
+	height: 15px;
+	margin-left: auto;
+	border: 1px solid rgba(226, 169, 59, 0.6);
+	border-radius: 50%;
+	font-size: 10px;
+	line-height: 1;
+	color: #f4e9d8;
+	cursor: pointer;
+}
+
+.idw .id-bigbtn:hover {
+	border-color: #ffb539;
+	background: rgba(226, 169, 59, 0.25);
+}
+
+#invest-goods .id-big {
+	position: absolute;
+	inset: 2px;
+	z-index: 30;
+	display: flex;
+	flex-direction: column;
+	padding: 4px 6px;
+	border: 1px solid rgba(226, 169, 59, 0.5);
+	border-radius: 3px;
+	background: #1d1915;
+	font-size: 10px;
+	color: #d8cfc4;
+}
+
+#invest-goods .id-big .id-mt {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-bottom: 3px;
+	border-bottom: 1px solid rgba(226, 169, 59, 0.25);
+	font-size: 11px;
+	font-weight: 600;
+	color: #f4e9d8;
+}
+
+#invest-goods .id-bigbar {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+#invest-goods .id-bigbar .btn {
+	padding: 0 6px;
+	font-size: 10px;
+}
+
+#invest-goods .id-bigbar i {
+	margin-left: 6px;
+	font-style: normal;
+	cursor: pointer;
+	opacity: 0.7;
+}
+
+#invest-goods .id-bigw {
+	display: flex;
+	flex: 1;
+	gap: 8px;
+	min-height: 0;
+}
+
+#invest-goods .id-bigc {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+
+/* legend in two even columns beside the chart */
+#invest-goods .id-biglegend {
+	display: grid;
+	grid-template-columns: repeat(3, 44px);
+	grid-auto-rows: 13px;
+	align-content: center;
+	gap: 1px 6px;
+	font-size: 9px;
+}
+
+#invest-goods .id-biglegend span.id-zero {
+	opacity: 0.45;
+}
+
+#invest-goods .id-biglegend span {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	overflow: hidden;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+#invest-goods .id-biglegend span.id-off {
+	opacity: 0.3;
+	text-decoration: line-through;
+}
+
+#invest-goods .id-biglegend i {
+	flex-shrink: 0;
+	width: 8px;
+	height: 3px;
+	border-radius: 1px;
+}
+
+/* goal of goods: a lying bar like the one of the BP tab, percent where the forecast was */
+.idw .id-hbar {
+	position: relative;
+	flex-shrink: 0;
+	height: 7px;
+	margin: 2px 0 2px;
+	overflow: hidden;
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.idw .id-hbar i {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	border-right: 2px solid;
+	border-radius: 4px 0 0 4px;
+}
+
+.idw .id-pct {
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.idw .id-eta2 {
+	color: #f4e9d8;
+	font-weight: 600;
+}
+
+/* edit knob of a goal: always visible, with a frame (wish of the user, 20.12.2026: was nearly black) */
+#invest-goods .id-set {
+	display: inline-block;
+	padding: 0 4px;
+	border: 1px solid rgba(226, 169, 59, 0.6);
+	border-radius: 3px;
+	font-size: 10px;
+	line-height: 13px;
+	color: #f4e9d8;
+	opacity: 1;
+}
+
+#invest-goods .id-set:hover {
+	border-color: #ffb539;
+	background: rgba(226, 169, 59, 0.25);
+}
+
+#invest-goods .id-lab .id-era {
+	opacity: 1;
 }

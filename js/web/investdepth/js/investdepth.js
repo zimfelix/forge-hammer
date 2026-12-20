@@ -86,22 +86,31 @@ let InvestDepth = {
 			if (r.method === 'npcTradeIn' && d?.building_id) {
 				let last = snaps[d.building_id]?.at(-1), tier = p => p?.tier?.value === 'gold' ? 'g' : 'c';
 				if (!last) continue;
-				let next = { time: r.time, c: last.c, g: last.g };
-				for (let p of [].concat(r.request?.[0] || [])) if (p?.building_id === d.building_id) next[tier(p)] -= Number(p.amount) || 0;
-				next[tier(d)] += Number(d.amount) || 0;
-				snaps[d.building_id].push({ time: r.time, c: Math.max(0, next.c), g: Math.max(0, next.g) });
+				let next = { time: r.time, c: last.c, g: last.g, pc: last.pc?.slice(), pg: last.pg?.slice() },
+					move = (p, n) => {
+						let k = tier(p), i = Number(p.piece_number) || 0;
+						next[k] += n;
+						if (next['p' + k] && i >= 0 && i < 9) next['p' + k][i] = Math.max(0, next['p' + k][i] + n);
+					};
+				for (let p of [].concat(r.request?.[0] || [])) if (p?.building_id === d.building_id) move(p, -(Number(p.amount) || 0));
+				move(d, Number(d.amount) || 0);
+				snaps[d.building_id].push(Object.assign(next, { c: Math.max(0, next.c), g: Math.max(0, next.g) }));
 				continue;
 			}
 			let list = Array.isArray(d?.blueprints) ? d.blueprints : d?.blueprints?.blueprints,
 				gb = d?.cityentity_id || d?.blueprints?.buildingId;
 			if (!gb || !Array.isArray(list)) continue;
-			let c = 0, g = 0;
+			// pc / pg = pieces of bronze and gold, for the exchange (H4, 20.12.2026); numbered 0–8, piece 0 comes without
+			// piece_number (seen in the backup of 19.12.2026)
+			let c = 0, g = 0, pc = Array(9).fill(0), pg = Array(9).fill(0);
 			for (let p of list) {
 				if (p.building_id && p.building_id !== gb) continue;
-				if (p.tier?.value === 'gold') g += Number(p.amount) || 0;
-				else c += Number(p.amount) || 0;
+				let n = Number(p.amount) || 0, i = Number(p.piece_number) || 0, gold = p.tier?.value === 'gold';
+				if (gold) g += n;
+				else c += n;
+				if (i >= 0 && i < 9) (gold ? pg : pc)[i] += n;
 			}
-			(snaps[gb] ||= []).push({ time: r.time, c: c, g: g });
+			(snaps[gb] ||= []).push({ time: r.time, c: c, g: g, pc: pc, pg: pg });
 		}
 		InvestDepth.Snaps = snaps;
 		InvestDepth.Costs = costs;
@@ -249,7 +258,12 @@ let InvestDepth = {
 		// an error shows in the tab instead of leaving it empty
 		let html = (f) => { try { return f(); } catch (e) { console.error('[InvestDepth]', e); return `<div class="is-bar dark-bg">⚠ ${InvestDepth.esc(e.message)}</div>`; } };
 		if (bp) $('#invest-bp').html(html(InvestBP.Html));
-		if (goods) $('#invest-goods').html(html(InvestGoods.Html));
+		if (goods) {
+			InvestGoods.BigChart?.destroy();
+			InvestGoods.BigChart = null;
+			$('#invest-goods').html(html(InvestGoods.Html));
+			if (InvestGoods.Big) InvestGoods.DrawBig();
+		}
 		InvestDepth.Fit();
 	},
 
@@ -259,6 +273,8 @@ let InvestDepth = {
 	 */
 	Reset: () => {
 		InvestBP.Menu = null;
+		InvestGoods.Detail = null;
+		InvestGoods.Big = false;
 		for (let [key, defaults] of [[InvestBP.Key, InvestBP.Defaults], [InvestGoods.Key, InvestGoods.Defaults]])
 			if (InvestDepth.Load(key, defaults).days) InvestDepth.Save(key, defaults, { days: 0 });
 	},
@@ -282,12 +298,17 @@ let InvestDepth = {
 		// new rows while a tab is open, not while the user works in it
 		clearInterval(InvestDepth.Timer);
 		InvestDepth.Timer = setInterval(() => {
-			if ($('#invest-bp:visible, #invest-goods:visible').filter(':hover').length || $('#InvestmentBody .id-edit').length || InvestBP.Menu !== null) return;
+			if ($('#invest-bp:visible, #invest-goods:visible').filter(':hover').length || $('#InvestmentBody .id-edit').length || InvestBP.Menu !== null || InvestGoods.Detail !== null || InvestGoods.Big) return;
 			InvestDepth.Refresh();
 		}, 60000);
 	}
 };
 
+
+// new goods show at once in the goods tab (20.12.2026), after the tracking module has written them
+FH.proxy.addHandler('ResourceService', 'getPlayerResources', () => {
+	if ($('#invest-goods').is(':visible') && InvestGoods.Editing === null && InvestGoods.Detail === null && !InvestGoods.Big) setTimeout(InvestDepth.Refresh, 1500);
+});
 
 // a blueprint answer (reward, opening the blueprints of a GB) shows at once, not only with the next minute (20.12.2026);
 // after the tracking module has written it
@@ -377,9 +398,9 @@ let InvestBP = {
 	 * Net curve with axes and mouse; real = time of the first stock seen, before it the values are worked back (≈).
 	 * No change figure beside the value (wish of the user, 20.12.2026: confusing).
 	 */
-	Side: (title, points, color, desc, real) => {
+	Side: (title, points, color, desc, real, extra = '') => {
 		let last = points.at(-1)?.y ?? 0;
-		return `<div class="id-cell" title="${FH.HTML.Tooltip(desc)}"><div class="id-sh"><span>${title}</span><b style="color:${color}">${InvestDepth.Num(last)}</b></div>`
+		return `<div class="id-cell" title="${FH.HTML.Tooltip(desc)}"><div class="id-sh"><span>${title}</span><b style="color:${color}">${InvestDepth.Num(last)}</b>${extra}</div>`
 			+ `<div class="idp" data-smooth="1" data-axes="1"${real ? ` data-real="${real}"` : ''} data-points='${JSON.stringify(points)}' data-color="${color}"></div></div>`;
 	},
 
@@ -474,7 +495,8 @@ let InvestBP = {
 			value = !list.length ? `<span class="id-unknown" title="${FH.HTML.Tooltip(t('NoStockDesc'))}">?</span>` + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '')
 				: num(now[key]) + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '') + (need[key] ? (now[key] >= need[key] ? ' <span class="id-up">✓</span>' : `<span class="id-target"> / ${need[key] >= 10000 ? InvestBP.Compact(need[key]) : num(need[key])}</span>`) : ''),
 			short = InvestBP.Compact,
-			small = !list.length ? t('NoStock') : now[other] || need[other] ? t(other === 'g' ? 'GoldN' : 'BronzeN', { n: short(now[other]) + (need[other] ? ' / ' + short(need[other]) : '') }) : '',
+						// a dot in the colour of the kind instead of the word: the level beside it must fit (wish of the user, 20.12.2026)
+			small = !list.length ? t('NoStock') : now[other] || need[other] ? `<i class="id-dot" title="${t(other === 'g' ? 'GoldLabel' : 'Bronze')}"></i>` + short(now[other]) + (need[other] ? ' / ' + short(need[other]) : '') : '',
 			// Ø per day of both kinds right above the line, bronze | gold (wish of the user, 20.12.2026)
 			day = k => { let r = rateOf(k); return `<span class="${k === 'g' ? 'id-gold' : 'id-bronze'}">${r === null ? '–' : t('PerDay', { n: InvestDepth.Dec(r) })}</span>`; },
 			rates = `<span class="id-rates">${day('c')}${list.some(r => r.g) || need.g ? '<i></i>' + day('g') : ''}</span>`;
@@ -581,13 +603,16 @@ let InvestGoods = {
 	Readings: [],
 	Ledger: [],
 	Netto: [],
+	// goods with their source (tracking, goodsflow) and trades others accepted (event log), for the origin
+	FlowRows: [],
+	Trades: [],
 
 	Load: () => InvestDepth.Load(InvestGoods.Key, InvestGoods.Defaults),
 	Set: (change) => { InvestDepth.Save(InvestGoods.Key, InvestGoods.Defaults, change); InvestDepth.Refresh(); },
 
 
 	LoadData: async () => {
-		let readings = [], ledger = [], netto = [];
+		let readings = [], ledger = [], netto = [], flow = [], trades = [];
 		try {
 			if (typeof IndexDB !== 'undefined') {
 				await IndexDB.getDB();
@@ -598,8 +623,12 @@ let InvestGoods = {
 			}
 			if (typeof Tracking !== 'undefined' && Tracking.db) ledger = (await Tracking.db.goods.orderBy('time').toArray()).filter(r => !readings.length || r.time < readings[0].time);
 			netto = await InvestChart.Goods();
+			if (typeof Tracking !== 'undefined' && Tracking.db?.goodsflow) flow = await Tracking.db.goodsflow.orderBy('time').toArray();
+			if (typeof EventHandler !== 'undefined' && EventHandler.db) trades = (await EventHandler.db.Events.where('eventtype').equals('trade_accepted').toArray()).map(e => Object.assign({}, e, { time: +e.date })).sort((a, b) => a.time - b.time);
 		}
 		catch (e) { console.warn('[InvestDepth]', e); }
+		InvestGoods.FlowRows = flow;
+		InvestGoods.Trades = trades;
 		InvestGoods.Readings = readings;
 		InvestGoods.Ledger = ledger;
 		InvestGoods.Netto = netto;
@@ -695,34 +724,152 @@ let InvestGoods = {
 
 
 	/**
-	 * What a goal needs: { title, kind, rows: [{ era, cells: [{ id, need, have, miss }] }], extra, eta, covered, note }.
+	 * What the net goods are made of since 16.12.2026 (H5, wish of the user, 20.12.2026): every source net, summed over all
+	 * goods of the eras, so the bars add up to the change of the net goods. Trade = received minus given (the profit, not the
+	 * turnover), research its own bar below 0. { trade, made, battle, quest, research, other } each { est, real }.
+	 *  - Recorded (Tracking, table goodsflow, from the first row on): every change by the source of its answer. Trades others
+	 *    accepted, not booked by the live push, come from the event log and are taken out of "other" of the same good.
+	 *  - Before, reconstructed (≈): trades from the event log (exact), the ledger of the tracking module up to the first
+	 *    reading (made, use = research); then per good and day stock change minus the trades of the day: a rise counts as made
+	 *    for goods of the Bronze Age (the only goods the user produced) and as quests for all others (told by the user,
+	 *    20.12.2026), a fall as research. What came in and went out on the same day cancels.
+	 */
+	Origin: () => {
+		let out = Object.fromEntries(InvestGoods.Kinds.map(k => [k, { est: 0, real: 0 }])), add = (k, n, est) => { if (n) out[k][est ? 'est' : 'real'] += n; },
+			flow = InvestGoods.FlowRows, since = flow[0]?.time ?? Infinity, start = typeof Tracking !== 'undefined' ? Tracking.OwnBefore[0][0] : 0,
+			ids = new Set(Object.values(InvestDepth.EraGoods()).flat()), bronze = new Set(InvestDepth.EraGoods().BronzeAge || []),
+			trades = InvestGoods.Trades.filter(e => e.time >= start),
+			value = (e, good) => (e.need?.good_id === good ? Number(e.need.value) || 0 : 0) - (e.offer?.good_id === good ? Number(e.offer.value) || 0 : 0),
+			own = e => (ids.has(e.need?.good_id) ? Number(e.need.value) || 0 : 0) - (ids.has(e.offer?.good_id) ? Number(e.offer.value) || 0 : 0),
+			net = (good, from, to) => trades.filter(e => e.time > from && e.time <= to).reduce((n, e) => n + value(e, good), 0);
+		// before the recording
+		for (let e of trades) if (e.time < since) add('trade', own(e), true);
+		// start = stock before, trade = in the event log already: no bar of their own
+		for (let r of InvestGoods.Ledger) if (r.time < since && ids.has(r.good) && (r.src === 'made' || r.src === 'use')) add(r.src === 'made' ? 'made' : 'research', r.change, true);
+		// the first reading (end of the ledger), then the last reading of every day
+		let points = [], readings = InvestGoods.Readings.filter(r => r.time < since);
+		for (let [i, r] of readings.entries()) {
+			let day = moment(r.time).format('YYYY-MM-DD'), point = { day: day, end: i ? Math.min(r.time + 3600000, since) : r.time, stock: r.stock };
+			if (i > 1 && points.at(-1).day === day) points[points.length - 1] = point;
+			else points.push(point);
+		}
+		for (let i = 1; i < points.length; i++) for (let good of ids) {
+			let other = (Number(points[i].stock[good]) || 0) - (Number(points[i - 1].stock[good]) || 0) - net(good, points[i - 1].end, points[i].end);
+			add(other < 0 ? 'research' : bronze.has(good) ? 'made' : 'quest', other, true);
+		}
+		// recorded
+		let others = {}, booked = new Set(flow.filter(r => r.src === 'trade' && r.ref != null).map(r => String(r.ref)));
+		for (let r of flow) {
+			if (!ids.has(r.good)) continue;
+			if (r.src === 'other' || !out[r.src]) others[r.good] = (others[r.good] || 0) + r.change;
+			else add(r.src, r.change, false);
+		}
+		// trades of the log that the recording booked already (live push, ref = event id) count once
+		for (let e of trades) {
+			if (e.time < since || booked.has(String(e.eventid))) continue;
+			add('trade', own(e), false);
+			for (let good of [e.need?.good_id, e.offer?.good_id]) if (ids.has(good)) others[good] = (others[good] || 0) - value(e, good);
+		}
+		for (let good of Object.keys(others)) add('other', others[good], false);
+		return { kinds: out, since: since };
+	},
+	Kinds: ['trade', 'made', 'battle', 'quest', 'research', 'other'],
+	KindColors: { trade: '#338ced', made: '#0aac23', battle: '#e24d8b', quest: '#d28e05', research: '#eb6263', other: '#9887ef' },
+
+
+	/**
+	 * The parts as six bars instead of Ø per day (wish of the user, 20.12.2026), the reconstructed part paler, below 0 with
+	 * a minus. Name and value under the bar, the value green (red below 0), so it never runs into the bar; no sum below
+	 * (wish of the user, 20.12.2026: Σ, goods > 0 and era away, the sum is in the tooltip of the head).
+	 */
+	OriginSum: () => {
+		let o = InvestGoods.Origin(), n = InvestGoods.Kinds.reduce((sum, k) => sum + o.kinds[k].est + o.kinds[k].real, 0);
+		return (n > 0 ? '+' : n < 0 ? '−' : '') + InvestDepth.Num(Math.abs(n));
+	},
+	OriginHtml: () => {
+		let t = InvestDepth.t, o = InvestGoods.Origin(), total = k => o.kinds[k].est + o.kinds[k].real,
+			max = Math.max(1, ...InvestGoods.Kinds.map(k => Math.abs(total(k)))),
+			since = o.since === Infinity ? '' : moment(o.since).format('DD.MM. HH:mm'),
+			signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + InvestBP.Compact(Math.abs(n));
+		return InvestGoods.Kinds.map(k => {
+			let v = o.kinds[k], color = InvestGoods.KindColors[k],
+				tip = `${t('From_' + k)}: ${signed(total(k))}\n` + (v.est ? `≈ ${signed(v.est)} ${t('OriginEst')}\n` : '') + (since ? `${signed(v.real)} ${t('OriginReal', { date: since })}` : t('OriginNone'));
+			return `<div class="id-or" title="${FH.HTML.Tooltip(tip + '\n\n' + t('From_' + k + 'Desc'))}">`
+				+ `<div class="id-orb"><i style="width:${Math.abs(v.est) / max * 100}%;background:${color};opacity:0.45"></i><i style="width:${Math.abs(v.real) / max * 100}%;background:${color}"></i></div>`
+				+ `<div class="id-fig"><span>${t('From_' + k)}</span><b class="${total(k) < 0 ? 'id-neg' : 'id-pos'}">${v.est && !v.real ? '≈' : ''}${signed(total(k))}</b></div></div>`;
+		}).join('');
+	},
+
+
+	/**
+	 * Exchange of one GB (H4, 20.12.2026, checked in the backup of 19.12.2026: npcTradeIn gives 2 pieces and gets 1 chosen
+	 * piece, the costs of getExchangeCosts on top, at most 5 a day). It makes no blueprints, it turns surplus pieces into
+	 * missing ones. Needed per piece = sets up to the goal level of the BP tab (UnlockCosts, one of each piece per set).
+	 * Per kind: missing M, surplus S, exchanges = min(M, floor(S / 2)), the rest only with new blueprints. Exact, no guess.
+	 * @returns {{ level, trades, rest, kinds: { c, g }, cost, left, time } | { error }}
+	 */
+	Trade: (gb, level) => {
+		if (!level) return { error: 'NoTarget' };
+		let entity = typeof GBLevels !== 'undefined' ? GBLevels.Entity(gb) : null, state = entity ? GBLevels.State(entity) : { level: 0, max: null },
+			goal = InvestBP.Goal(gb, state.level, state.max, level), now = InvestDepth.Snaps[gb]?.at(-1);
+		if (!goal) return { error: 'NoTarget' };
+		if (!now?.pc) return { error: 'NoPieces' };
+		let kinds = {};
+		for (let k of ['c', 'g']) {
+			let sets = (k === 'c' ? goal.needC : goal.needG) / 9, pieces = now['p' + k] || Array(9).fill(0),
+				missing = pieces.reduce((n, p) => n + Math.max(0, sets - p), 0), surplus = pieces.reduce((n, p) => n + Math.max(0, p - sets), 0),
+				trades = Math.min(missing, Math.floor(surplus / 2));
+			kinds[k] = { sets: sets, missing: missing, surplus: surplus, trades: trades, rest: missing - trades };
+		}
+		let cost = InvestDepth.Costs[gb];
+		return {
+			level: goal.to, kinds: kinds, trades: kinds.c.trades + kinds.g.trades, rest: kinds.c.rest + kinds.g.rest,
+			cost: cost?.costs || null, left: cost?.left, time: cost?.time, seen: now.time
+		};
+	},
+
+
+	/**
+	 * Goal level of a GB for the exchange: its own (wish of the user, 20.12.2026: may differ from the BP tab), without one
+	 * the goal of the BP tab.
+	 */
+	Level: (goal) => goal.target || InvestBP.Load().target[goal.gb] || 0,
+
+
+	/**
+	 * What a goal needs: { title, kind, rows: [{ era, cells }], extra, eta, covered, note, need }.
 	 */
 	Plan: (goal) => {
 		let t = InvestDepth.t, eras = InvestDepth.EraGoods(), current = Technologies.Eras[FH.CurrentEra] || FH.CurrentEraID;
 		if (goal.type === 'bp') {
-			let gb = goal.gb, now = InvestDepth.Snaps[gb]?.at(-1)?.c || 0, missing = Math.max(0, (goal.target || 0) - now), cost = InvestDepth.Costs[gb],
-				title = `${InvestDepth.GbName(gb)} ${goal.target} BP`;
-			if (!cost) return { title: title, kind: t('GoalBP'), rows: [], extra: `<p class="id-note">${t('NoCosts')}</p>`, eta: '–', covered: null, note: t('HaveBP', { n: now }) };
-			let goods = Object.entries(cost.costs).filter(([id]) => id !== 'money' && id !== 'supplies'),
-				cells = goods.map(([id, n]) => InvestGoods.Cell(id, n * missing)),
-				perDay = Math.max(5, cost.left || 0);
+			let gb = goal.gb, level = InvestGoods.Level(goal), x = InvestGoods.Trade(gb, level),
+				title = InvestDepth.GbName(gb) + (level ? ' → ' + level : '');
+			if (x.error) return { title: title, kind: t('GoalBP'), rows: [], extra: `<p class="id-note">${t(x.error)}</p>`, eta: '–', covered: null, note: '' };
+			let goods = Object.entries(x.cost || {}).filter(([id]) => id !== 'money' && id !== 'supplies'),
+				cells = goods.map(([id, n]) => InvestGoods.Cell(id, n * x.trades)),
+				perDay = Math.max(1, x.left ?? 5),
+				days = Math.max(x.trades ? Math.ceil(x.trades / 5) : 0, ...cells.map(c => c.days)),
+				line = (label, value, cls = '') => `<div class="id-stage${cls}"><span>${label}</span><b>${value}</b></div>`,
+				extra = line(t('TradesN'), x.trades ? InvestDepth.Num(x.trades) : '✓ ' + t('NoTradeNeeded'))
+					+ (x.rest ? line(t('PiecesLeft'), InvestDepth.Num(x.rest), ' id-warn') : '')
+					+ (x.trades && !x.cost ? `<p class="id-note">${t('NoCosts')}</p>` : '')
+					+ (x.trades && x.cost?.money ? line(t('CoinsSupplies'), `${InvestDepth.Short(x.cost.money * x.trades)} / ${InvestDepth.Short((x.cost.supplies || 0) * x.trades)}`) : '');
 			return {
-				title: title, kind: t('GoalBP'), rows: [{ era: '', cells: cells }], covered: InvestGoods.Covered(cells),
-				eta: missing ? '≥ ' + t('Eta', { n: Math.ceil(missing / perDay) }).replace('≈ ', '') : '✓',
-				note: t('Seen', { date: moment(cost.time).format('DD.MM. HH:mm') }),
-				extra: `<div class="id-stage"><span>${t('Missing')}</span><b>${t('Trades', { n: missing })}</b></div>`
-					+ (cost.costs.money ? `<div class="id-stage"><span>${t('CoinsSupplies')}</span><b>${InvestDepth.Short((cost.costs.money || 0) * missing)} / ${InvestDepth.Short((cost.costs.supplies || 0) * missing)}</b></div>` : '')
-					+ `<div class="id-stage"><span>${t('PerDayMax', { n: perDay })}</span><b>${t('LeftToday', { n: cost.left ?? '–' })}</b></div>`
+				title: title, kind: t('GoalBP'), rows: cells.length && x.trades ? [{ era: '', cells: cells }] : [], extra: extra,
+				covered: x.trades && x.cost ? InvestGoods.Covered(cells) : null,
+				eta: !x.trades ? '✓' : days === Infinity ? `<span class="id-down">${t('Open')}</span>` : '≥ ' + t('Eta', { n: days }).replace('≈ ', ''),
+				note: x.cost ? t('Seen', { date: moment(x.time).format('DD.MM. HH:mm') }) : '',
+				tip: t('TradeDesc', { day: perDay }) + `\n${t('Bronze')}: ${x.kinds.c.missing} / ${x.kinds.c.surplus}` + (x.kinds.g.sets ? `\n${t('GoldLabel')}: ${x.kinds.g.missing} / ${x.kinds.g.surplus} (${t('GoldUntested')})` : '')
 			};
 		}
 		let target = goal.type === 'next' ? current : Technologies.Eras[goal.era] || current + 2,
 			need = InvestGoods.Research(target),
 			kind = goal.type === 'next' ? t('NextEra') : t('GoalEra'),
-			title = goal.type === 'next' ? t('Reach', { era: InvestDepth.EraLong(Technologies.EraNames[current + 1]) }) : InvestDepth.EraLong(Technologies.EraNames[target]);
+			title = goal.type === 'next' ? InvestDepth.EraShort(Technologies.EraNames[current + 1]) : InvestDepth.EraLong(Technologies.EraNames[target]);
 		if (!need) return { title: title, kind: kind, rows: [], extra: `<p class="id-note">${t('NoResearch')}</p>`, eta: '–', covered: null, note: '' };
 		let rows = Object.entries(eras).map(([era, ids]) => ({ era: era, cells: ids.filter(id => need[id] > 0).map(id => InvestGoods.Cell(id, need[id])) }))
 			.filter(r => r.cells.length).map(r => Object.assign(r, { cells: eras[r.era].map(id => need[id] > 0 ? r.cells.find(c => c.id === id) : null) }));
-		return { title: title, kind: kind, rows: rows, covered: InvestGoods.Covered(rows.flatMap(r => r.cells.filter(Boolean))), eta: InvestGoods.Eta(rows.flatMap(r => r.cells.filter(Boolean))), note: t('ResearchNote'), extra: '' };
+		return { title: title, kind: kind, rows: rows, need: need, covered: InvestGoods.Covered(rows.flatMap(r => r.cells.filter(Boolean))), eta: InvestGoods.Eta(rows.flatMap(r => r.cells.filter(Boolean))), note: t('ResearchNote'), extra: '' };
 	},
 
 
@@ -744,73 +891,199 @@ let InvestGoods = {
 	},
 
 
+	/**
+	 * Symbol of a good like in the technologies box (goods sprite of upstream), small.
+	 */
+	Icon: (id) => FH.Goods.Data?.[id] ? `<span class="goods-sprite id-ic ${FH.Goods.Data[id].id}"></span>` : '',
+
+
+	/**
+	 * Order of the columns (H4, 20.12.2026): the era goal farthest away on the left, then the next eras, the exchanges
+	 * (up to two GBs one above the other), the next era as a thin column on the right.
+	 */
+	Columns: (goals) => {
+		let at = g => g.type === 'era' ? Technologies.Eras[g.era] || 0 : 0,
+			list = goals.map((g, i) => ({ goal: g, i: i }));
+		return [
+			...list.filter(x => x.goal.type === 'era').sort((a, b) => at(b.goal) - at(a.goal)).map(x => [x]),
+			list.filter(x => x.goal.type === 'bp').slice(0, 2),
+			list.filter(x => x.goal.type === 'next').slice(0, 1)
+		].filter(c => c.length);
+	},
+	Max: { era: 3, bp: 2, next: 1 },
+
+
 	Html: () => {
-		let s = InvestGoods.Load(), t = InvestDepth.t, eras = InvestDepth.EraGoods(),
+		let s = Object.assign(InvestGoods.Load(), { days: 0 }), t = InvestDepth.t, eras = InvestDepth.EraGoods(),
 			current = FH.CurrentEra && eras[FH.CurrentEra] ? FH.CurrentEra : Object.keys(eras).at(-1),
 			pick = s.pick || 'era:' + current, ids = pick.startsWith('good:') ? [pick.slice(5)] : eras[pick.slice(4)] || [];
-		let bar = InvestDepth.Bar(s.days, 'data-goods-days',
-			`<span class="id-hint">${t('GoodsHint')}</span>`
-			+ (s.goals.length < 3 ? `<span class="btn-group id-right"><button class="btn btn-slim" data-goods-add="1">${t('AddGoal')}</button></span>` : ''));
-		let cards = s.goals.map((goal, i) => InvestGoods.Card(goal, i, eras)).join('');
-		let netto = InvestDepth.Series(InvestGoods.Netto.map(r => ({ time: r.time, v: r.goods })), s.days),
-			picked = InvestDepth.Series(InvestGoods.Rows(ids), s.days),
-			all = Object.values(eras).flat(), perDay = InvestDepth.Rate(InvestDepth.Series(InvestGoods.Netto.map(r => ({ time: r.time, v: r.goods })), 7)),
+		let cols = InvestGoods.Columns(s.goals),
+			width = col => col[0].goal.type === 'next' ? '74px' : col[0].goal.type === 'bp' ? 'minmax(0, 1fr)' : 'minmax(0, 1.35fr)',
+			grid = `<div class="id-grid id-gw" style="grid-template-columns:${cols.map(width).join(' ') || '1fr'}">`
+				+ cols.map(col => `<div class="id-stack">${col.map(x => InvestGoods.Card(x.goal, x.i, eras)).join('')}</div>`).join('')
+				+ (cols.length ? '' : `<p class="id-empty">${t('Empty')}</p>`) + `</div>`;
+		// net goods and the chosen curve back to 16.12. (ledger of the tracking module), ≈ before the first reading
+		let nettoRows = InvestGoods.Netto.map(r => ({ time: r.time, v: r.goods })),
+			netto = InvestDepth.Series(nettoRows, 0),
+			picked = InvestDepth.Series(InvestGoods.Rows(ids), 0),
+			real = InvestGoods.Readings[0]?.time,
 			select = `<select class="id-pick" data-goods-pick="1">${Object.entries(eras).map(([era, list]) => `<optgroup label="${InvestDepth.esc(InvestDepth.EraLong(era))}">`
 				+ `<option value="era:${era}"${pick === 'era:' + era ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.EraLong(era))} (${t('AllFive')})</option>`
-				+ list.map(id => `<option value="good:${id}"${pick === 'good:' + id ? ' selected' : ''}>  ${InvestDepth.esc(InvestDepth.GoodName(id))}</option>`).join('') + `</optgroup>`).join('')}</select>`;
-		return bar + `<div class="idw"><div class="id-grid id-n3">${cards}</div><div class="id-side">`
-			+ InvestBP.Side(t('NetGoods'), netto, InvestDepth.Colors[5], t('NetGoodsDesc'))
-			+ `<div class="id-mid">`
-			+ `<span>${t('PerDayShort')}<b>${perDay === null ? '–' : InvestDepth.Short(perDay)}</b></span>`
-			+ `<span>${t('Kinds')}<b>${all.filter(id => InvestGoods.Stock(id) > 0).length}</b></span>`
-			+ `<span>${t('Era')}<b>${InvestDepth.EraShort(FH.CurrentEra) || '–'}</b></span>`
-			+ `</div>`
-			+ InvestBP.Side(select, picked, InvestDepth.Colors[4], t('PickDesc'))
-			+ `</div></div>`;
+				+ list.map(id => `<option value="good:${id}"${pick === 'good:' + id ? ' selected' : ''}>  ${InvestDepth.esc(InvestDepth.GoodName(id))}</option>`).join('') + `</optgroup>`).join('')}</select>`,
+			count = type => s.goals.filter(g => g.type === type).length,
+			free = Object.keys(InvestGoods.Max).filter(type => count(type) < InvestGoods.Max[type]);
+		// figures behind a wall like the BP tab
+		let wall = `<div class="id-wall">`
+			+ `<div class="id-wg"><div class="id-wh" title="${FH.HTML.Tooltip(t('OriginDesc') + '\n\nΣ ' + InvestGoods.OriginSum() + '\n' + t('OriginSumDesc'))}">${t('Origin')}</div>`
+			+ InvestGoods.OriginHtml() + `</div>`
+			+ (free.length ? `<div class="id-wg"><div class="id-wh">${t('AddGoal')}</div>${free.map(type => `<div class="id-fig id-add" data-goods-add="${type}"><span>+ ${t({ next: 'NextEra', era: 'GoalEra', bp: 'GoalBP' }[type])}</span></div>`).join('')}</div>` : '')
+			+ `</div>`;
+		return `<div class="idw id-bpw id-goodsw">${grid}${wall}<div class="id-side">`
+			+ InvestBP.Side(t('NetGoods'), netto, InvestDepth.Colors[5], t('NetGoodsDesc'), real, `<span class="id-bigbtn" data-goods-big="1" title="${FH.HTML.Tooltip(t('BigDesc'))}">⤢</span>`)
+			+ InvestBP.Side(select, picked, InvestDepth.Colors[4], t('PickDesc'), real)
+			+ `</div></div>` + (InvestGoods.Detail !== null ? InvestGoods.DetailHtml(s.goals[InvestGoods.Detail]) : '')
+			+ (InvestGoods.Big ? InvestGoods.BigHtml(s) : '');
+	},
+
+
+	/**
+	 * Whole history of the goods, one line per era (sum of its five goods) in its own colour, over the whole tab (H6, wish
+	 * of the user, 20.12.2026). Legend on top, a click on it hides an era (Chart.js). 7 T / 30 T / all.
+	 */
+	Big: false,
+	BigChart: null,
+	BigHtml: (s) => {
+		let t = InvestDepth.t, days = s.bigDays ?? 0;
+		return `<div class="id-big"><div class="id-mt"><span>${t('BigTitle')}</span><span class="id-bigbar">`
+			+ InvestDepth.Periods().filter(v => v !== 1).map(v => `<button class="btn btn-slim${v === days ? ' btn-active' : ''}" data-goods-bigdays="${v}">${v ? FH.helper.str.Replacer(FH.t('Boxes.InvestStats.Days'), { n: v }) : FH.t('Boxes.InvestStats.All')}</button>`).join('')
+			+ `<i data-goods-big-close="1">✕</i></span></div><div class="id-bigw"><div class="id-bigc"><canvas></canvas></div><div class="id-biglegend"></div></div></div>`;
+	},
+	DrawBig: () => {
+		InvestGoods.BigChart?.destroy();
+		InvestGoods.BigChart = null;
+		let canvas = $('#invest-goods .id-big canvas')[0];
+		if (!canvas || typeof Chart === 'undefined') return;
+		let days = InvestGoods.Load().bigDays ?? 0, eras = Object.entries(InvestDepth.EraGoods()), n = eras.length,
+			// every era, also the ones not reached yet: they lie at 0 (wish of the user, 20.12.2026)
+			sets = eras.map(([era, ids], i) => ({ era: era, points: InvestDepth.Series(InvestGoods.Rows(ids), days), color: `hsl(${Math.round(i * 360 / n)}, 70%, 60%)` })),
+			had = sets.filter(x => x.points.length);
+		if (!had.length) return;
+		let min = Math.min(...had.map(x => x.points[0].x)), max = Math.max(...had.map(x => x.points.at(-1).x)), ink = 'rgba(216,207,196,0.7)';
+		for (let x of sets) {
+			x.empty = !x.points.some(p => p.y > 0);
+			if (!x.points.length) x.points = [{ x: min, y: 0 }, { x: max, y: 0 }];
+		}
+		InvestGoods.BigChart = new Chart(canvas, {
+			type: 'line',
+			data: { datasets: sets.map(x => ({ label: InvestDepth.EraShort(x.era) || x.era, data: InvestGoods.Thin(x.points), borderColor: x.color, backgroundColor: x.color, borderWidth: 1.8, pointRadius: 0, pointHitRadius: 4, cubicInterpolationMode: 'monotone' })) },
+			options: {
+				animation: false, maintainAspectRatio: false, parsing: false, normalized: true,
+				interaction: { mode: 'nearest', intersect: false },
+				plugins: {
+					legend: { display: false },
+					tooltip: { callbacks: { title: items => items.length ? moment(items[0].parsed.x).format('DD.MM. HH:mm') : '', label: item => `${item.dataset.label}: ${InvestDepth.Num(item.parsed.y)}` } }
+				},
+				scales: {
+					x: { type: 'time', min: min, max: max, ticks: { color: ink, font: { size: 9 }, maxTicksLimit: 8, callback: v => moment(v).format(max - min > InvestStats.Day * 1.5 ? 'DD.MM.' : 'HH:mm') }, grid: { color: 'rgba(255,255,255,0.05)' } },
+					y: { min: 0, ticks: { color: ink, font: { size: 9 }, callback: v => InvestDepth.Short(v) }, grid: { color: 'rgba(255,255,255,0.05)' } }
+				}
+			}
+		});
+		// legend of our own: three even columns beside the chart (wish of the user, 20.12.2026: cleaner, all eras), a click
+		// hides an era; eras without goods paler
+		let $legend = $('#invest-goods .id-biglegend').empty();
+		sets.forEach((x, i) => $(`<span data-goods-era="${i}"${x.empty ? ' class="id-zero"' : ''}><i style="background:${x.color}"></i>${InvestDepth.esc(InvestDepth.EraShort(x.era) || x.era)}</span>`).appendTo($legend));
+	},
+
+
+	/**
+	 * Smooth like the curves of the tab: the stock at up to 60 evenly spaced times (a monotone curve through them, first
+	 * and last value exact), so the hourly jumps do not make a saw.
+	 */
+	Thin: (points) => {
+		if (points.length < 3) return points;
+		let x0 = points[0].x, x1 = points.at(-1).x, n = Math.min(60, points.length), at = v => (points.findLast(p => p.x <= v) || points[0]).y;
+		return Array.from({ length: n }, (_, i) => { let x = x0 + (x1 - x0) * i / (n - 1); return { x: x, y: i === n - 1 ? points.at(-1).y : at(x) }; });
 	},
 
 
 	Card: (goal, i, eras) => {
-		let t = InvestDepth.t, color = InvestDepth.Colors[(i + 1) % InvestDepth.Colors.length];
+		let t = InvestDepth.t, color = goal.type === 'bp' ? InvestDepth.Colors[4] : InvestDepth.Colors[2], thin = goal.type === 'next';
 		if (InvestGoods.Editing === i) return InvestGoods.Editor(goal, i, eras);
-		let p = InvestGoods.Plan(goal),
-			grid = p.rows.map(r => `<div class="id-gg"><span>${r.era ? InvestDepth.EraShort(r.era) : ''}</span>${r.cells.map(c => c
-				? `<div class="id-gc${c.miss ? ' id-short' : ''}" title="${FH.HTML.Tooltip(`${InvestDepth.GoodName(c.id)}: ${InvestDepth.Num(c.have)} / ${InvestDepth.Num(c.need)}` + (c.miss ? '\n' + (c.days === Infinity ? t('NoFlow') : t('Eta', { n: c.days })) : ''))}"><i style="width:${Math.min(100, c.have / c.need * 100)}%"></i><b>${c.miss ? '−' + InvestDepth.Short(c.miss) : '✓'}</b></div>`
-				: `<div class="id-gc id-none"></div>`).join('')}</div>`).join('');
-		return `<div class="id-cell">`
+		let p = InvestGoods.Plan(goal), num = InvestBP.Compact,
+			cell = c => `<div class="id-gc${c.miss ? ' id-short' : ''}" title="${FH.HTML.Tooltip(`${InvestDepth.GoodName(c.id)}: ${InvestDepth.Num(c.have)} / ${InvestDepth.Num(c.need)}` + (c.miss ? '\n' + (c.days === Infinity ? t('NoFlow') : t('Eta', { n: c.days })) : ''))}">`
+				+ `<i style="width:${Math.min(100, c.have / c.need * 100)}%"></i>${InvestGoods.Icon(c.id)}<b>${c.miss ? '−' + num(c.miss) : '✓'}</b></div>`,
+			// thin column: only what is missing, one below the other
+			grid = thin ? p.rows.flatMap(r => r.cells.filter(c => c && c.miss)).map(cell).join('') || (p.rows.length ? `<div class="id-gc">✓</div>` : '')
+				: p.rows.map(r => `<div class="id-gg"><span>${r.era ? InvestDepth.EraShort(r.era) : ''}</span>${r.cells.map(c => c ? cell(c) : `<div class="id-gc id-none"></div>`).join('')}</div>`).join(''),
+			open = p.need ? ` id-open" data-goods-detail="${i}" title="${FH.HTML.Tooltip(t('DetailDesc'))}` : '';
+		return `<div class="id-cell${thin ? ' id-thin' : ''}"${p.tip ? ` title="${FH.HTML.Tooltip(p.tip)}"` : ''}>`
 			+ `<div class="id-lab"><span class="id-nm">${p.kind}</span><span class="id-era"><span class="id-set" data-goods-edit="${i}">✎</span></span></div>`
-			+ `<div class="id-val id-title"><span class="id-tt">${InvestDepth.esc(p.title)}</span><span class="id-dl id-eta">${p.eta}</span></div>`
-			+ `<div class="id-ul"><i style="width:${(p.covered ?? 0) * 100}%;background:${color}"></i></div>`
-			+ `<div class="id-gl"><span>${p.covered === null ? '' : t('Covered', { n: Math.floor(p.covered * 100) })}</span><span>${p.note}</span></div>`
+			+ `<div class="id-val id-title"><span class="id-tt${open}">${InvestDepth.esc(p.title)}</span>${thin || p.covered === null ? '' : `<span class="id-dl id-pct" style="color:${color}">${Math.floor(p.covered * 100)} %</span>`}</div>`
+			// fills like the bar of the BP tab, lying (wish of the user, 20.12.2026)
+			+ `<div class="id-hbar"><i style="width:${(p.covered ?? 0) * 100}%;background:linear-gradient(90deg, ${color}33, ${color}bb);border-color:${color}"></i></div>`
+			+ `<div class="id-gl">${thin ? `<span>${p.covered === null ? '' : Math.floor(p.covered * 100) + ' %'}</span><span>${p.eta}</span>` : `<span class="id-eta2">${p.eta}</span><span>${p.note}</span>`}</div>`
 			+ `<div class="id-goods">${grid}${p.extra}</div></div>`;
 	},
 
 
 	/**
-	 * Inline editor of a goal: kind, then era or great building and number of blueprints.
+	 * Every good of an era goal as a table like the technologies box: symbol, good, need, stock, difference (H4, 20.12.2026).
+	 * Scrolls when long (Future Era).
+	 */
+	Detail: null,
+	DetailHtml: (goal) => {
+		let t = InvestDepth.t, p = goal && InvestGoods.Plan(goal);
+		if (!p?.need) return '';
+		let rows = p.rows.flatMap(r => r.cells.filter(Boolean).map(c => ({ era: r.era, c: c })));
+		return `<div class="id-detail"><div class="id-mt">${InvestDepth.esc(p.kind)}: ${InvestDepth.esc(p.title)}<i data-goods-detail-close="1">✕</i></div>`
+			+ `<div class="id-dl2"><div class="id-drow id-mhead"><span></span><span>${t('ColGood')}</span><span>${t('ColNeed')}</span><span>${t('ColHave')}</span><span>${t('ColDiff')}</span></div>`
+			+ (rows.length ? '' : `<p class="id-note">${t('DetailNone')}</p>`)
+			+ rows.map(({ era, c }) => `<div class="id-drow"><span>${InvestGoods.Icon(c.id)}</span><span>${InvestDepth.esc(InvestDepth.GoodName(c.id))} <i>${InvestDepth.EraShort(era)}</i></span>`
+				+ `<span>${InvestDepth.Num(c.need)}</span><span>${InvestDepth.Num(c.have)}</span><span class="${c.have >= c.need ? 'id-up' : 'id-down'}">${InvestDepth.Num(c.have - c.need)}</span></div>`).join('')
+			+ `</div></div>`;
+	},
+
+
+	/**
+	 * Inline editor of a goal: era or great building; the goal level of a GB is the one of the BP tab.
 	 */
 	Editor: (goal, i, eras) => {
 		let t = InvestDepth.t, current = Technologies.Eras[FH.CurrentEra] || 0,
 			later = Object.keys(eras).filter(e => Technologies.Eras[e] > current),
-			gbs = [...new Set(Object.keys(InvestDepth.Snaps).concat(Object.keys(InvestDepth.Costs)))];
-		return `<div class="id-cell id-edit" data-goods-form="${i}">`
+			own = typeof GBLevels !== 'undefined' ? GBLevels.Entities().map(e => e.cityentity_id) : [],
+			gbs = [...new Set(Object.keys(InvestDepth.Snaps).concat(Object.keys(InvestDepth.Costs), own))];
+		return `<div class="id-cell id-edit" data-goods-form="${i}" data-type="${goal.type}">`
 			+ `<div class="id-lab"><span class="id-nm">${t('EditGoal')}</span></div>`
-			+ `<label>${t('Kind')} <select name="type">${['next', 'era', 'bp'].map(k => `<option value="${k}"${goal.type === k ? ' selected' : ''}>${t({ next: 'NextEra', era: 'GoalEra', bp: 'GoalBP' }[k])}</option>`).join('')}</select></label>`
-			+ `<label>${t('GoalEra')} <select name="era">${later.map(e => `<option value="${e}"${goal.era === e ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.EraLong(e))}</option>`).join('')}</select></label>`
-			+ `<label>${t('GB')} <select name="gb">${gbs.map(gb => `<option value="${gb}"${goal.gb === gb ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.GbName(gb))}</option>`).join('')}</select></label>`
-			+ `<label>BP <input type="number" name="target" min="1" value="${goal.target || ''}"></label>`
+			+ (goal.type === 'era' ? `<label>${t('GoalEra')} <select name="era">${later.map(e => `<option value="${e}"${goal.era === e ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.EraLong(e))}</option>`).join('')}</select></label>` : '')
+			+ (goal.type === 'bp' ? `<label>${t('GB')} <select name="gb">${gbs.map(gb => `<option value="${gb}"${goal.gb === gb ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.GbName(gb))}</option>`).join('')}</select></label>`
+				+ `<label>${t('MenuGoal')} <input type="number" name="target" min="1" value="${goal.target || ''}" placeholder="${InvestBP.Load().target[goal.gb] || '–'}"></label><p class="id-note">${t('TargetShared')}</p>` : '')
 			+ `<div class="id-buttons"><button class="btn btn-slim" data-goods-save="${i}">✓</button><button class="btn btn-slim" data-goods-cancel="1">✕</button><button class="btn btn-slim" data-goods-remove="${i}">${t('Remove')}</button></div>`
 			+ `</div>`;
 	},
 
 
 	Bind: ($tab) => {
-		$tab.on('click', '[data-goods-days]', function () { InvestGoods.Set({ days: Number(this.dataset.goodsDays) }); })
-			.on('change', '[data-goods-pick]', function () { InvestGoods.Set({ pick: this.value }); })
+		$tab.on('change', '[data-goods-pick]', function () { InvestGoods.Set({ pick: this.value }); })
 			.on('click', '[data-goods-edit]', function () { InvestGoods.Editing = Number(this.dataset.goodsEdit); InvestDepth.Refresh(); })
-			.on('click', '[data-goods-add]', () => {
-				let goals = InvestGoods.Load().goals.concat([{ type: 'era' }]);
-				InvestGoods.Editing = goals.length - 1;
+			.on('click', '[data-goods-big]', (e) => { e.stopPropagation(); InvestGoods.Big = true; InvestDepth.Refresh(); })
+			.on('click', '[data-goods-big-close]', (e) => { e.stopPropagation(); InvestGoods.Big = false; InvestGoods.BigChart?.destroy(); InvestGoods.BigChart = null; InvestDepth.Refresh(); })
+			.on('click', '[data-goods-bigdays]', function (e) { e.stopPropagation(); InvestGoods.Set({ bigDays: Number(this.dataset.goodsBigdays) }); })
+			.on('click', '[data-goods-era]', function (e) {
+				e.stopPropagation();
+				let chart = InvestGoods.BigChart, i = Number(this.dataset.goodsEra);
+				if (!chart) return;
+				chart.setDatasetVisibility(i, !chart.isDatasetVisible(i));
+				chart.update();
+				$(this).toggleClass('id-off', !chart.isDatasetVisible(i));
+			})
+			.on('click', '.id-big', (e) => e.stopPropagation())
+			.on('click', '[data-goods-detail]', function (e) { e.stopPropagation(); InvestGoods.Detail = Number(this.dataset.goodsDetail); InvestDepth.Refresh(); })
+			.on('click', '.id-detail', (e) => { if (!$(e.target).is('[data-goods-detail-close]')) e.stopPropagation(); })
+			.on('click', () => { if (InvestGoods.Detail === null) return; InvestGoods.Detail = null; InvestDepth.Refresh(); })
+			.on('click', '[data-goods-add]', function () {
+				let type = this.dataset.goodsAdd, goals = InvestGoods.Load().goals.concat([{ type: type }]);
+				InvestGoods.Editing = type === 'next' ? null : goals.length - 1;
 				InvestGoods.Set({ goals: goals });
 			})
 			.on('click', '[data-goods-cancel]', () => { InvestGoods.Editing = null; InvestDepth.Refresh(); })
@@ -822,15 +1095,15 @@ let InvestGoods = {
 			})
 			.on('click', '[data-goods-save]', function () {
 				let i = Number(this.dataset.goodsSave), $form = $tab.find(`[data-goods-form="${i}"]`), goals = InvestGoods.Load().goals,
-					val = name => $form.find(`[name="${name}"]`).val();
-				goals[i] = { type: val('type'), era: val('era'), gb: val('gb'), target: Math.max(1, Number(val('target')) || 1) };
+					val = name => $form.find(`[name="${name}"]`).val(), type = $form.data('type');
+				// own goal level of the exchange, empty = the one of the BP tab
+				goals[i] = type === 'bp' ? { type: type, gb: val('gb'), target: parseInt(val('target'), 10) || 0 } : type === 'era' ? { type: type, era: val('era') } : { type: type };
 				InvestGoods.Editing = null;
 				InvestGoods.Set({ goals: goals });
 			})
 			.on('keydown', 'input, select', (e) => e.stopPropagation());
 	}
 };
-
 
 // like the tab "statistics": leaving the town hall or the tab sets the period back to all
 {
