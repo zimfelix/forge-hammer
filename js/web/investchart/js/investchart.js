@@ -313,7 +313,8 @@ let InvestChart = {
 			end = r => +r.date + InvestStats.Day - 1,
 			days = (await db.statsTreasurePlayerD.orderBy('date').toArray()).filter(r => end(r) < first),
 			sum = r => ids.reduce((n, id) => n + (Number(r.resources?.[id]) || 0), 0);
-		let rows = days.map(r => ({ time: end(r), goods: sum(r) })).concat(hours.map(r => ({ time: +r.date, goods: sum(r) })));
+		// an hour row holds the stock up to the end of its hour (backup of 20.12.2026, 06:14)
+		let rows = days.map(r => ({ time: end(r), goods: sum(r) })).concat(hours.map(r => ({ time: Math.min(+r.date + 3600000 - 1, Date.now()), goods: sum(r) })));
 		return (await InvestChart.GoodsBefore(rows[0], ids)).concat(rows);
 	},
 

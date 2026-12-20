@@ -86,7 +86,7 @@ let InvestDepth = {
 			if (r.method === 'npcTradeIn' && d?.building_id) {
 				let last = snaps[d.building_id]?.at(-1), tier = p => p?.tier?.value === 'gold' ? 'g' : 'c';
 				if (!last) continue;
-				let next = { time: r.time, c: last.c, g: last.g, pc: last.pc?.slice(), pg: last.pg?.slice() },
+				let next = { time: r.time, c: last.c, g: last.g, pc: last.pc?.slice(), pg: last.pg?.slice(), max: r.max ?? last.max },
 					move = (p, n) => {
 						let k = tier(p), i = Number(p.piece_number) || 0;
 						next[k] += n;
@@ -110,7 +110,18 @@ let InvestDepth = {
 				else c += n;
 				if (i >= 0 && i < 9) (gold ? pg : pc)[i] += n;
 			}
-			(snaps[gb] ||= []).push({ time: r.time, c: c, g: g, pc: pc, pg: pg });
+			(snaps[gb] ||= []).push({ time: r.time, c: c, g: g, pc: pc, pg: pg, max: r.max ?? null });
+		}
+		// unlocking a level sends no blueprint answer (seen 19.12.2026): if more levels are unlocked now than when the last
+		// stock was seen, each piece is short by the sets of those levels (UnlockCosts, like InvestBP.Goal), until the next answer
+		if (typeof GBLevels !== 'undefined' && typeof GreatBuildings !== 'undefined') for (let gb of Object.keys(snaps)) {
+			let last = snaps[gb].at(-1), unlock = GreatBuildings.Levels?.[gb]?.UnlockCosts, now = null;
+			try { now = GBLevels.State(GBLevels.Entity(gb)).max; } catch (e) { now = null; }
+			if (!unlock || typeof last.max !== 'number' || typeof now !== 'number' || now <= last.max) continue;
+			let sets = list => (list || []).slice(last.max, now).reduce((n, v) => n + (v || 0), 0), c = sets(unlock.CopperBlueprints), g = sets(unlock.GoldBlueprints);
+			if (!c && !g) continue;
+			snaps[gb].push({ time: Date.now(), c: Math.max(0, last.c - 9 * c), g: Math.max(0, last.g - 9 * g), pc: last.pc?.map(n => Math.max(0, n - c)),
+				pg: last.pg?.map(n => Math.max(0, n - g)), max: now, unlocked: 1 });
 		}
 		InvestDepth.Snaps = snaps;
 		InvestDepth.Costs = costs;
@@ -306,7 +317,8 @@ let InvestDepth = {
 
 
 // new goods show at once in the goods tab (20.12.2026), after the tracking module has written them
-FH.proxy.addHandler('ResourceService', 'getPlayerResources', () => {
+// both answers with the stock (the market sends the bag, seen 20.12.2026: the tab only changed after opening it again)
+for (let method of ['getPlayerResources', 'getPlayerResourceBag']) FH.proxy.addHandler('ResourceService', method, () => {
 	if ($('#invest-goods').is(':visible') && InvestGoods.Editing === null && InvestGoods.Detail === null && !InvestGoods.Big) setTimeout(InvestDepth.Refresh, 1500);
 });
 
@@ -607,7 +619,13 @@ let InvestGoods = {
 	FlowRows: [],
 	Trades: [],
 
-	Load: () => InvestDepth.Load(InvestGoods.Key, InvestGoods.Defaults),
+	// three fixed columns (wish of the user, 20.12.2026): no adding or removing, only editing with ✎; a kind that is
+	// missing (removed in an older version) comes back with its default
+	Load: () => {
+		let s = InvestDepth.Load(InvestGoods.Key, InvestGoods.Defaults), goals = Array.isArray(s.goals) ? s.goals.slice() : [];
+		for (let d of InvestGoods.Defaults.goals) if (!goals.some(g => g.type === d.type)) goals.push(Object.assign({}, d));
+		return Object.assign(s, { goals: goals });
+	},
 	Set: (change) => { InvestDepth.Save(InvestGoods.Key, InvestGoods.Defaults, change); InvestDepth.Refresh(); },
 
 
@@ -619,7 +637,9 @@ let InvestGoods = {
 				let db = IndexDB.db, hours = await db.statsTreasurePlayerH.orderBy('date').toArray(), first = hours[0] ? +hours[0].date : Infinity,
 					end = r => +r.date + InvestStats.Day - 1,
 					days = (await db.statsTreasurePlayerD.orderBy('date').toArray()).filter(r => end(r) < first);
-				readings = days.map(r => ({ time: end(r), stock: r.resources || {} })).concat(hours.map(r => ({ time: +r.date, stock: r.resources || {} })));
+				// an hour row is dated at its start but holds the stock up to its end (seen in the backup of 20.12.2026, 06:14: the
+				// trades of 05:50 were in the row of 05:00), so it counts at the end of its hour, the running one now
+				readings = days.map(r => ({ time: end(r), stock: r.resources || {} })).concat(hours.map(r => ({ time: Math.min(+r.date + 3600000 - 1, Date.now()), stock: r.resources || {} })));
 			}
 			if (typeof Tracking !== 'undefined' && Tracking.db) ledger = (await Tracking.db.goods.orderBy('time').toArray()).filter(r => !readings.length || r.time < readings[0].time);
 			netto = await InvestChart.Goods();
@@ -749,13 +769,23 @@ let InvestGoods = {
 		// the first reading (end of the ledger), then the last reading of every day
 		let points = [], readings = InvestGoods.Readings.filter(r => r.time < since);
 		for (let [i, r] of readings.entries()) {
-			let day = moment(r.time).format('YYYY-MM-DD'), point = { day: day, end: i ? Math.min(r.time + 3600000, since) : r.time, stock: r.stock };
+			let day = moment(r.time).format('YYYY-MM-DD'), point = { day: day, end: Math.min(r.time, since), stock: r.stock };
 			if (i > 1 && points.at(-1).day === day) points[points.length - 1] = point;
 			else points.push(point);
 		}
 		for (let i = 1; i < points.length; i++) for (let good of ids) {
 			let other = (Number(points[i].stock[good]) || 0) - (Number(points[i - 1].stock[good]) || 0) - net(good, points[i - 1].end, points[i].end);
 			add(other < 0 ? 'research' : bronze.has(good) ? 'made' : 'quest', other, true);
+		}
+		// from the last reading to the first recorded stock (review 20.12.2026: else this hour was missing and Σ was off):
+		// the stock before the first row of a good, a good without rows has not changed since then
+		if (flow.length && points.length) {
+			let lastPoint = points.at(-1), first = {};
+			for (let r of flow) if (!(r.good in first)) first[r.good] = r.stock - r.change;
+			for (let good of ids) {
+				let other = (good in first ? first[good] : InvestGoods.Stock(good)) - (Number(lastPoint.stock[good]) || 0) - net(good, lastPoint.end, since);
+				add(other < 0 ? 'research' : bronze.has(good) ? 'made' : 'quest', other, true);
+			}
 		}
 		// recorded
 		let others = {}, booked = new Set(flow.filter(r => r.src === 'trade' && r.ref != null).map(r => String(r.ref)));
@@ -764,11 +794,18 @@ let InvestGoods = {
 			if (r.src === 'other' || !out[r.src]) others[r.good] = (others[r.good] || 0) + r.change;
 			else add(r.src, r.change, false);
 		}
-		// trades of the log that the recording booked already (live push, ref = event id) count once
+		// trades of the log that the recording booked already (live push, ref = event id) count once. Received goods come out
+		// of "other"; given ones only as far as "other" lost them: an own offer may have taken them when it was made, then
+		// they are booked as trade already (review 20.12.2026)
 		for (let e of trades) {
 			if (e.time < since || booked.has(String(e.eventid))) continue;
-			add('trade', own(e), false);
-			for (let good of [e.need?.good_id, e.offer?.good_id]) if (ids.has(good)) others[good] = (others[good] || 0) - value(e, good);
+			let got = e.need?.good_id, n = Number(e.need?.value) || 0, gave = e.offer?.good_id, m = Number(e.offer?.value) || 0;
+			if (ids.has(got) && n) { add('trade', n, false); others[got] = (others[got] || 0) - n; }
+			if (ids.has(gave) && m) {
+				let take = Math.min(m, Math.max(0, -(others[gave] || 0)));
+				add('trade', -take, false);
+				others[gave] = (others[gave] || 0) + take;
+			}
 		}
 		for (let good of Object.keys(others)) add('other', others[good], false);
 		return { kinds: out, since: since };
@@ -929,14 +966,11 @@ let InvestGoods = {
 			real = InvestGoods.Readings[0]?.time,
 			select = `<select class="id-pick" data-goods-pick="1">${Object.entries(eras).map(([era, list]) => `<optgroup label="${InvestDepth.esc(InvestDepth.EraLong(era))}">`
 				+ `<option value="era:${era}"${pick === 'era:' + era ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.EraLong(era))} (${t('AllFive')})</option>`
-				+ list.map(id => `<option value="good:${id}"${pick === 'good:' + id ? ' selected' : ''}>  ${InvestDepth.esc(InvestDepth.GoodName(id))}</option>`).join('') + `</optgroup>`).join('')}</select>`,
-			count = type => s.goals.filter(g => g.type === type).length,
-			free = Object.keys(InvestGoods.Max).filter(type => count(type) < InvestGoods.Max[type]);
+				+ list.map(id => `<option value="good:${id}"${pick === 'good:' + id ? ' selected' : ''}>  ${InvestDepth.esc(InvestDepth.GoodName(id))}</option>`).join('') + `</optgroup>`).join('')}</select>`;
 		// figures behind a wall like the BP tab
 		let wall = `<div class="id-wall">`
 			+ `<div class="id-wg"><div class="id-wh" title="${FH.HTML.Tooltip(t('OriginDesc') + '\n\nΣ ' + InvestGoods.OriginSum() + '\n' + t('OriginSumDesc'))}">${t('Origin')}</div>`
 			+ InvestGoods.OriginHtml() + `</div>`
-			+ (free.length ? `<div class="id-wg"><div class="id-wh">${t('AddGoal')}</div>${free.map(type => `<div class="id-fig id-add" data-goods-add="${type}"><span>+ ${t({ next: 'NextEra', era: 'GoalEra', bp: 'GoalBP' }[type])}</span></div>`).join('')}</div>` : '')
 			+ `</div>`;
 		return `<div class="idw id-bpw id-goodsw">${grid}${wall}<div class="id-side">`
 			+ InvestBP.Side(t('NetGoods'), netto, InvestDepth.Colors[5], t('NetGoodsDesc'), real, `<span class="id-bigbtn" data-goods-big="1" title="${FH.HTML.Tooltip(t('BigDesc'))}">⤢</span>`)
@@ -1058,7 +1092,7 @@ let InvestGoods = {
 			+ (goal.type === 'era' ? `<label>${t('GoalEra')} <select name="era">${later.map(e => `<option value="${e}"${goal.era === e ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.EraLong(e))}</option>`).join('')}</select></label>` : '')
 			+ (goal.type === 'bp' ? `<label>${t('GB')} <select name="gb">${gbs.map(gb => `<option value="${gb}"${goal.gb === gb ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.GbName(gb))}</option>`).join('')}</select></label>`
 				+ `<label>${t('MenuGoal')} <input type="number" name="target" min="1" value="${goal.target || ''}" placeholder="${InvestBP.Load().target[goal.gb] || '–'}"></label><p class="id-note">${t('TargetShared')}</p>` : '')
-			+ `<div class="id-buttons"><button class="btn btn-slim" data-goods-save="${i}">✓</button><button class="btn btn-slim" data-goods-cancel="1">✕</button><button class="btn btn-slim" data-goods-remove="${i}">${t('Remove')}</button></div>`
+			+ `<div class="id-buttons"><button class="btn btn-slim" data-goods-save="${i}">✓</button><button class="btn btn-slim" data-goods-cancel="1">✕</button></div>`
 			+ `</div>`;
 	},
 
@@ -1081,18 +1115,7 @@ let InvestGoods = {
 			.on('click', '[data-goods-detail]', function (e) { e.stopPropagation(); InvestGoods.Detail = Number(this.dataset.goodsDetail); InvestDepth.Refresh(); })
 			.on('click', '.id-detail', (e) => { if (!$(e.target).is('[data-goods-detail-close]')) e.stopPropagation(); })
 			.on('click', () => { if (InvestGoods.Detail === null) return; InvestGoods.Detail = null; InvestDepth.Refresh(); })
-			.on('click', '[data-goods-add]', function () {
-				let type = this.dataset.goodsAdd, goals = InvestGoods.Load().goals.concat([{ type: type }]);
-				InvestGoods.Editing = type === 'next' ? null : goals.length - 1;
-				InvestGoods.Set({ goals: goals });
-			})
 			.on('click', '[data-goods-cancel]', () => { InvestGoods.Editing = null; InvestDepth.Refresh(); })
-			.on('click', '[data-goods-remove]', function () {
-				let goals = InvestGoods.Load().goals;
-				goals.splice(Number(this.dataset.goodsRemove), 1);
-				InvestGoods.Editing = null;
-				InvestGoods.Set({ goals: goals });
-			})
 			.on('click', '[data-goods-save]', function () {
 				let i = Number(this.dataset.goodsSave), $form = $tab.find(`[data-goods-form="${i}"]`), goals = InvestGoods.Load().goals,
 					val = name => $form.find(`[name="${name}"]`).val(), type = $form.data('type');

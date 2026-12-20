@@ -885,15 +885,6 @@
 	color: #ffb539;
 }
 
-.idw .id-add {
-	cursor: pointer;
-}
-
-.idw .id-add:hover span {
-	color: #ffb539;
-	opacity: 1;
-}
-
 /* every good of an era goal like the technologies box, scrolls when long */
 #invest-goods .id-detail {
 	position: absolute;
