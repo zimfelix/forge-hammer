@@ -587,3 +587,26 @@
 		display: none;
 	}
 }
+
+/* ⇄ in the head of the date column: since / point change of 7 days (20.12.2026) */
+#FriendsCompassBody .fc-colswap {
+	margin-right: 3px;
+	padding: 0 2px;
+	border-radius: 3px;
+	opacity: 0.6;
+	cursor: pointer;
+}
+
+#FriendsCompassBody .fc-colswap:hover {
+	background: rgba(255, 255, 255, 0.12);
+	opacity: 1;
+}
+
+#FriendsCompassBody .fc-pts {
+	text-align: right;
+	white-space: nowrap;
+}
+
+#FriendsCompassBody .fc-pts-down small {
+	color: #ff6b6b;
+}

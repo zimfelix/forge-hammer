@@ -13,3 +13,10 @@ Fork: Freunde-Kompass (Freundesliste, Kategorien, offene Anfragen, Aktivität, V
 - **Gilden:** Rang und Rollen nur aus im Spiel geöffneten Fenstern, Speicher `FriendsCompassGuilds`. Krone nur in den Top 20 (Einstellung `crownTopOnly`).
 
 **Im Spiel bestätigt (18.12.2026), jeweils ohne Neustart:** Annahme der eigenen Anfrage (⧗ −1, → +1, Summe gleich); neue Anfrage sofort mit Name, Punkten und Gilde; eigene Anfrage zurückziehen; erhaltene Anfrage annehmen (←); Kapazitätszeile.
+
+## Punkte-Änderung 7 Tage (20.12.2026)
+
+Wunsch des Nutzers: ⇄ im Kopf der Spalte „Seit“ schaltet zwischen „Seit“ (erstmals erfasst) und **„7 T“** = Punkte-Zuwachs der letzten 7 Tage (kurz wie die Punkte, voller Wert und Stand im Tooltip, sortierbar, Speicher `FriendsCompassDateCol`). Nur die 7 Tage werden gezeigt („am sinnvollsten“); 1 T, 30 T, Kämpfe und % bleiben nur gespeichert. In der Liste „Entfernt“ immer das Datum.
+
+- **Startwert einmalig aus ForgeDB** (Ausnahme in `AGENTS.md`): Der Agent liest per Sitegeist auf `foestats.com/de/de1/players/` die Suche je Freund (Schnittstelle `api.forge-db.com/api/datatables/players/de/de1`, Zuordnung über die **Spieler-ID**, nicht den Namen) und schreibt `js/web/friendscompass/data/forgedb-start.json` (`players[id]`: `points`, `d1`, `d7`, `d30`, `battles`, `b1`, `upd` = Stand bei ForgeDB, `inactive`). Die Datei steht in `.git/info/exclude`, nie committen. Nur Welt **de1**.
+- **Danach passiv:** Punkte aus der Tracking-Tabelle `scores` und der Liste selbst (`score`, `lastSeen`). Rechnung (`FriendsCompass.Points`): bekannte Punkte über die Zeit (ForgeDB: Stand, Stand − d1/d7/d30 an den Tagen davor), dazwischen gerade, 7 T = letzter Wert − Wert 7 Tage davor; vor dem ersten bekannten Wert „–“.

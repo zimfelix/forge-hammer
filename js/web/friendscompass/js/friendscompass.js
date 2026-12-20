@@ -754,6 +754,9 @@ let FriendsCompass = {
 
 		// the removed list is about the date, so it always shows it
 		let showDate = FriendsCompass.Filter === 'removed' || FriendsCompass.GetSetting('showSinceCol');
+		// fork: the column "since" turns into the point change of 7 days (wish of the user, 20.12.2026)
+		let pts = FriendsCompass.Filter !== 'removed' && FriendsCompass.Points.Mode() === 'pts';
+		if (pts) await FriendsCompass.Points.Load();
 
 		let dateCls = 'fc-date' + (FriendsCompass.Filter === 'removed' ? ' fc-date-keep' : '');
 
@@ -773,7 +776,7 @@ let FriendsCompass = {
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
 			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
-			${showDate ? th('date', dateCls, FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : 'Boxes.FriendsCompass.FirstSeen')) : ''}
+			${showDate ? th('date', dateCls, (FriendsCompass.Filter === 'removed' ? '' : `<span class="fc-colswap" title="${FH.t('Boxes.FriendsCompass.Points.Swap')}">⇄</span>`) + FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : pts ? 'Boxes.FriendsCompass.Points.Head' : 'Boxes.FriendsCompass.FirstSeen'), false, pts ? FH.t('Boxes.FriendsCompass.Points.Desc') : '') : ''}
 		</tr></thead><tbody>`);
 
 		let origin = FriendsCompass.Origin.Load(),
@@ -795,7 +798,7 @@ let FriendsCompass = {
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}</td>
 				${profits ? ProfitTracker.Cells(profits[p.id]) : ''}
-				${showDate ? `<td class="${dateCls}" title="${date ? moment(date).format('DD.MM.YYYY HH:mm') : ''}"><small>${date ? moment(date).format(moment(date).isSame(moment(), 'year') ? 'DD.MM.' : 'DD.MM.YY') : ''}</small></td>` : ''}
+				${showDate && pts ? FriendsCompass.Points.Cell(p, dateCls) : showDate ? `<td class="${dateCls}" title="${date ? moment(date).format('DD.MM.YYYY HH:mm') : ''}"><small>${date ? moment(date).format(moment(date).isSame(moment(), 'year') ? 'DD.MM.' : 'DD.MM.YY') : ''}</small></td>` : ''}
 			</tr>`);
 		}
 
@@ -966,6 +969,66 @@ let FriendsCompass = {
 	/**
 	 * Value to sort a table row by; null = empty, always last.
 	 */
+	/**
+	 * Point change of the last 7 days per friend (wish of the user, 20.12.2026). Start values imported once from ForgeDB
+	 * (foestats.com, data/forgedb-start.json, local only, exception in AGENTS.md): points then, 1, 7 and 30 days before.
+	 * From then on only the points the game sends anyway (tracking table scores, the list itself). Between two known
+	 * values straight, nothing before the first one. 1 day, 30 days and % are only kept, the column shows 7 days.
+	 */
+	Points: {
+		Day: 86400000,
+		Start: undefined,
+		Rows: {},
+		Mode: () => FH.Storage.getItem('FriendsCompassDateCol') === 'pts' ? 'pts' : 'since',
+		SetMode: (mode) => FH.Storage.setItem('FriendsCompassDateCol', mode),
+
+		Load: async () => {
+			let P = FriendsCompass.Points;
+			if (P.Start === undefined) P.Start = await fetch(FH.extUrl + 'js/web/friendscompass/data/forgedb-start.json').then(r => r.ok ? r.json() : null).catch(() => null);
+			let rows = [];
+			try { rows = typeof Tracking !== 'undefined' && Tracking.db ? await Tracking.db.scores.toArray() : []; }
+			catch (e) { console.warn('[FriendsCompass]', e); }
+			P.Rows = {};
+			for (let r of rows) if (typeof r.score === 'number' && r.time) (P.Rows[r.player] ||= []).push({ t: r.time, v: r.score });
+		},
+
+		Known: (p) => {
+			let P = FriendsCompass.Points, s = P.Start?.players?.[p.id], list = (P.Rows[p.id] || []).slice();
+			if (s && typeof s.points === 'number') {
+				let u = Date.parse(s.upd);
+				if (u) list.push({ t: u - 30 * P.Day, v: s.points - s.d30 }, { t: u - 7 * P.Day, v: s.points - s.d7 }, { t: u - P.Day, v: s.points - s.d1 }, { t: u, v: s.points });
+			}
+			if (typeof p.score === 'number' && p.lastSeen) list.push({ t: p.lastSeen, v: p.score });
+			return list.filter(x => typeof x.v === 'number' && !isNaN(x.v)).sort((a, b) => a.t - b.t);
+		},
+
+		At: (list, t) => {
+			if (!list.length || t < list[0].t) return null;
+			for (let i = list.length - 1; i >= 0; i--) {
+				if (list[i].t > t) continue;
+				let a = list[i], b = list[i + 1];
+				return !b || b.t === a.t ? a.v : a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t);
+			}
+			return null;
+		},
+
+		// { d7, pct, t } or null when nothing is known from 7 days before the last value
+		Change: (p) => {
+			let P = FriendsCompass.Points, list = P.Known(p), last = list[list.length - 1];
+			if (!last) return null;
+			let from = P.At(list, last.t - 7 * P.Day);
+			return from === null ? null : { d7: Math.round(last.v - from), pct: from ? (last.v - from) / from * 100 : null, t: last.t };
+		},
+
+		Cell: (p, cls) => {
+			let c = FriendsCompass.Points.Change(p);
+			if (!c) return `<td class="${cls} fc-pts" title="${FH.t('Boxes.FriendsCompass.Points.None')}"><small>–</small></td>`;
+			let sign = c.d7 > 0 ? '+' : c.d7 < 0 ? '−' : '';
+			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}" title="${FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)), date: moment(c.t).format('DD.MM. HH:mm') }))}"><small>${c.d7 ? sign + FriendsCompass.ShortNumber(Math.abs(c.d7)) : '0'}</small></td>`;
+		}
+	},
+
+
 	SortKey: (col, invest, profits) => {
 		let catOrder = { friend: 1, group: 2, snipe: 3, unknown: 4 };
 		let date = FriendsCompass.Filter === 'removed' ? 'removed' : 'firstSeen',
@@ -985,7 +1048,7 @@ let FriendsCompass = {
 			return: p => ProfitTracker.Return(profits[p.id]),
 			// booked and safe running profit together
 			profit: p => { let s = profits[p.id]; return s ? s.profit + s.openProfit : null; },
-			date: p => p[date] || null
+			date: p => FriendsCompass.Filter !== 'removed' && FriendsCompass.Points.Mode() === 'pts' ? FriendsCompass.Points.Change(p)?.d7 ?? null : p[date] || null
 		}[col];
 	},
 
@@ -1076,6 +1139,13 @@ let FriendsCompass = {
 				FriendsCompass.Search = '';
 				FriendsCompass.ApplySearch();
 			}
+		});
+
+		// ⇄ in the head of the date column: since / point change, the sorting stays on the column
+		$('#FriendsCompassBody .fc-colswap').on('click', function (e) {
+			e.stopPropagation();
+			FriendsCompass.Points.SetMode(FriendsCompass.Points.Mode() === 'pts' ? 'since' : 'pts');
+			FriendsCompass.BuildBody();
 		});
 
 		// header click: sort by this column, numbers start with the highest, text with A; again = reverse, third time = game order
