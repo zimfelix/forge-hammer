@@ -189,6 +189,7 @@
 .idw .id-down { color: #eb6263; }
 .idw .id-muted { opacity: 0.5; }
 .idw .id-gold { color: #e2a93b; }
+.idw .id-bronze { color: #d98b5a; }
 
 /* coloured line under the value, with a mark per step of the goal */
 .idw .id-ul {
@@ -243,23 +244,46 @@
 .idw .id-gauge {
 	position: relative;
 	flex-shrink: 0;
-	width: 12px;
-	margin: 10px 0 4px 20px;
-	border-radius: 3px;
-	background: rgba(0, 0, 0, 0.3);
+	width: 8px;
+	margin: 3px 0 2px;
+	overflow: hidden;
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.06);
 }
 
 .idw .id-gauge.id-off {
 	opacity: 0.4;
 }
 
+/* fills up from below in the colour of the curve, bright edge on top */
 .idw .id-gauge .id-f {
 	position: absolute;
 	right: 0;
-	bottom: 0;
 	left: 0;
-	border-radius: 0 0 3px 3px;
-	opacity: 0.45;
+}
+
+.idw .id-gauge .id-f.id-top {
+	border-top: 2px solid;
+}
+
+/* goal above 100: bronze below, gold above, a fine line at level 100 */
+.idw .id-gauge .id-cut {
+	position: absolute;
+	right: 0;
+	left: 0;
+	border-top: 1px dashed rgba(244, 233, 216, 0.35);
+}
+
+.idw .id-plot {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.idw .id-lv b {
+	color: #f4e9d8;
 }
 
 .idw .id-gauge .id-g {
@@ -500,4 +524,261 @@
 	display: flex;
 	gap: 4px;
 	margin-top: auto;
+}
+
+/* BP (20.12.2026): columns | narrow figures one below the other | net bronze and net gold with the room that is left */
+#invest-bp {
+	position: relative;
+}
+
+.idw.id-bpw {
+	grid-template-columns: minmax(0, 1fr) 96px 226px;
+	column-gap: 0;
+}
+
+.idw .id-open {
+	cursor: pointer;
+}
+
+.idw .id-open:hover {
+	color: #ffb539;
+}
+
+/* figures: one size, label left, value right, a line between bronze and gold; set apart like the right column */
+.idw .id-wall {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	padding: 2px 6px;
+	border-left: 1px solid rgba(226, 169, 59, 0.25);
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.idw .id-wg + .id-wg {
+	margin-top: 6px;
+	padding-top: 5px;
+	border-top: 1px solid rgba(226, 169, 59, 0.25);
+}
+
+.idw .id-wh {
+	margin-bottom: 2px;
+	font-weight: 600;
+}
+
+.idw .id-fig {
+	display: flex;
+	justify-content: space-between;
+	gap: 4px;
+	line-height: 14px;
+}
+
+.idw .id-fig span {
+	opacity: 0.6;
+}
+
+.idw .id-fig b {
+	font-weight: 600;
+	color: #f4e9d8;
+}
+
+.idw .id-sh {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.idw .id-sh b {
+	font-size: 13px;
+}
+
+/* small window of a column: goal level and GB */
+#invest-bp .id-menu {
+	position: absolute;
+	z-index: 20;
+	width: 210px;
+	padding: 4px 6px;
+	border: 1px solid rgba(226, 169, 59, 0.5);
+	border-radius: 3px;
+	background: #1d1915;
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+	font-size: 10px;
+	color: #d8cfc4;
+}
+
+#invest-bp .id-mh {
+	margin: 3px 0 1px;
+	opacity: 0.6;
+}
+
+#invest-bp .id-ml {
+	max-height: 100px;
+	overflow-y: auto;
+}
+
+#invest-bp .id-mrow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 40px 28px 30px;
+	gap: 4px;
+	padding: 1px 3px;
+	cursor: pointer;
+}
+
+#invest-bp .id-mrow span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#invest-bp .id-mrow span + span {
+	text-align: right;
+}
+
+#invest-bp .id-mrow:not(.id-mhead):hover,
+#invest-bp .id-mrow.id-on {
+	background: rgba(226, 169, 59, 0.18);
+}
+
+/* head of the list stays on top while scrolling */
+#invest-bp .id-mhead {
+	position: sticky;
+	top: 0;
+	border-bottom: 1px solid rgba(226, 169, 59, 0.25);
+	background: #1d1915;
+	cursor: default;
+	opacity: 0.8;
+}
+
+/* goal window: name, stepper, quick picks, list */
+#invest-bp .id-mt {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	padding-bottom: 3px;
+	border-bottom: 1px solid rgba(226, 169, 59, 0.25);
+	font-size: 11px;
+	font-weight: 600;
+	color: #f4e9d8;
+}
+
+#invest-bp .id-mt i {
+	font-size: 9px;
+	font-style: normal;
+	font-weight: 400;
+	opacity: 0.6;
+}
+
+#invest-bp .id-step {
+	display: flex;
+	gap: 3px;
+	margin: 2px 0 4px;
+}
+
+#invest-bp .id-step input {
+	flex: 1;
+	min-width: 0;
+	padding: 1px 3px;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.3);
+	color: #f4e9d8;
+	font: inherit;
+	font-size: 12px;
+	text-align: center;
+	-moz-appearance: textfield;
+}
+
+#invest-bp .id-step input::-webkit-inner-spin-button,
+#invest-bp .id-step input::-webkit-outer-spin-button {
+	margin: 0;
+	-webkit-appearance: none;
+}
+
+#invest-bp .id-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	margin-bottom: 3px;
+}
+
+#invest-bp .id-chips span {
+	padding: 1px 5px;
+	border: 1px solid rgba(255, 255, 255, 0.15);
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+#invest-bp .id-chips span:hover,
+#invest-bp .id-chips span.id-on {
+	border-color: #e2a93b;
+	background: rgba(226, 169, 59, 0.18);
+}
+
+#invest-bp .id-chips .id-no {
+	opacity: 0.6;
+}
+
+/* reading a curve with the mouse */
+.idw .idp-hv {
+	pointer-events: none;
+}
+
+.idw .idp-tip {
+	position: absolute;
+	top: 0;
+	z-index: 2;
+	padding: 0 4px;
+	border-radius: 2px;
+	background: rgba(29, 25, 21, 0.92);
+	font-size: 9px;
+	line-height: 13px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.idw .idp-tip b {
+	color: #f4e9d8;
+}
+
+/* blueprints needed for the goal stand out */
+.idw .id-val .id-target {
+	font-size: 12px;
+	font-weight: 600;
+	color: #ffb539;
+}
+
+/* value left, Ø per day of bronze | gold right above the line */
+.idw .id-val .id-num {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.idw .id-rates {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
+	font-size: 9px;
+	font-weight: 400;
+}
+
+.idw .id-rates i {
+	width: 1px;
+	height: 9px;
+	background: rgba(226, 169, 59, 0.35);
+}
+
+/* the small line never wraps */
+.idw .id-gl span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#invest-bp {
+	overflow: hidden;
 }

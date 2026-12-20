@@ -600,12 +600,13 @@
 	color: #ffc83c;
 }
 
+/* pale by colour, not opacity: the sticky head must keep its background */
 #invest-mygbs .gbl-gbs th.gbl-goldcol {
 	cursor: pointer;
-	opacity: 0.55;
+	color: rgba(255, 200, 60, 0.55);
 }
 
 #invest-mygbs .gbl-gbs th.gbl-goldcol.on {
-	opacity: 1;
+	color: #ffc83c;
 	text-decoration: underline;
 }

@@ -118,11 +118,12 @@ let InvestDepth = {
 
 
 	/**
-	 * Sum of several rows of values over time (every one counts with its last value, from when it was first seen).
+	 * Sum of several rows of values over time: every one counts with its last value, before it was first seen with its first
+	 * one (20.12.2026: otherwise every GB seen for the first time looked like growth).
 	 */
 	Total: (lists, key) => {
 		let times = [...new Set(lists.flatMap(l => l.map(r => r.time)))].sort((a, b) => a - b);
-		return times.map(time => ({ time: time, v: lists.reduce((n, l) => n + (l.findLast(r => r.time <= time)?.[key] || 0), 0) }));
+		return times.map(time => ({ time: time, v: lists.reduce((n, l) => n + ((l.findLast(r => r.time <= time) || l[0])?.[key] || 0), 0) }));
 	},
 
 
@@ -132,9 +133,9 @@ let InvestDepth = {
 	 */
 	Plot: (el) => {
 		let points = JSON.parse(el.dataset.points || '[]'), color = el.dataset.color, goal = el.dataset.goal ? Number(el.dataset.goal) : null,
-			mini = !!el.dataset.mini, w = el.clientWidth, h = el.clientHeight;
+			mini = !!el.dataset.mini, smooth = !!el.dataset.smooth, axes = !!el.dataset.axes, w = el.clientWidth, h = el.clientHeight;
 		if (w < 20 || h < 16 || !points.length) { el.innerHTML = ''; return; }
-		let L = mini ? 2 : 26, B = mini ? 2 : 11, T = mini ? 3 : 5, R = mini ? 4 : 6,
+		let L = mini || (smooth && !axes) ? 2 : 26, B = mini ? 2 : 11, T = mini ? 3 : 5, R = mini ? 4 : 6,
 			ys = points.map(p => p.y), min = Math.min(...ys), max = Math.max(...ys);
 		if (goal !== null && goal <= max * 1.6) max = Math.max(max, goal);
 		let room = ((max - min) || Math.max(1, max * 0.1)) * InvestChart.Room, x0 = points[0].x, x1 = points.at(-1).x || x0 + 1;
@@ -142,7 +143,17 @@ let InvestDepth = {
 		let x = v => L + (x1 > x0 ? (v - x0) / (x1 - x0) : 1) * (w - L - R), y = v => T + (h - T - B) * (1 - (v - min) / (max - min)),
 			ink = 'rgba(216,207,196,0.6)', id = 'idp' + Math.random().toString(36).slice(2), svg = '',
 			d = points.map((p, i) => (i ? 'L' : 'M') + x(p.x).toFixed(1) + ',' + y(p.y).toFixed(1)).join(' ');
-		if (!mini) {
+		// smooth like the statistics (BP, 20.12.2026): the stock at evenly spaced times, a monotone curve through them, no
+		// lines for the smallest and largest value; first and last value stay exact
+		if (smooth && points.length > 1 && typeof GBLevels !== 'undefined') {
+			let n = Math.min(16, Math.max(points.length, 3)), at = v => (points.findLast(p => p.x <= v) || points[0]).y;
+			d = GBLevels.Path(Array.from({ length: n }, (_, i) => { let v = x0 + (x1 - x0) * i / (n - 1); return [x(v), y(i === n - 1 ? points.at(-1).y : at(v))]; })) || d;
+		}
+		if (smooth && !mini && !axes) {
+			let fmt = InvestStats.Day * 1.5 > x1 - x0 ? 'HH:mm' : 'DD.MM.';
+			svg += `<text x="${L}" y="${h - 1}">${moment(x0).format(fmt)}</text><text x="${w - R}" y="${h - 1}" text-anchor="end">${moment(x1).format(fmt)}</text>`;
+		}
+		else if (!mini) {
 			let lo = Math.min(...ys), hi = Math.max(...ys);
 			svg += [...new Set([lo, hi])].map(v => `<text x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${InvestDepth.Short(v)}</text>`
 				+ `<line x1="${L}" x2="${w - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.05)"/>`).join('');
@@ -156,10 +167,31 @@ let InvestDepth = {
 		}
 		svg += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="0.35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`
 			+ `<path d="${d} L${x(x1)},${h - B} L${L},${h - B} Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="${mini ? 1.5 : 2}" stroke-linejoin="round"/>`;
-		if (points.length <= 14) svg += points.slice(1, -1).map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="2" fill="${color}"/>`).join('');
+		if (points.length <= 14 && !smooth) svg += points.slice(1, -1).map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="2" fill="${color}"/>`).join('');
 		svg += `<circle cx="${x(x1)}" cy="${y(points.at(-1).y)}" r="3.5" fill="${color}" stroke="#2a2522"/>`;
-		el.innerHTML = `<svg width="${w}" height="${h}" fill="${ink}">${svg}</svg>`;
-		el.title = points.length > 1 ? `${moment(x0).format('DD.MM. HH:mm')}: ${InvestDepth.Num(points[0].y)} → ${moment(x1).format('DD.MM. HH:mm')}: ${InvestDepth.Num(points.at(-1).y)}` : '';
+		el.innerHTML = `<svg width="${w}" height="${h}" fill="${ink}">${svg}<g class="idp-hv" style="display:none"><line y1="${T}" y2="${h - B}" stroke="rgba(244,233,216,0.35)"/>`
+			+ `<circle r="3" fill="${color}" stroke="#2a2522"/></g></svg><div class="idp-tip" style="display:none"></div>`;
+		el.title = '';
+		InvestDepth.Hover(el, points, x, y, x0, x1, L, R, w);
+	},
+
+
+	/**
+	 * Reading a curve with the mouse (wish of the user, 20.12.2026): a line at the mouse, the value of that time and its
+	 * date. Values before data-real are worked back and get an ≈.
+	 */
+	Hover: (el, points, x, y, x0, x1, L, R, w) => {
+		let real = Number(el.dataset.real) || 0, $hv = $(el).find('.idp-hv'), $tip = $(el).find('.idp-tip');
+		el.onmouseleave = () => { $hv.hide(); $tip.hide(); };
+		el.onmousemove = (e) => {
+			let mx = Math.min(w - R, Math.max(L, e.clientX - el.getBoundingClientRect().left)),
+				v = x1 > x0 ? x0 + (mx - L) / (w - L - R) * (x1 - x0) : x1, p = points.findLast(q => q.x <= v) || points[0],
+				fmt = x1 - x0 > InvestStats.Day * 1.5 ? 'DD.MM. HH:mm' : 'HH:mm';
+			$hv.show().find('line').attr({ x1: mx, x2: mx });
+			$hv.find('circle').attr({ cx: mx, cy: y(p.y) });
+			$tip.show().html(`${moment(v).format(fmt)} <b>${real && v < real ? '≈ ' : ''}${InvestDepth.Num(p.y)}</b>`)
+				.css(mx > w / 2 ? { left: 'auto', right: (w - mx + 5) + 'px' } : { left: (mx + 5) + 'px', right: 'auto' });
+		};
 	},
 
 
@@ -210,6 +242,7 @@ let InvestDepth = {
 	 * Period back to all when the player leaves the town hall or the tab, like the tab "statistics".
 	 */
 	Reset: () => {
+		InvestBP.Menu = null;
 		for (let [key, defaults] of [[InvestBP.Key, InvestBP.Defaults], [InvestGoods.Key, InvestGoods.Defaults]])
 			if (InvestDepth.Load(key, defaults).days) InvestDepth.Save(key, defaults, { days: 0 });
 	},
@@ -233,7 +266,7 @@ let InvestDepth = {
 		// new rows while a tab is open, not while the user works in it
 		clearInterval(InvestDepth.Timer);
 		InvestDepth.Timer = setInterval(() => {
-			if ($('#invest-bp:visible, #invest-goods:visible').filter(':hover').length || $('#InvestmentBody .id-edit').length) return;
+			if ($('#invest-bp:visible, #invest-goods:visible').filter(':hover').length || $('#InvestmentBody .id-edit').length || InvestBP.Menu !== null) return;
 			InvestDepth.Refresh();
 		}, 60000);
 	}
@@ -243,9 +276,9 @@ let InvestDepth = {
 let InvestBP = {
 
 	Key: 'InvestBP',
-	// layout 3 = three tall columns, 6 = 3 x 2; slots = chosen great buildings; goals = { gb: [steps] }
-	Defaults: { days: 0, layout: 3, slots: [], goals: {} },
-	Editing: null,
+	// layout 3 = three tall columns, 6 = 3 x 2; slots = chosen great buildings; target = { gb: goal level } (since 20.12.2026,
+	// goals = the former goals in blueprints, no longer shown); all kept until the user changes them
+	Defaults: { days: 0, layout: 3, slots: [], goals: {}, target: {} },
 
 	Load: () => InvestDepth.Load(InvestBP.Key, InvestBP.Defaults),
 	Set: (change) => { InvestDepth.Save(InvestBP.Key, InvestBP.Defaults, change); InvestDepth.Refresh(); },
@@ -253,41 +286,59 @@ let InvestBP = {
 
 	/**
 	 * Great buildings in the order of the columns: the chosen ones, then the special ones (blue in the investments), then by
-	 * stock.
+	 * stock, then the own ones without blueprints seen yet (they can be chosen for a goal too).
 	 */
 	Order: (s) => {
 		let snaps = InvestDepth.Snaps, special = Investment.GetSpecial(),
 			known = Object.keys(snaps).sort((a, b) => (special.includes(b) - special.includes(a)) || (snaps[b].at(-1).c - snaps[a].at(-1).c)),
-			slots = s.slots.filter(gb => snaps[gb]);
-		return slots.concat(known.filter(gb => !slots.includes(gb)));
+			own = typeof GBLevels !== 'undefined' ? GBLevels.Entities().map(e => e.cityentity_id) : [],
+			all = [...new Set(known.concat(own))],
+			slots = s.slots.filter(gb => all.includes(gb));
+		return slots.concat(all.filter(gb => !slots.includes(gb)));
 	},
 
 
+	/**
+	 * Columns | figures (narrow, one below the other) | net bronze and net gold, which get the room that is left.
+	 */
 	Html: () => {
-		let s = InvestBP.Load(), t = InvestDepth.t, snaps = InvestDepth.Snaps, order = InvestBP.Order(s),
-			count = s.layout === 6 ? 6 : 3, shown = order.slice(0, count);
-		let bar = InvestDepth.Bar(s.days, 'data-bp-days',
-			`<span class="id-hint">${t('PickHint')}</span>`
-			+ `<span class="btn-group id-right">${[3, 6].map(n => `<button class="btn btn-slim${n === count ? ' btn-active' : ''}" data-bp-layout="${n}">${t('Layout' + n)}</button>`).join('')}</span>`);
-		if (!shown.length) return bar + `<div class="idw"><p class="id-empty">${t('NoBlueprints')}</p></div>`;
+		// no period and no 3 x 2 any more: every curve shows all and can be read with the mouse (wish of the user, 20.12.2026)
+		let s = Object.assign(InvestBP.Load(), { days: 0 }), t = InvestDepth.t, snaps = InvestDepth.Snaps, order = InvestBP.Order(s),
+			count = 3, shown = order.slice(0, count), bar = '';
+		if (!shown.length) return `<div class="idw"><p class="id-empty">${t('NoBlueprints')}</p></div>`;
 
-		let cells = shown.map((gb, i) => InvestBP.Cell(gb, i, s, order)).join(''),
+		let cells = shown.map((gb, i) => InvestBP.Cell(gb, i, s)).join(''),
 			all = Object.values(snaps),
-			bronze = InvestDepth.Series(InvestDepth.Total(all, 'c').map(r => ({ time: r.time, v: r.v })), s.days),
-			gold = InvestDepth.Series(InvestDepth.Total(all, 'g').map(r => ({ time: r.time, v: r.v })), s.days),
 			gross = key => all.reduce((n, l) => n + InvestBP.Gross(l, key), 0),
-			real = InvestDepth.Bookings.filter(o => typeof o.bp === 'number' && !o.est),
-			each = real.length ? real.reduce((n, o) => n + o.bp, 0) / real.length : null;
+			// before the first stock seen: worked back from the investments (share of gold as seen since then)
+			goldShare = gross('c') + gross('g') ? gross('g') / (gross('c') + gross('g')) : 0,
+			bronzeRows = InvestBP.Before(InvestDepth.Total(all, 'c'), 1 - goldShare), goldAll = InvestBP.Before(InvestDepth.Total(all, 'g'), goldShare),
+			bronze = InvestDepth.Series(bronzeRows, s.days),
+			// net gold starts with the first gold blueprint
+			first = goldAll.find(r => r.v > 0), gold = first ? InvestDepth.Series(goldAll.filter(r => r.time >= first.time), s.days) : [],
+			real = InvestDepth.Bookings.filter(o => typeof o.bp === 'number' && !o.est && (!s.days || o.date >= Date.now() - s.days * InvestStats.Day)),
+			each = real.length ? real.reduce((n, o) => n + o.bp, 0) / real.length : null,
+			rate = p => { let r = InvestDepth.Rate(p); return r === null ? '–' : InvestDepth.Dec(r); },
+			fig = (label, value, desc) => `<div class="id-fig"${desc ? ` title="${FH.HTML.Tooltip(desc)}"` : ''}><span>${label}</span><b>${value}</b></div>`;
 
-		return bar + `<div class="idw"><div class="id-grid id-n${count}">${cells}</div><div class="id-side">`
-			+ InvestBP.Side(t('NetBronze'), bronze, InvestDepth.Bronze, t('NetDesc'))
-			+ `<div class="id-mid">`
-			+ `<span title="${FH.HTML.Tooltip(t('GrossDesc'))}">${t('GrossBronze')}<b>≥ ${InvestDepth.Num(gross('c'))}</b></span>`
-			+ `<span title="${FH.HTML.Tooltip(t('GrossDesc'))}">${t('GrossGold')}<b>≥ ${InvestDepth.Num(gross('g'))}</b></span>`
-			+ `<span title="${FH.HTML.Tooltip(t('PerInvestDesc', { n: real.length }))}">${t('PerInvest')}<b>${each === null ? '–' : InvestDepth.Dec(each)}</b></span>`
-			+ `</div>`
-			+ InvestBP.Side(t('NetGold'), gold, InvestDepth.Gold, t('NetDesc'))
-			+ `</div></div>`;
+		// one size for all figures, a line between bronze and gold (wish of the user, 20.12.2026)
+		let group = (title, color, rows) => `<div class="id-wg"><div class="id-wh" style="color:${color};border-color:${color}">${title}</div>${rows}</div>`;
+		let wall = `<div class="id-wall">`
+			+ group(t('Bronze'), InvestDepth.Bronze,
+				fig(t('Received'), '≥ ' + InvestDepth.Num(gross('c')), t('GrossDesc'))
+				+ fig(t('PerInvest'), each === null ? '–' : InvestDepth.Dec(each), t('PerInvestDesc', { n: real.length }))
+				+ fig(t('PerDayLabel'), rate(bronze)))
+			+ group(t('GoldLabel'), InvestDepth.Gold,
+				fig(t('Received'), '≥ ' + InvestDepth.Num(gross('g')), t('GrossDesc'))
+				// bookings only know the number of blueprints, not bronze or gold
+				+ fig(t('PerInvest'), real.length ? '≈ ' + InvestDepth.Dec(gross('g') / Math.max(real.length, 1)) : '–', t('PerInvestGoldDesc'))
+				+ fig(t('PerDayLabel'), rate(gold)))
+			+ `</div>`;
+
+		return bar + `<div class="idw id-bpw"><div class="id-grid id-n${count}">${cells}</div>${wall}<div class="id-side">`
+			+ InvestBP.Side(t('NetBronze'), bronze, InvestDepth.Bronze, t('NetDesc'), bronzeRows.find(r => !r.est)?.time)
+			+ InvestBP.Side(t('NetGold'), gold, InvestDepth.Gold, t('NetDesc'), goldAll.find(r => !r.est)?.time)
+			+ `</div></div>` + (InvestBP.Menu !== null ? InvestBP.MenuHtml(s, order) : '');
 	},
 
 
@@ -297,92 +348,187 @@ let InvestBP = {
 	Gross: (list, key) => list.reduce((n, r, i) => n + (i ? Math.max(0, r[key] - list[i - 1][key]) : r[key]), 0),
 
 
-	Side: (title, points, color, desc) => {
-		let last = points.at(-1)?.y ?? 0, d = points.length ? last - points[0].y : 0;
-		return `<div class="id-cell" title="${FH.HTML.Tooltip(desc)}"><div class="id-lab"><span class="id-nm">${title}</span></div>`
-			+ `<div class="id-val" style="color:${color}">${InvestDepth.Num(last)}${InvestBP.Delta(d)}</div>`
-			+ `<div class="id-ul"><i style="width:100%;background:${color}"></i></div>`
-			+ `<div class="idp" data-points='${JSON.stringify(points)}' data-color="${color}"></div></div>`;
+	/**
+	 * Net curve with axes and mouse; real = time of the first stock seen, before it the values are worked back (≈).
+	 * No change figure beside the value (wish of the user, 20.12.2026: confusing).
+	 */
+	Side: (title, points, color, desc, real) => {
+		let last = points.at(-1)?.y ?? 0;
+		return `<div class="id-cell" title="${FH.HTML.Tooltip(desc)}"><div class="id-sh"><span>${title}</span><b style="color:${color}">${InvestDepth.Num(last)}</b></div>`
+			+ `<div class="idp" data-smooth="1" data-axes="1"${real ? ` data-real="${real}"` : ''} data-points='${JSON.stringify(points)}' data-color="${color}"></div></div>`;
 	},
 
 
-	Delta: (d) => `<span class="id-dl ${d > 0 ? 'id-up' : d < 0 ? 'id-down' : 'id-muted'}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${InvestDepth.Num(Math.abs(d))}</span>`,
+	/**
+	 * Rows { time, v } of a net curve, before the first one worked back over the finished investments (wish of the user,
+	 * 20.12.2026: "roughly, renews itself"): at each booking the stock was its blueprints (times share) lower. Spending is
+	 * not known, so it is only near; the rows carry est. Bookings without a number count InvestChart.BpEach each.
+	 */
+	Before: (rows, share) => {
+		if (!rows.length || !share) return rows;
+		let start = rows[0].time, v = rows[0].v, out = [],
+			list = InvestDepth.Bookings.filter(o => o.date && o.date < start).sort((a, b) => b.date - a.date);
+		for (let o of list) {
+			out.unshift({ time: o.date, v: Math.max(0, Math.round(v)), est: 1 });
+			v -= (typeof o.bp === 'number' ? o.bp : (typeof InvestChart !== 'undefined' ? InvestChart.BpEach : 3) * (o.c || 1)) * share;
+		}
+		if (out.length) out.unshift({ time: out[0].time - 1, v: Math.max(0, Math.round(v)), est: 1 });
+		return out.concat(rows);
+	},
 
 
 	/**
-	 * One column: picker, stock, steps of the goal with the bar, level and blueprints received, then the same lower part
-	 * with or without a goal (gauge or empty gauge, steps or "+ goal", line, growth and its curve).
+	 * Way to the goal level of a GB from the table of upstream: FP of the levels (tooltip) and blueprints still to unlock up
+	 * to the goal: UnlockCosts in sets of 9 like the part calculator, counted from the unlocked level. null without goal.
 	 */
-	Cell: (gb, i, s, order) => {
-		let t = InvestDepth.t, list = InvestDepth.Snaps[gb], now = list.at(-1), color = InvestDepth.Colors[i % InvestDepth.Colors.length],
-			points = InvestDepth.Series(list.map(r => ({ time: r.time, v: r.c })), s.days),
-			d = points.length ? now.c - points[0].y : 0, rate = InvestDepth.Rate(points),
-			steps = (s.goals[gb] || []).filter(v => v > 0).sort((a, b) => a - b), top = steps.at(-1), next = steps.find(v => v > now.c),
-			pct = v => top ? Math.min(100, Math.max(0, v / top * 100)) : 0, was = now.c - Math.max(0, d),
-			entity = typeof GBLevels !== 'undefined' ? GBLevels.Entity(gb) : null, special = Investment.GetSpecial().includes(gb),
-			edit = InvestBP.Editing === gb;
+	GoldWeight: 3,
+	// short from 1000 on, three digits (1,08K), so the small line never wraps (wish of the user, 20.12.2026)
+	Compact: (n) => n < 1000 ? InvestDepth.Num(n) : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 }).format(n / 1000) + 'K',
+	Goal: (gb, level, unlocked, to) => {
+		let data = GreatBuildings.Levels[gb], costs = data?.FPCosts;
+		if (!costs || !to) return null;
+		to = Math.min(to, costs.length);
+		let from = Math.max(level, unlocked || 0),
+			sum = (list, a, b) => (list || []).slice(a, b).reduce((n, c) => n + (c || 0), 0), fp = sum(costs, level, to),
+			needC = 9 * sum(data.UnlockCosts?.CopperBlueprints, from, to), needG = 9 * sum(data.UnlockCosts?.GoldBlueprints, from, to),
+			own = typeof GBLevels !== 'undefined' ? GBLevels.Plan(gb, to).filter(p => p.level > level && p.level <= to).reduce((n, p) => n + p.own, 0) : null;
+		return {
+			to: to, levels: Math.max(to - level, 0), fp: fp, own: own, avg: to > level ? fp / (to - level) : 0, needC: needC, needG: needG,
+			// both kinds: bronze below, gold above. Gold levels need bronze too (3 sets + 2 gold sets each in the table), so the
+			// room goes by the blueprints needed, a gold one counting GoldWeight times (wish of the user, 20.12.2026)
+			split: needC && needG ? Math.min(0.85, Math.max(0.15, needC / (needC + needG * InvestBP.GoldWeight))) : null
+		};
+	},
 
-		let picker = `<select class="id-pick" data-bp-slot="${i}" title="${FH.HTML.Tooltip(t('PickHint'))}">${order.map(id =>
-			`<option value="${id}"${id === gb ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.GbName(id))}</option>`).join('')}</select>`;
-		let ul = `<div class="id-ul"><i style="width:${top ? pct(now.c) : 100}%;background:${color}"></i>${steps.slice(0, -1).map(v => `<b style="left:${pct(v)}%"></b>`).join('')}</div>`;
-		let meta = `<div class="id-gl"><span>${entity ? t('Level', { n: entity.level }) : t('NotBuilt')}${now.g ? ` · <span class="id-gold">${t('GoldN', { n: now.g })}</span>` : ''}</span>`
-			+ `<span title="${FH.HTML.Tooltip(t('GrossDesc') + '\n' + t('Seen', { date: moment(now.time).format('DD.MM. HH:mm') }))}">${t('Gross', { n: InvestBP.Gross(list, 'c') })}</span></div>`;
 
-		let gauge = `<div class="id-gauge${top ? '' : ' id-off'}" style="color:${color}">`
-			+ (top ? `<div class="id-f" style="height:${pct(was)}%;background:${color}"></div><div class="id-g" style="bottom:${pct(was)}%;height:${pct(now.c) - pct(was)}%;background:${color}"></div>`
-				+ `<div class="id-now" style="bottom:${pct(now.c)}%"></div>`
-				+ steps.map(v => `<div class="id-tk${v <= now.c ? ' id-done' : ''}" style="bottom:${pct(v)}%"><span>${v}</span></div>`).join('') : '')
-			+ `</div>`;
-		let stages = edit
-			? `<div class="id-edit"><input type="text" value="${steps.join(', ')}" placeholder="${t('GoalPlaceholder')}" data-bp-goal-input="${gb}"><button class="btn btn-slim" data-bp-goal-save="${gb}">✓</button></div>`
-			: steps.length
-				? steps.map(v => {
-					if (v <= now.c) return `<div class="id-stage id-done"><span>${v}</span><b>✓</b></div>`;
-					let days = rate > 0 ? Math.ceil((v - now.c) / rate) : null;
-					return `<div class="id-stage${v === next ? ' id-next' : ''}"><span>${v} · ${t('Left', { n: v - now.c })}</span><b>${days === null ? t('NoFlow') : t('Eta', { n: days })}</b></div>`;
-				}).join('')
-				: `<div class="id-stage id-nogoal"><span>${t('NoGoal')}</span></div>`;
+	/**
+	 * One column: name (opens the options), blueprints / blueprints needed for the goal (the goal stands out), level / goal
+	 * level, then the bar that fills up to the goal beside the curve with Ø per day on it. The figures of the way only in the
+	 * tooltip of the bar (wish of the user, 20.12.2026: no descriptions, the curve must not be pressed).
+	 */
+	Cell: (gb, i, s) => {
+		let t = InvestDepth.t, list = InvestDepth.Snaps[gb] || [], now = list.at(-1) || { c: 0, g: 0 }, color = InvestDepth.Colors[i % InvestDepth.Colors.length],
+			entity = typeof GBLevels !== 'undefined' ? GBLevels.Entity(gb) : null, state = entity ? GBLevels.State(entity) : { level: 0, max: null },
+			goal = InvestBP.Goal(gb, state.level, state.max, s.target[gb]), num = InvestDepth.Num, pct = v => (v * 100).toFixed(1) + '%',
+			need = { c: goal?.needC || 0, g: goal?.needG || 0 },
+			// what is missing, gold first; bronze when gold is full or not needed (wish of the user, 20.12.2026)
+			key = need.g && (now.g < need.g || now.c >= need.c) ? 'g' : 'c', other = key === 'g' ? 'c' : 'g',
+			points = list.length ? InvestDepth.Series(list.map(r => ({ time: r.time, v: r[key] })), s.days) : [],
+			rateOf = k => list.length ? InvestDepth.Rate(InvestDepth.Series(list.map(r => ({ time: r.time, v: r[k] })), s.days)) : null, fillOf = k => need[k] ? Math.min(1, now[k] / need[k]) : 1;
+
+		// the bar fills up from below in the colour of the curve, bright edge on top
+		let seg = (from, to, c, top) => to > from ? `<div class="id-f${top ? ' id-top' : ''}" style="bottom:${pct(from)};height:${pct(to - from)};`
+			+ `background:linear-gradient(0deg, ${c}33, ${c}bb);border-color:${c}"></div>` : '', fill = '';
+		if (goal && goal.split !== null)
+			fill = seg(0, fillOf('c') * goal.split, InvestDepth.Bronze, true)
+				+ seg(goal.split, goal.split + fillOf('g') * (1 - goal.split), InvestDepth.Gold, true)
+				+ `<div class="id-cut" style="bottom:${pct(goal.split)}"></div>`;
+		else if (goal) fill = seg(0, need.g ? fillOf('g') : fillOf('c'), need.g ? InvestDepth.Gold : color, true);
+
+		let tip = !goal ? t('NoGoal') : [t('GoalLevel', { n: goal.to }) + (goal.levels ? ': ' + t('LevelsLeft', { n: goal.levels }) : ' ✓')]
+			.concat([t('BPNeed') + ': ' + [need.c ? num(now.c) + ' / ' + num(need.c) + ' ' + t('Bronze') : '', need.g ? num(now.g) + ' / ' + num(need.g) + ' ' + t('GoldLabel') : ''].filter(Boolean).join(', ') || '✓'])
+			.concat(goal.levels ? [t('AvgLevel') + ': ' + num(goal.avg) + ' FP', t('FPLeft') + ': ' + num(goal.fp)] : [])
+			.concat(goal.levels && goal.own !== null ? [t('OwnPart') + ': ≈ ' + num(goal.own)] : []).join('\n');
+		let gauge = `<div class="id-gauge${goal ? '' : ' id-off'}" title="${FH.HTML.Tooltip(tip)}">${fill}</div>`,
+			level = !entity ? t('NotBuilt') : t('Level', { n: state.level }) + (goal ? ` / <b>${goal.to}</b>` : ''),
+			// "94 / 2.000": the goal in blueprints stands out; ✓ once there are enough
+			// goal already unlocked (no blueprints needed any more): ✓ too (bug, 20.12.2026)
+			value = !list.length ? (goal && !need.c && !need.g ? '<span class="id-up">✓</span>' : '–')
+				: num(now[key]) + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '') + (need[key] ? (now[key] >= need[key] ? ' <span class="id-up">✓</span>' : `<span class="id-target"> / ${need[key] >= 10000 ? InvestBP.Compact(need[key]) : num(need[key])}</span>`) : ''),
+			short = InvestBP.Compact,
+			small = now[other] || need[other] ? t(other === 'g' ? 'GoldN' : 'BronzeN', { n: short(now[other]) + (need[other] ? ' / ' + short(need[other]) : '') }) : '',
+			// Ø per day of both kinds right above the line, bronze | gold (wish of the user, 20.12.2026)
+			day = k => { let r = rateOf(k); return `<span class="${k === 'g' ? 'id-gold' : 'id-bronze'}">${r === null ? '–' : t('PerDay', { n: InvestDepth.Dec(r) })}</span>`; },
+			rates = `<span class="id-rates">${day('c')}${list.some(r => r.g) || need.g ? '<i></i>' + day('g') : ''}</span>`;
 
 		return `<div class="id-cell">`
-			+ `<div class="id-lab"><span class="id-st${special ? ' id-on' : ''}" title="${FH.HTML.Tooltip(t('SpecialDesc'))}">★</span><span class="id-nm">${picker}</span><span class="id-era">${InvestDepth.EraShort(InvestDepth.EraOf(gb))}</span></div>`
-			+ `<div class="id-val">${now.c}${top ? `<small>/ ${next || top}</small>` : ''}${InvestBP.Delta(d)}</div>`
-			+ ul + meta
-			+ `<div class="id-body">${gauge}<div class="id-info">${stages}`
-			+ `<div class="id-grow"><span>${t('Growth')}</span><span>${rate === null ? '–' : t('PerDay', { n: InvestDepth.Dec(rate) })} <span class="id-set" data-bp-goal="${gb}" title="${FH.HTML.Tooltip(t('GoalDesc'))}">${steps.length ? '✎' : t('AddGoal')}</span></span></div>`
-			+ `<div class="idp" data-mini="1" data-points='${JSON.stringify(points)}' data-color="${color}"></div>`
+			+ `<div class="id-lab"><span class="id-nm id-open" data-bp-menu="${i}" title="${FH.HTML.Tooltip(t('MenuDesc'))}">${InvestDepth.esc(InvestDepth.GbName(gb))} ▾</span></div>`
+			+ `<div class="id-val" style="color:${key === 'g' ? InvestDepth.Gold : color}"${list.length ? ` title="${FH.HTML.Tooltip(t('Seen', { date: moment(now.time).format('DD.MM. HH:mm') }))}"` : ''}><span class="id-num">${value}</span>${rates}</div>`
+			+ `<div class="id-ul"><i style="width:100%;background:${color}"></i></div>`
+			+ `<div class="id-gl"><span class="id-lv">${level}</span><span class="${other === 'g' ? 'id-gold' : 'id-bronze'}">${small}</span></div>`
+			+ `<div class="id-body">${gauge}<div class="id-plot">`
+			+ `<div class="idp" data-mini="1" data-smooth="1" data-points='${JSON.stringify(points)}' data-color="${key === 'g' ? InvestDepth.Gold : color}"></div>`
 			+ `</div></div></div>`;
 	},
 
 
-	Bind: ($tab) => {
-		$tab.on('click', '[data-bp-days]', function () { InvestBP.Set({ days: Number(this.dataset.bpDays) }); })
-			.on('click', '[data-bp-layout]', function () { InvestBP.Set({ layout: Number(this.dataset.bpLayout) }); })
-			.on('change', '[data-bp-slot]', function () {
-				// the chosen one swaps places with the column it was in
-				let s = InvestBP.Load(), order = InvestBP.Order(s), i = Number(this.dataset.bpSlot), j = order.indexOf(this.value);
-				[order[i], order[j]] = [order[j], order[i]];
-				InvestBP.Set({ slots: order.slice(0, Math.max(i, j) + 1) });
-			})
-			.on('click', '[data-bp-goal]', function () {
-				InvestBP.Editing = this.dataset.bpGoal;
-				InvestDepth.Refresh().then(() => $tab.find('[data-bp-goal-input]').trigger('focus'));
-			})
-			.on('click', '[data-bp-goal-save]', () => InvestBP.SaveGoal($tab))
-			.on('keydown', '[data-bp-goal-input]', (e) => {
-				if (e.key === 'Enter') InvestBP.SaveGoal($tab);
-				if (e.key === 'Escape') { InvestBP.Editing = null; InvestDepth.Refresh(); }
-				e.stopPropagation();
-			});
+	/**
+	 * Small window of a column (wish of the user, 20.12.2026): which GB and its goal level. Both are kept until changed.
+	 */
+	Menu: null,
+	MenuHtml: (s, order) => {
+		let t = InvestDepth.t, i = InvestBP.Menu, gb = order[i];
+		if (!gb) return '';
+		let entity = typeof GBLevels !== 'undefined' ? GBLevels.Entity(gb) : null, level = entity ? GBLevels.State(entity).level : 0,
+			top = GreatBuildings.Levels[gb]?.FPCosts?.length || 0, gold = typeof GBLevels !== 'undefined' && GBLevels.IsGold(gb), goal = s.target[gb] || 0,
+			// quick picks: the next levels and the usual marks, gold ones only for gold GBs
+			picks = [...new Set([level + 1, level + 5, level + 10, Math.ceil((level + 1) / 10) * 10, 80, 100].concat(gold ? [110, 120, 150] : []))]
+				.filter(n => n > level && (!top || n <= top)).sort((a, b) => a - b).slice(0, 8);
+		return `<div class="id-menu" data-bp-menu-box="${i}"><div class="id-mt">${InvestDepth.esc(InvestDepth.GbName(gb))}<i>${t('Level', { n: level })}</i></div>`
+			+ `<div class="id-mh">${t('MenuGoal')}</div>`
+			+ `<div class="id-step" data-bp-gb="${gb}" data-bp-level="${level}"><button class="btn btn-slim" data-bp-step="-1">−</button>`
+			+ `<input type="number" min="${level + 1}" value="${goal || ''}" placeholder="–" data-bp-target="${gb}">`
+			+ `<button class="btn btn-slim" data-bp-step="1">+</button><button class="btn btn-slim id-ok" data-bp-target-save>✓</button></div>`
+			+ `<div class="id-chips">${picks.map(n => `<span class="${n === goal ? 'id-on' : ''}${n > 100 && gold ? ' id-gold' : ''}" data-bp-goal="${n}">${n}</span>`).join('')}`
+			+ (goal ? `<span class="id-no" data-bp-goal="0">${t('NoGoal')}</span>` : '') + `</div>`
+			// list as a small table: GB | goal | gold | bronze (wish of the user, 20.12.2026)
+			+ `<div class="id-mh">${t('MenuGB')}</div><div class="id-ml">`
+			+ `<div class="id-mrow id-mhead"><span>${t('ColGB')}</span><span>${t('ColGoal')}</span><span class="id-gold">★</span><span class="id-bronze">BP</span></div>`
+			+ order.map(id => {
+				let l = InvestDepth.Snaps[id]?.at(-1), name = InvestDepth.GbName(id);
+				return `<div class="id-mrow${id === gb ? ' id-on' : ''}" data-bp-pick="${id}"><span title="${InvestDepth.esc(name)}">${InvestDepth.esc(name)}</span>`
+					+ `<span>${s.target[id] ? '→ ' + s.target[id] : ''}</span><span class="id-gold">${l?.g || ''}</span><span>${l ? l.c : '–'}</span></div>`;
+			}).join('') + `</div></div>`;
 	},
 
 
-	SaveGoal: ($tab) => {
-		let $input = $tab.find('[data-bp-goal-input]'), gb = $input.data('bpGoalInput'), goals = InvestBP.Load().goals,
-			steps = [...new Set(String($input.val()).split(/[^0-9]+/).map(Number).filter(n => n > 0))].sort((a, b) => a - b);
-		if (steps.length) goals[gb] = steps;
-		else delete goals[gb];
-		InvestBP.Editing = null;
-		InvestBP.Set({ goals: goals });
+	Bind: ($tab) => {
+		let close = () => { if (InvestBP.Menu === null) return; InvestBP.Menu = null; InvestDepth.Refresh(); },
+			saveTarget = (value) => {
+				let $in = $tab.find('[data-bp-target]'), gb = $in.data('bpTarget'), n = value ?? parseInt($in.val(), 10), target = Object.assign({}, InvestBP.Load().target);
+				if (n > 0) target[gb] = n;
+				else delete target[gb];
+				InvestBP.Menu = null;
+				InvestBP.Set({ target: target });
+			};
+		$tab.on('click', '[data-bp-days]', function () { InvestBP.Set({ days: Number(this.dataset.bpDays) }); })
+			.on('click', '[data-bp-menu]', function (e) {
+				e.stopPropagation();
+				let i = Number(this.dataset.bpMenu);
+				InvestBP.Menu = InvestBP.Menu === i ? null : i;
+				InvestDepth.Refresh().then(() => {
+					let $m = $tab.find('.id-menu'), box = $tab[0].getBoundingClientRect(), r = $tab.find(`[data-bp-menu="${i}"]`)[0]?.getBoundingClientRect();
+					if (r) {
+						// the window stays inside the tab, the list gets the height that is left: else the whole box scrolled
+						let top = r.bottom - box.top + 2, room = box.height - top - 4, $l = $m.find('.id-ml');
+						if ($m.outerHeight() > room) $l.css('max-height', Math.max(40, $l.outerHeight() - ($m.outerHeight() - room)) + 'px');
+						$m.css({ left: Math.min(r.left - box.left, box.width - $m.outerWidth() - 4) + 'px', top: Math.max(0, Math.min(top, box.height - $m.outerHeight() - 4)) + 'px' });
+					}
+					$m.find('input').trigger('focus');
+				});
+			})
+			// the chosen one swaps places with the column it was in; kept in the storage, not reset by leaving the tab
+			.on('click', '[data-bp-pick]', function (e) {
+				e.stopPropagation();
+				let s = InvestBP.Load(), order = InvestBP.Order(s), i = InvestBP.Menu, j = order.indexOf(this.dataset.bpPick);
+				if (i === null || j < 0) return;
+				[order[i], order[j]] = [order[j], order[i]];
+				InvestBP.Menu = null;
+				InvestBP.Set({ slots: order.slice(0, Math.max(i, j) + 1) });
+			})
+			.on('click', '.id-menu', (e) => e.stopPropagation())
+			.on('click', '[data-bp-target-save]', () => saveTarget())
+			.on('click', '[data-bp-goal]', function () { saveTarget(Number(this.dataset.bpGoal)); })
+			.on('click', '[data-bp-step]', function () {
+				let $in = $tab.find('[data-bp-target]'), min = Number($in.attr('min')) || 1, n = parseInt($in.val(), 10) || min - 1;
+				$in.val(Math.max(min, n + Number(this.dataset.bpStep))).trigger('focus');
+			})
+			.on('keydown', '[data-bp-target]', (e) => {
+				if (e.key === 'Enter') saveTarget();
+				if (e.key === 'Escape') close();
+				e.stopPropagation();
+			})
+			.on('click', close);
 	}
 };
 
