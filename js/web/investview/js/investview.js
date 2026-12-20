@@ -131,9 +131,15 @@ Object.assign(Investment, {
 	 * Special building (blue, by default the Arc): always first in "New" and in the finished GBs, if it can be reached.
 	 */
 	IsSpecialGB: (gb, name) => {
-		let ids = Investment.GetSpecial();
-		return ids.includes(gb) || (!!name && ids.some(id => FH.Main.CityEntities?.[id]?.name === name));
+		// read once per choice: called for every comparison while sorting (21.12.2026, speed)
+		let raw = FH.Storage.getItem('InvestmentSpecial'), m = Investment.SpecialMemo;
+		if (!m || m.raw !== raw || !m.names.length) {
+			let ids = Investment.GetSpecial();
+			m = Investment.SpecialMemo = { raw: raw, ids: new Set(ids), names: ids.map(id => FH.Main.CityEntities?.[id]?.name).filter(Boolean) };
+		}
+		return m.ids.has(gb) || (!!name && m.names.includes(name));
 	},
+	SpecialMemo: null,
 
 
 	CatOrder: { snipe: 0, stranger: 1, unknown: 2, group: 3, friend: 4, open: 5 },
@@ -346,7 +352,7 @@ Object.assign(Investment, {
 	/**
 	 * Order without a sorted column: the ones marked by hand on top, not the special buildings (blue, 19.12.2026, wish
 	 * of the user), then the order of the list. With a filter or search the state comes first (wish of the user,
-	 * 21.12.2026): unsafe, then safe (green), then out (grey).
+	 * 21.12.2026): unsafe, then safe (green), then out (grey), each by # (page/row in the game).
 	 */
 	IsFiltered: () => {
 		let f = Investment.GetFilter();
@@ -358,8 +364,10 @@ Object.assign(Investment, {
 	NeutralCmp: (a, b, filtered) => {
 		let state = el => filtered ? ({ safe: 1, out: 2 })[el.dataset.status] || 0 : 0,
 			byHand = el => Investment.MarkColors.includes(el.dataset.mark) ? 1 : 0,
-			order = el => Number(el.id.replace('invhist', ''));
-		return state(a) - state(b) || byHand(b) - byHand(a) || order(a) - order(b);
+			order = el => Number(el.id.replace('invhist', '')),
+			// # = page/row in the game's list (first cell), – last
+			place = el => Number(el.children[0]?.dataset.number ?? 9999);
+		return state(a) - state(b) || byHand(b) - byHand(a) || (filtered ? place(a) - place(b) : 0) || order(a) - order(b);
 	},
 
 
@@ -845,15 +853,21 @@ Object.assign(Investment, {
 			added = [],
 			prev = null;
 		for (let el of tbody.querySelectorAll(':scope > tr[data-key]')) old.set(el.dataset.key, el);
+		// all changed rows parsed at once (21.12.2026, speed: one template per row was slow when many places moved)
+		let changed = rows.filter(r => !old.has(r.key) || Investment.RowSig.get(r.key) !== r.norm),
+			tpl = document.createElement('template'),
+			parsed = new Map();
+		if (changed.length) {
+			tpl.innerHTML = `<table><tbody>${changed.map(r => r.html).join('')}</tbody></table>`;
+			for (let tr of tpl.content.querySelectorAll('tbody > tr[data-key]')) parsed.set(tr.dataset.key, tr);
+		}
 		for (let r of rows) {
 			let el = old.get(r.key);
 			if (el && Investment.RowSig.get(r.key) === r.norm) {
 				if (el.id !== r.id) el.id = r.id;
 			}
 			else {
-				let tpl = document.createElement('template');
-				tpl.innerHTML = `<table><tbody>${r.html}</tbody></table>`;
-				let fresh = tpl.content.querySelector('tr');
+				let fresh = parsed.get(r.key);
 				if (!fresh) continue;
 				if (el) el.replaceWith(fresh);
 				else if (prev) prev.after(fresh);
@@ -871,6 +885,8 @@ Object.assign(Investment, {
 		// its rows itself (GroupNew in ShowLook); with a sorted column the sort is played again, only the visible rows cost.
 		if (added.length && !Investment.OnlyChanged) {
 			if (Investment.GetSortChain().length) Investment.PlaySort($('#InvestmentTable tr.sorter-header th'), Investment.GetSortChain());
+			// many rows moved (a GB finished or a new one came, the places shift): one sort is cheaper than placing each
+			else if (added.length > 20) Investment.SortBy($('#InvestmentTable tr.sorter-header th').first());
 			else for (let el of added) Investment.PlaceRow(tbody, el);
 		}
 		Investment.ShowLook();

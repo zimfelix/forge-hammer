@@ -291,7 +291,7 @@ Object.assign(Investment, {
 	BuildNewsLink: (playerId, positions, look) => {
 		let esc = FH.HTML.escapeHtml,
 			place = key => `${Math.floor(positions[key] / 10) + 1}/${positions[key] % 10 + 1}`,
-			keys = Object.keys(look?.cur || {}).filter(k => k.startsWith(playerId + '_') && positions[k] !== undefined).sort((a, b) => positions[a] - positions[b]);
+			keys = Investment.PlayerKeys(look, playerId).filter(k => positions[k] !== undefined).sort((a, b) => positions[a] - positions[b]);
 		if (!keys.length) return `<span class="news-none" title="${esc(FH.t('Boxes.Investment.News.NoOther'))}">–</span>`;
 		return `<span class="news-link" data-key="${esc(keys[0])}" title="${esc(keys.map(k => `${place(k)} ${look.cur[k].gb} (${look.cur[k].level || 0})`).join('\n'))}">${place(keys[0])}</span>`;
 	},
@@ -300,7 +300,25 @@ Object.assign(Investment, {
 	/**
 	 * Position of the first other GB of a player the own FP are running in, 9999 = none.
 	 */
-	GetNewsPlace: (playerId, positions, look) => Math.min(9999, ...Object.keys(look?.cur || {}).filter(k => k.startsWith(playerId + '_') && positions[k] !== undefined).map(k => positions[k])),
+	GetNewsPlace: (playerId, positions, look) => Math.min(9999, ...Investment.PlayerKeys(look, playerId).filter(k => positions[k] !== undefined).map(k => positions[k])),
+
+
+	// keys of look.cur per player, built once per look (21.12.2026, speed: every finished GB walked all 960 keys twice)
+	PlayerKeysMemo: new WeakMap(),
+	PlayerKeys: (look, playerId) => {
+		if (!look?.cur) return [];
+		let index = Investment.PlayerKeysMemo.get(look);
+		if (!index) {
+			index = new Map();
+			for (let k of Object.keys(look.cur)) {
+				let id = k.split('_')[0];
+				if (!index.has(id)) index.set(id, []);
+				index.get(id).push(k);
+			}
+			Investment.PlayerKeysMemo.set(look, index);
+		}
+		return index.get(String(playerId)) || [];
+	},
 
 
 	/**
