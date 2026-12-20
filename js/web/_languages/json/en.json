@@ -958,7 +958,6 @@
   "Boxes.FriendsCompass.CapacitySent": "→ __out__ accepted + ⧗ __open__ open = __sent__ requests from you",
   "Boxes.FriendsCompass.CapacityReceived": "← __in__ friends asked you",
   "Boxes.FriendsCompass.CapacityTotal": "Σ __friends__ friends + ⧗ __open__ open = __sum__, __count__ left up to __max__ (maximum)",
-  "Boxes.FriendsCompass.CapacityLimit": "? Sending limit not known yet, __count__ already worked",
   "Boxes.FriendsCompass.DirCount": "Direction from the friends list, date of acceptance from the events since __date__",
   "Boxes.FriendsCompass.DirNoEvents": "Direction: open the friends list in the game",
   "Boxes.FriendsCompass.Dir.out": "You sent the request",

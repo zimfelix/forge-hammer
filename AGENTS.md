@@ -76,7 +76,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 ## Stand
 
-**Maximum der Freundesliste (19.12.2026):** Liste ist voll (140), davon 130 gesendet. Eine eigene Sendegrenze wurde nicht erreicht, mehr lässt sich gerade nicht testen. Details: `dev/docs/friendscompass.md`.
+**Maximum der Freundesliste (bestätigt 20.12.2026):** Es zählt nur Σ 140/140, gesendet oder erhalten ist egal, keine eigene Sendegrenze. Details: `dev/docs/friendscompass.md`.
 
 | Version | Datum | Status |
 |---|---|---|

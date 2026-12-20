@@ -490,16 +490,13 @@ let FriendsCompass = {
 	},
 
 
-	// own requests (accepted + open) that can be out at once: not known, null shows "?". 130 worked on 19.12.2026,
-	// so a limit of 120 (with 20 received ones) does not apply, or not any more
-	SendLimit: null,
-	SendProven: 130,
+	// no limit of own requests: 140 of 140 is what counts, sent or received alike (confirmed by the user, 20.12.2026)
 	// InnoGames support (de, 17.12.2026), confirmed by the user on 19.12.2026
 	MaxFriends: 140,
 
 
 	/**
-	 * "→ 28 + ⧗46 = 74/? · ← 4 · Σ 78/140": own requests (accepted + open) / limit, received ones, all together / maximum.
+	 * "→ 28 + ⧗46 = 74 · ← 4 · Σ 78/140": own requests (accepted + open), received ones, all together / maximum.
 	 * While the direction of a friend is unknown: "32 + ⧗46 · Σ 78/140 · hint".
 	 */
 	BuildCapacity: (friends, open, members, since) => {
@@ -516,17 +513,15 @@ let FriendsCompass = {
 		let total = friends + open,
 			sent = dir.out + open,
 			max = FriendsCompass.MaxFriends,
-			limit = FriendsCompass.SendLimit,
 			dot = '<i>·</i>',
 			sum = `Σ ${total}/${max}`,
 			text = known
-				? [`→ ${dir.out} + ⧗${open} = ${sent}/${limit || '?'}`, `← ${dir.in}`, sum].join(dot)
+				? [`→ ${dir.out} + ⧗${open} = ${sent}`, `← ${dir.in}`, sum].join(dot)
 				: [`${friends} + ⧗${open}`, sum, FH.t('Boxes.FriendsCompass.DirNoEvents')].join(dot),
 			title = [
 				known ? r(FH.t('Boxes.FriendsCompass.CapacitySent'), { out: dir.out, open: open, sent: sent }) : '',
 				known ? r(FH.t('Boxes.FriendsCompass.CapacityReceived'), { in: dir.in }) : '',
 				r(FH.t('Boxes.FriendsCompass.CapacityTotal'), { friends: friends, open: open, sum: total, max: max, count: Math.max(max - total, 0) }),
-				limit ? '' : r(FH.t('Boxes.FriendsCompass.CapacityLimit'), { count: FriendsCompass.SendProven }),
 				o.from ? r(FH.t('Boxes.FriendsCompass.DirCount'), { date: moment(o.from).format('DD.MM.YY HH:mm') }) : '',
 				since ? FH.t('Boxes.FriendsCompass.Since') + ' ' + moment(since).format('DD.MM.YYYY') : ''
 			].filter(Boolean).join('\n');
