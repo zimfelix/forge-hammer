@@ -646,6 +646,8 @@
   "Boxes.GBLevels.SupportDesc": "Angenommene Förderung der Mäzene: __bronze__ bei Bronze-Stufen, __gold__ bei Gold-Stufen (ab 101). Bonus = was jemand darüber hinaus eingezahlt hat.",
   "Boxes.GBLevels.Effects": "Effekte",
   "Boxes.GBLevels.Gold": "Gold",
+  "Boxes.GBLevels.GoldFilterDesc": "Goldstufe möglich (Stufen ab 101, auch bei nicht gebauten LGs). Klick = nur diese LGs zeigen",
+  "Boxes.GBLevels.PlanNext": "nächste __n__ Stufen",
   "Boxes.GBLevels.NoGold": "Keine Goldstufe",
   "Boxes.GBLevels.NoEffects": "Keine Effektdaten (lokale Datei js/web/gblevels/data/gb-bonuses.json fehlt)",
   "Boxes.GBLevels.NoEffectsLeft": "Keine Effektdaten für diese Stufen",

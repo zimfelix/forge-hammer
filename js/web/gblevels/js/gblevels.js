@@ -32,6 +32,9 @@ let GBLevels = {
 	Open: null,
 	// list of the levels to look at instead of the view
 	Check: false,
+	// only buildings with a gold tier in the list (built or not), reset like the rest (wish of the user, 20.12.2026)
+	GoldOnly: false,
+	IsGold: (gb) => (GreatBuildings.Levels[gb]?.FPCosts?.length || 0) > 200,
 	// overview: figures above the chart, chosen in the settings or the biggest ones. Shown = { building: true | false },
 	// switched by the player until the box is closed. Slots = colour of each building
 	TopLines: 3,
@@ -580,9 +583,10 @@ let GBLevels = {
 
 	GBsHtml: (gbs) => {
 		let t = GBLevels.T, num = GBLevels.Num, title = GBLevels.Title,
-			h = [`<table class="foe-table slim gbl-gbs"><thead class="sticky"><tr><th>${FH.t('Boxes.GreatBuildings.GreatBulding')}</th><th ${title(t('LevelDesc'))}>${FH.t('Boxes.GreatBuildings.Level')}</th><th>${FH.t('Boxes.GreatBuildingsProgress.Progress')}</th><th ${title(t('NewDesc'))}>${FH.t('Boxes.GreatBuildingsProgress.DeltaFP')}</th><th ${title(t('OwnDesc'))}>${t('Own')}</th><th ${title(t('GiftDesc'))}>${t('Gift')}</th><th>${FH.t('Boxes.GreatBuildingsProgress.Donators')}</th></tr></thead><tbody>`];
+			h = [`<table class="foe-table slim gbl-gbs"><thead class="sticky"><tr><th>${FH.t('Boxes.GreatBuildings.GreatBulding')}</th><th class="gbl-goldcol${GBLevels.GoldOnly ? ' on' : ''}" data-goldfilter ${title(t('GoldFilterDesc'))}>★</th><th ${title(t('LevelDesc'))}>${FH.t('Boxes.GreatBuildings.Level')}</th><th>${FH.t('Boxes.GreatBuildingsProgress.Progress')}</th><th ${title(t('NewDesc'))}>${FH.t('Boxes.GreatBuildingsProgress.DeltaFP')}</th><th ${title(t('OwnDesc'))}>${t('Own')}</th><th ${title(t('GiftDesc'))}>${t('Gift')}</th><th>${FH.t('Boxes.GreatBuildingsProgress.Donators')}</th></tr></thead><tbody>`];
 		if (!gbs.length) return `<div class="gbl-empty">${t('NoGBs')}</div>`;
-		for (let g of gbs) {
+		let goldCell = id => `<td class="gbl-goldcol">${GBLevels.IsGold(id) ? '★' : ''}</td>`;
+		for (let g of gbs.filter(g => !GBLevels.GoldOnly || GBLevels.IsGold(g.id))) {
 			let sum = GBLevels.Sum(g.levels), e = g.entry,
 				state = GBLevels.State(GBLevels.Entity(g.id)),
 				needed = state.needed || e.Needed || 0,
@@ -590,7 +594,7 @@ let GBLevels = {
 				level = g.levels.length - 1,
 				open = g.id === GBLevels.Open;
 			h.push(`<tr class="gbl-row${e.Changed ? ' changed' : ''}${open ? ' open' : ''}" data-gb="${FH.HTML.escapeHtml(g.id)}" ${title(t('RowDesc'))}>
-				<td>${FH.HTML.escapeHtml(g.name)}</td>
+				<td>${FH.HTML.escapeHtml(g.name)}</td>${goldCell(g.id)}
 				<td>${e.PrevLevel !== null && e.PrevLevel < level ? `<span class="leveled">${e.PrevLevel} → ${level}</span>` : level}${state.max ? ` <span class="gbl-max">/ ${state.max}</span>` : ''}${sum.done < sum.levels ? ` <span class="gbl-gap" ${title(GBLevels.KnownText(sum, true).join('\n'))}>⚠</span>` : ''}</td>
 				<td class="progress"><div class="progbar" style="width: ${needed ? Math.min(paid / needed * 100, 100) : 0}%"></div> ${num(paid)} / ${num(needed)}</td>
 				<td>${e.Changed && e.DeltaFP ? `<strong class="success">${GBLevels.Signed(e.DeltaFP)}</strong>` : ''}</td>
@@ -598,19 +602,19 @@ let GBLevels = {
 				<td>${sum.gift ? `<strong class="success">${GBLevels.Signed(sum.gift)}</strong>` : ''}</td>
 				<td>${sum.players.size || ''}</td>
 			</tr>`);
-			if (open) h.push(`<tr class="gbl-detail"><td colspan="7">${GBLevels.DetailHtml(g)}</td></tr>`);
+			if (open) h.push(`<tr class="gbl-detail"><td colspan="8">${GBLevels.DetailHtml(g)}</td></tr>`);
 		}
 		// every other GB of the game, pale, to look at its costs and effects (wish of the user, 20.12.2026)
 		let built = new Set(gbs.map(g => g.id)),
-			missing = Object.keys(GreatBuildings.Levels || {}).filter(id => !built.has(id) && FH.Main.CityEntities?.[id])
+			missing = Object.keys(GreatBuildings.Levels || {}).filter(id => !built.has(id) && FH.Main.CityEntities?.[id] && (!GBLevels.GoldOnly || GBLevels.IsGold(id)))
 				.map(id => ({ id: id, name: FH.Main.CityEntities[id].name || id, entry: { NewLevel: 0 }, levels: [], missing: true }))
 				.sort((a, b) => a.name.localeCompare(b.name));
-		if (missing.length) h.push(`<tr class="gbl-missing-head"><td colspan="7">${t('NotBuilt', { n: missing.length })}</td></tr>`);
+		if (missing.length) h.push(`<tr class="gbl-missing-head"><td colspan="8">${t('NotBuilt', { n: missing.length })}</td></tr>`);
 		for (let g of missing) {
 			let open = g.id === GBLevels.Open, first = GreatBuildings.Levels[g.id]?.FPCosts?.[0];
 			h.push(`<tr class="gbl-row gbl-missing${open ? ' open' : ''}" data-gb="${FH.HTML.escapeHtml(g.id)}" ${title(t('MissingDesc'))}>
-				<td>${FH.HTML.escapeHtml(g.name)}</td><td>–</td><td class="progress">${first ? '0 / ' + num(first) : ''}</td><td></td><td></td><td></td><td></td></tr>`);
-			if (open) h.push(`<tr class="gbl-detail"><td colspan="7">${GBLevels.DetailHtml(g)}</td></tr>`);
+				<td>${FH.HTML.escapeHtml(g.name)}</td>${goldCell(g.id)}<td>–</td><td class="progress">${first ? '0 / ' + num(first) : ''}</td><td></td><td></td><td></td><td></td></tr>`);
+			if (open) h.push(`<tr class="gbl-detail"><td colspan="8">${GBLevels.DetailHtml(g)}</td></tr>`);
 		}
 		return h.join('') + '</tbody></table>';
 	},
@@ -631,9 +635,9 @@ let GBLevels = {
 		// the points in all level charts of the building (sync)
 		let now = g.levels.length, plan = GBLevels.Plan(g.id, now).filter(v => v.level >= now), planMax = Math.max(...plan.map(v => v.cost), 1),
 			planText = value => v => { let x = plan.find(p => p.level === v); return x ? num(value(x)) + ' FP' : null; };
-		h.push(chart(`${t('Plan')} <span>FP / ${level}</span><span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: ${GBLevels.PlanColors.cost}"></i>${t('CostAll')}</span><span class="gbl-key" ${GBLevels.Title(t('PlanDesc'))}><i style="background: ${GBLevels.PlanColors.own}"></i>${t('PlanOwn')}</span>`, plan.length ? GBLevels.Chart({
+		h.push(chart(`${t('Plan')} · <span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: ${GBLevels.PlanColors.cost}"></i>${t('CostAll')}</span> · <span class="gbl-key" ${GBLevels.Title(t('PlanDesc'))}><i style="background: ${GBLevels.PlanColors.own}"></i>${t('PlanOwn')}</span> · <span>${t('PlanNext', { n: GBLevels.Ahead })}</span>`, plan.length ? GBLevels.Chart({
 			x: plan.length > 1 ? [now, plan[plan.length - 1].level] : [now - 1, now + 1], title: v => levelTitle(v) + (v === now ? ' · ' + t('State.run') : ''), y: [0, planMax], xTicks: GBLevels.Ticks(now, plan[plan.length - 1].level, 5, true).map(n => ({ v: n, text: n })),
-			yTicks: GBLevels.Ticks(0, planMax, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })), mark: now, sync: g.id,
+			yTicks: GBLevels.Ticks(0, planMax, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })), mark: now, gold: GBLevels.IsGold(g.id) ? 100 : null, sync: g.id,
 			// from the running level up to the one under the mouse
 			sum: v => {
 				let part = plan.filter(p => p.level >= now && p.level <= v);
@@ -790,7 +794,7 @@ let GBLevels = {
 	/**
 	 * Line chart that takes the size of its parent. x, y = [from, to], ticks { v, text }, title(x) = first line of the tooltip, head = behind it,
 	 * lines { name, color, text, points }, points { x, y }, text(x) = value for the tooltip or null,
-	 * mark = x of a pale line, sync = key: hover shows cross and dots in every chart with it. No dots except under the mouse, a line of one point is a dot. Every line
+	 * mark = x of a pale line, gold = x of a thin light line (level 100 of a gold tier), sync = key: hover shows cross and dots in every chart with it. No dots except under the mouse, a line of one point is a dot. Every line
 	 * has a pale area below it.
 	 */
 	Chart: (c) => {
@@ -811,6 +815,7 @@ let GBLevels = {
 			${c.yTicks.map(n => `<span class="gbl-y" style="top: ${y(n.v)}%">${n.text}</span><hr${n.v === 0 ? ' class="zero"' : ''} style="top: ${y(n.v)}%">`).join('')}
 			${c.xTicks.map(n => `<span class="gbl-x" style="left: ${x(n.v)}%">${n.text}</span>`).join('')}
 			${c.mark ? `<div class="gbl-now" style="left: ${x(c.mark)}%"></div>` : ''}
+			${c.gold && c.gold > c.x[0] && c.gold <= c.x[1] ? `<div class="gbl-gold" style="left: ${x(c.gold)}%"></div>` : ''}
 			<svg viewBox="0 0 100 100" preserveAspectRatio="none">${fills.join('')}${paths.join('')}</svg>
 			${c.lines.filter(l => l.points.length === 1).map(l => `<i class="gbl-dot single" style="left: ${x(l.points[0].x)}%; top: ${y(l.points[0].y)}%; background: ${l.color}"></i>`).join('')}</div>`;
 	},
@@ -1045,6 +1050,10 @@ let GBLevels = {
 				GBLevels.Shown[gb] = !this.classList.contains('on');
 				GBLevels.Refresh();
 			})
+			.on('click.gbl', '[data-goldfilter]', function () {
+				GBLevels.GoldOnly = !GBLevels.GoldOnly;
+				GBLevels.Refresh();
+			})
 			.on('mousemove.gbl', '.gbl-lines[data-chart]', function (e) { GBLevels.Hover(this, e.clientX); })
 			.on('mouseleave.gbl', '.gbl-lines[data-chart]', GBLevels.Leave);
 	},
@@ -1083,7 +1092,8 @@ let GBLevels = {
 	Reset: () => {
 		let s = GBLevels.Load(),
 			changed = GBLevels.List || GBLevels.Check || !!GBLevels.Open || !!s.sort || !!s.gb || Object.keys(GBLevels.Shown).length > 0;
-		GBLevels.List = GBLevels.Check = false;
+		changed = changed || GBLevels.GoldOnly;
+		GBLevels.List = GBLevels.Check = GBLevels.GoldOnly = false;
 		GBLevels.Open = null;
 		GBLevels.Shown = {};
 		if (s.sort || s.gb) FH.Storage.setItem(GBLevels.StorageKey, JSON.stringify(Object.assign(s, { sort: '', gb: '' })));

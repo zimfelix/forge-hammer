@@ -582,3 +582,30 @@
 /* main ability bold, side ones quieter (20.12.2026) */
 #invest-mygbs .gbl-fx .gbl-fx-main { font-weight: bold; }
 #invest-mygbs .gbl-fx .gbl-fx-side { opacity: 0.75; }
+
+/* level 100 of a building with a gold tier: solid, thin and light, unlike the dashed running level (20.12.2026) */
+#invest-mygbs .gbl-gold {
+	position: absolute;
+	top: -4px;
+	bottom: -4px;
+	border-left: 1px solid rgba(255, 236, 170, 0.8);
+	pointer-events: none;
+}
+
+/* column ★ = gold tier possible, the head filters */
+#invest-mygbs .gbl-gbs .gbl-goldcol {
+	width: 14px;
+	padding: 0 2px;
+	text-align: center;
+	color: #ffc83c;
+}
+
+#invest-mygbs .gbl-gbs th.gbl-goldcol {
+	cursor: pointer;
+	opacity: 0.55;
+}
+
+#invest-mygbs .gbl-gbs th.gbl-goldcol.on {
+	opacity: 1;
+	text-decoration: underline;
+}

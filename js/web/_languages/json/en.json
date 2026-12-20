@@ -649,6 +649,8 @@
   "Boxes.GBLevels.SupportDesc": "Assumed support of the donors: __bronze__ for bronze levels, __gold__ for gold levels (from 101 on). Bonus = what somebody paid above that.",
   "Boxes.GBLevels.Effects": "Effects",
   "Boxes.GBLevels.Gold": "Gold",
+  "Boxes.GBLevels.GoldFilterDesc": "Gold tier possible (levels from 101, also for GBs not built). Click = show only these GBs",
+  "Boxes.GBLevels.PlanNext": "next __n__ levels",
   "Boxes.GBLevels.NoGold": "No gold tier",
   "Boxes.GBLevels.NoEffects": "No effect data (local file js/web/gblevels/data/gb-bonuses.json missing)",
   "Boxes.GBLevels.NoEffectsLeft": "No effect data for these levels",
