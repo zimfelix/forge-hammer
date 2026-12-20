@@ -266,6 +266,9 @@ let ProfitTracker = {
 			}
 			// blueprints only where the place is known to be the one they were read for
 			if (typeof o.bb === 'number' && (o.sure || (place && place === o.r))) o.bp = FH.Main.round(o.bb * (1 + boost / 100));
+			// final place, for the places table in the calculator (gbhistory, 20.12.2026); unknown stays unknown
+			if (place) o.rf = place;
+			else if (o.sure && o.r) o.rf = o.r;
 			o.d = event?.t || Date.now();
 			ProfitTracker.Add(d, o, 1);
 			d.done.push(o);

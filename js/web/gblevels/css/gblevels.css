@@ -610,3 +610,7 @@
 	color: #ffc83c;
 	text-decoration: underline;
 }
+
+/* plan: levels ahead as a button (20.12.2026) */
+#Investment #InvestmentBody #invest-mygbs .gbl-ahead { border: 1px solid rgba(255, 255, 255, .35); border-radius: 3px; padding: 0 4px; cursor: pointer; }
+#Investment #InvestmentBody #invest-mygbs .gbl-ahead:hover { border-color: rgba(255, 255, 255, .75); }

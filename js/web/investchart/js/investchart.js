@@ -76,7 +76,10 @@ let InvestChart = {
 	Data: null,
 	Active: null,
 	// the net bank shows only the last days and moves along (wish of the user, 20.12.2026, chart setting netDays): old states
-	// squeezed the recent changes into a thin strip. A shorter period of the chart wins.
+	// squeezed the recent changes into a thin strip. A shorter period of the chart wins. Since 20.12.2026 evening (wish of the
+	// user) 2 days in steps of 1 h, the steps of MaxSteps would give 2 h there; any stored netDays above 0 means this window
+	NetDays: 2,
+	NetStep: [1, 'hour'],
 	Observer: null,
 	// view of the button: { chart, points, active }, pinned = stays open until the next click
 	Open: null,
@@ -95,7 +98,7 @@ let InvestChart = {
 
 	// net: view of the net bank, 'share' (100 %) or 'fp' (stacked FP); netDays: its own window in days, 0 = the period of the
 	// chart. Both switched in the gear (20.12.2026)
-	Defaults: { metrics: ['net', 'profit', 'percent', 'out', 'spent'], mode: 'sum', arc: true, design: 9, net: 'share', netDays: 3 },
+	Defaults: { metrics: ['net', 'profit', 'percent', 'out', 'spent'], mode: 'sum', arc: true, design: 9, net: 'share', netDays: 2 },
 
 
 	Color: (metric) => InvestChart.Colors[InvestChart.Metrics[metric].color],
@@ -136,14 +139,14 @@ let InvestChart = {
 	 * Points in time of the chart: { xs, ends, days }. Total: ends of the steps and now; otherwise the start of every day / week
 	 * without a gap. ends = until when a point counts.
 	 */
-	Axis: (start, mode) => {
+	Axis: (start, mode, fixed) => {
 		let now = Date.now(), xs = [];
 		if (mode !== 'sum') {
 			for (let m = moment(InvestChart.Bucket(start, mode)); +m <= now; m.add(1, mode)) xs.push(+m);
 			return { xs: xs, ends: xs.map((x, i) => (xs[i + 1] ?? now + 1) - 1), days: true };
 		}
 		let length = ([n, unit]) => +moment.duration(n, unit),
-			step = InvestChart.Steps.find(x => (now - start) / length(x) <= InvestChart.MaxSteps) || InvestChart.Steps.at(-1),
+			step = fixed || InvestChart.Steps.find(x => (now - start) / length(x) <= InvestChart.MaxSteps) || InvestChart.Steps.at(-1),
 			m = moment(start).startOf(step[1] === 'week' ? 'isoWeek' : step[1]);
 		xs.push(start);
 		while (+m.add(step[0], step[1]) < now) if (+m > start) xs.push(+m);
@@ -516,7 +519,7 @@ let InvestChart = {
 			list = m => InvestStats.OfSize(dated, s.size),
 			// the same start everywhere and for every stake size, so the curves can be compared
 			start = Math.max(from, Math.min(d.since || Date.now(), ...dated.map(o => o.date), ...states.map(r => r.time))),
-			axis = InvestChart.Axis(start, c.mode),
+			axis = InvestChart.Axis(start, c.mode, s.step),
 			current = InvestChart.Now(list, d, s),
 			one = m => ({
 				key: m, name: InvestChart.Label(m), color: InvestChart.Color(m), kind: InvestChart.Metrics[m].kind, group: InvestChart.Metrics[m].group ?? InvestChart.Metrics[m].kind, pale: InvestChart.Pale(m, s),
@@ -1018,10 +1021,10 @@ let InvestChart = {
 		// net bank: only the last NetDays on its own axis, moving along (20.12.2026)
 		let netAxis = null;
 		if (data.mode === 'sum' && panels[0]?.[0].kind === 'bank') {
-			let own = s.chart.netDays || 0, days = own && (!s.days || own < s.days) ? own : s.days;
+			let own = s.chart.netDays ? InvestChart.NetDays : 0, days = own && (!s.days || own < s.days) ? own : s.days;
 			netAxis = data.axis;
 			if (days !== s.days) {
-				let net = InvestChart.Series(all, InvestChart.Rows, d, Object.assign({}, s, { days: days, chart: Object.assign({}, s.chart, { metrics: ['net'] }) }));
+				let net = InvestChart.Series(all, InvestChart.Rows, d, Object.assign({}, s, { days: days, step: InvestChart.NetStep, chart: Object.assign({}, s.chart, { metrics: ['net'] }) }));
 				panels[0] = net.series.filter(x => x.group === 'bank');
 				netAxis = net.axis;
 			}
@@ -1390,7 +1393,7 @@ let InvestChart = {
 		$('#InvestmentSettingsBox').html(`<p>${t('NetView')}:</p><p class="ic-net-view">`
 			+ ['share', 'fp'].map(v => `<button class="btn btn-slim${c.net === v ? ' btn-active' : ''}" data-net-view="${v}" title="${FH.HTML.escapeHtml(t('NetView.' + v + 'Desc'))}">${t('NetView.' + v)}</button>`).join(' ')
 			+ '</p><p class="ic-net-days">'
-			+ [3, 0].map(v => `<button class="btn btn-slim${(c.netDays || 0) === v ? ' btn-active' : ''}" data-net-days="${v}" title="${FH.HTML.escapeHtml(t('NetDays.' + v + 'Desc'))}">${v ? FH.helper.str.Replacer(FH.t('Boxes.InvestChart.NetAxisDays'), { n: v }) : t('NetDays.0')}</button>`).join(' ') + '</p>');
+			+ [InvestChart.NetDays, 0].map(v => `<button class="btn btn-slim${!!c.netDays === !!v ? ' btn-active' : ''}" data-net-days="${v}" title="${FH.HTML.escapeHtml(t('NetDays.' + (v ? 'on' : 0) + 'Desc'))}">${v ? FH.helper.str.Replacer(FH.t('Boxes.InvestChart.NetAxisDays'), { n: v }) : t('NetDays.0')}</button>`).join(' ') + '</p>');
 	};
 	$(document).on('click', '#InvestmentSettingsBox [data-net-view]', function () {
 		$(this).addClass('btn-active').siblings().removeClass('btn-active');

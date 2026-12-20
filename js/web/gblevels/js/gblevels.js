@@ -22,7 +22,12 @@ let GBLevels = {
 	// differences up to this are rounding, the gifts seen so far start far above (18.12.2026: up to 2, then from 36)
 	Tolerance: 3,
 	// levels shown after the running one in the chart of the planned cost
-	Ahead: 150,
+	// levels of the plan after the running one: a button cycles through them, never stored: every new start, leaving the
+	// town hall and closing the box go back to 100 (wish of the user, 20.12.2026)
+	AheadSteps: [50, 100, 150, 200, 300],
+	AheadStart: 100,
+	Ahead: 100,
+	AheadNow: () => GBLevels.AheadSteps.includes(GBLevels.Ahead) ? GBLevels.Ahead : GBLevels.AheadStart,
 	// lines of the forecast, own colours so it is not mixed up with the recorded cost
 	PlanColors: { cost: '#d8cfc4', own: '#b3a4ff' },
 	StorageKey: 'GBLevels',
@@ -586,7 +591,10 @@ let GBLevels = {
 			h = [`<table class="foe-table slim gbl-gbs"><thead class="sticky"><tr><th>${FH.t('Boxes.GreatBuildings.GreatBulding')}</th><th class="gbl-goldcol${GBLevels.GoldOnly ? ' on' : ''}" data-goldfilter ${title(t('GoldFilterDesc'))}>★</th><th ${title(t('LevelDesc'))}>${FH.t('Boxes.GreatBuildings.Level')}</th><th>${FH.t('Boxes.GreatBuildingsProgress.Progress')}</th><th ${title(t('NewDesc'))}>${FH.t('Boxes.GreatBuildingsProgress.DeltaFP')}</th><th ${title(t('OwnDesc'))}>${t('Own')}</th><th ${title(t('GiftDesc'))}>${t('Gift')}</th><th>${FH.t('Boxes.GreatBuildingsProgress.Donators')}</th></tr></thead><tbody>`];
 		if (!gbs.length) return `<div class="gbl-empty">${t('NoGBs')}</div>`;
 		let goldCell = id => `<td class="gbl-goldcol">${GBLevels.IsGold(id) ? '★' : ''}</td>`;
-		for (let g of gbs.filter(g => !GBLevels.GoldOnly || GBLevels.IsGold(g.id))) {
+		// highest level first (wish of the user, 20.12.2026), changed ones stay on top as before, then by name
+		let byLevel = gbs.filter(g => !GBLevels.GoldOnly || GBLevels.IsGold(g.id))
+			.sort((a, b) => (b.entry.Changed - a.entry.Changed) || (b.levels.length - a.levels.length) || a.name.localeCompare(b.name));
+		for (let g of byLevel) {
 			let sum = GBLevels.Sum(g.levels), e = g.entry,
 				state = GBLevels.State(GBLevels.Entity(g.id)),
 				needed = state.needed || e.Needed || 0,
@@ -635,7 +643,7 @@ let GBLevels = {
 		// the points in all level charts of the building (sync)
 		let now = g.levels.length, plan = GBLevels.Plan(g.id, now).filter(v => v.level >= now), planMax = Math.max(...plan.map(v => v.cost), 1),
 			planText = value => v => { let x = plan.find(p => p.level === v); return x ? num(value(x)) + ' FP' : null; };
-		h.push(chart(`${t('Plan')} · <span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: ${GBLevels.PlanColors.cost}"></i>${t('CostAll')}</span> · <span class="gbl-key" ${GBLevels.Title(t('PlanDesc'))}><i style="background: ${GBLevels.PlanColors.own}"></i>${t('PlanOwn')}</span> · <span>${t('PlanNext', { n: GBLevels.Ahead })}</span>`, plan.length ? GBLevels.Chart({
+		h.push(chart(`${t('Plan')} · <span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: ${GBLevels.PlanColors.cost}"></i>${t('CostAll')}</span> · <span class="gbl-key" ${GBLevels.Title(t('PlanDesc'))}><i style="background: ${GBLevels.PlanColors.own}"></i>${t('PlanOwn')}</span> · <span class="gbl-ahead" data-ahead="${GBLevels.AheadSteps[(GBLevels.AheadSteps.indexOf(GBLevels.AheadNow()) + 1) % GBLevels.AheadSteps.length]}" ${GBLevels.Title(t('PlanNextDesc'))}>${t('PlanNext', { n: GBLevels.AheadNow() })}</span>`, plan.length ? GBLevels.Chart({
 			x: plan.length > 1 ? [now, plan[plan.length - 1].level] : [now - 1, now + 1], title: v => levelTitle(v) + (v === now ? ' · ' + t('State.run') : ''), y: [0, planMax], xTicks: GBLevels.Ticks(now, plan[plan.length - 1].level, 5, true).map(n => ({ v: n, text: n })),
 			yTicks: GBLevels.Ticks(0, planMax, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })), mark: now, gold: GBLevels.IsGold(g.id) ? 100 : null, sync: g.id,
 			// from the running level up to the one under the mouse
@@ -674,12 +682,12 @@ let GBLevels = {
 
 
 	/**
-	 * Cost of every level from the table of the game up to Ahead levels after the running one, own = what is left to pay
+	 * Cost of every level from the table of the game up to AheadNow() levels after the running one, own = what is left to pay
 	 * when every place is taken with the usual support. Empty for buildings without a table.
 	 */
 	Plan: (gb, running) => {
 		let costs = GreatBuildings.Levels[gb]?.FPCosts || [];
-		return costs.slice(0, running + GBLevels.Ahead).map((cost, i) => ({
+		return costs.slice(0, running + GBLevels.AheadNow()).map((cost, i) => ({
 			level: i + 1, cost: cost,
 			own: Math.max(cost - GreatBuildings.GetLevelRewards(gb, i).reduce((sum, r) => sum + FH.Main.round(r * GBLevels.SupportOf(gb, i + 1)), 0), 0)
 		}));
@@ -1017,6 +1025,11 @@ let GBLevels = {
 				GBLevels.Set({ [this.dataset.set]: this.dataset.value });
 			})
 			.on('change.gbl', '.gbl-gb', function () { GBLevels.Set({ gb: this.value }); })
+			.on('click.gbl', '[data-ahead]', function (e) {
+				e.stopPropagation();
+				GBLevels.Ahead = Number(this.dataset.ahead);
+				GBLevels.Show();
+			})
 			.on('click.gbl', '[data-sort]', function () {
 				let s = GBLevels.Load(), key = this.dataset.sort;
 				let first = key === 'name' || key === 'rel' || key === 'less' ? 1 : -1;
@@ -1094,6 +1107,7 @@ let GBLevels = {
 			changed = GBLevels.List || GBLevels.Check || !!GBLevels.Open || !!s.sort || !!s.gb || Object.keys(GBLevels.Shown).length > 0;
 		changed = changed || GBLevels.GoldOnly;
 		GBLevels.List = GBLevels.Check = GBLevels.GoldOnly = false;
+		GBLevels.Ahead = GBLevels.AheadStart;
 		GBLevels.Open = null;
 		GBLevels.Shown = {};
 		if (s.sort || s.gb) FH.Storage.setItem(GBLevels.StorageKey, JSON.stringify(Object.assign(s, { sort: '', gb: '' })));

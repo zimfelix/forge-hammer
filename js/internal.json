@@ -84,5 +84,6 @@
 	"autofold",
 	"gblevels",
 	"fpspent",
-	"fullbackup"
+	"fullbackup",
+	"gbhistory"
 ]
