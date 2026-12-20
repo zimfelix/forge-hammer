@@ -15,6 +15,8 @@
  *  - daily:    one row per day with the latest totals (investments, profit, FP, friends)
  *  - own:      own points, won battles and era, one row per half hour (since 19.12.2026)
  *  - blueprints: every answer of the BlueprintService as it came (since 19.12.2026), evaluated later
+ *  - goodsflow: every change of a good with where it came from (since 20.12.2026): the stock the game sends, minus the
+ *              last one, the source from the requests of the same answer (trade, battle, quest, made, research, other)
  * Only copies what the other modules already know, nothing is requested. Goods and units per hour and day are recorded by
  * the stats module (statsTreasurePlayerH/D, all resources); their automatic deletion is switched off here unless the user has chosen a period.
  */
@@ -27,6 +29,19 @@ FH.proxy.addHandler('BlueprintService', 'all', (data, postData) => {
 	let request = (Array.isArray(postData) ? postData : []).find(p => p?.requestClass === 'BlueprintService' && p.requestMethod === data.requestMethod)?.requestData;
 	Tracking.Blueprints.push({ time: Date.now(), method: data.requestMethod, request: request ?? null, data: data.responseData });
 	if (Tracking.db) Tracking.SyncBlueprints().catch(e => console.warn('[Tracking]', e));
+});
+
+// goods: every new stock the game sends, the source from the requests that came with it (20.12.2026)
+FH.proxy.addHandler('ResourceService', 'getPlayerResources', (data, postData) => Tracking.SeeGoods(data.responseData?.resources, postData));
+FH.proxy.addHandler('ResourceService', 'getPlayerResourceBag', (data, postData) => {
+	if (data.responseData?.type?.value && data.responseData.type.value !== 'PlayerMain') return;
+	Tracking.SeeGoods(data.responseData?.resources?.resources || data.responseData?.resources, postData);
+});
+
+// someone accepted a trade of the user (live push): the goods come with the next stock, booked there as trade (20.12.2026)
+FH.proxy.addWsHandler('OtherPlayerService', 'newEvent', (data) => {
+	let ev = data.responseData;
+	if (ev?.type === 'trade_accepted' && ev.need?.good_id) Tracking.PendingTrades.push({ id: ev.id ?? ev.eventid ?? null, need: ev.need, offer: ev.offer, time: Date.now() });
 });
 
 let Tracking = {
@@ -91,6 +106,9 @@ let Tracking = {
 		db.version(7).stores({
 			goods: 'key,time,good'
 		});
+		db.version(8).stores({
+			goodsflow: 'key,time,good,src'
+		});
 		Tracking.KeepStats();
 		setTimeout(Tracking.Sync, 60000);
 		setInterval(Tracking.Sync, 300000);
@@ -107,7 +125,7 @@ let Tracking = {
 
 	Sync: async () => {
 		if (!Tracking.db) return;
-		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth, Tracking.SyncOwn, Tracking.SeedOwn, Tracking.SeedGoods, Tracking.SyncBlueprints]) {
+		for (let part of [Tracking.SyncFriends, Tracking.SyncBookings, Tracking.SyncScores, Tracking.SyncDaily, Tracking.SyncWealth, Tracking.SyncOwn, Tracking.SeedOwn, Tracking.SeedGoods, Tracking.SyncBlueprints, Tracking.SyncGoodsFlow]) {
 			try { await part(); }
 			catch (e) { console.warn('[Tracking]', e); }
 		}
@@ -305,6 +323,68 @@ let Tracking = {
 			await Tracking.db.goods.filter(r => !!r.est).delete();
 			if (rows.length) await Tracking.db.goods.bulkPut(rows);
 		});
+	},
+
+
+	/**
+	 * Where goods come from (H5, 20.12.2026, wish of the user). Every stock of the game minus the last one (kept in the
+	 * storage, so what changed while offline counts at the next start) is one row per good. The source comes from the
+	 * other requests of the same answer; ws pushes and the start have none (other). Trades others accepted are in the
+	 * event log as well: the evaluation (InvestGoods.Origin) takes them from there and out of "other".
+	 */
+	FlowKey: 'GoodsFlowLast',
+	Flow: [],
+	// trades others accepted while playing, not yet in a stock
+	PendingTrades: [],
+	Sources: [
+		['trade', /^(TradeService|MarketService)$/],
+		['battle', /^(BattlefieldService|GuildExpeditionService|GuildBattlegroundService|CampaignService|PVPArenaService|ArmyUnitManagementService)$/],
+		['quest', /^(QuestService|ChallengeService|DailyChallengeService)$/],
+		['made', /^CityProductionService$/],
+		['research', /^ResearchService$/]
+	],
+	GoodIds: () => typeof Stats !== 'undefined' && Stats.goodsSubTypes?.length ? Stats.goodsSubTypes : (FH.Goods?.List || []).map(g => g.id),
+
+
+	SeeGoods: (resources, postData) => {
+		if (!resources || typeof resources !== 'object') return;
+		let ids = Tracking.GoodIds();
+		if (!ids.length) return;
+		let now = Date.now(), stock = Object.fromEntries(ids.map(id => [id, Number(resources[id]) || 0])),
+			last = JSON.parse(FH.Storage.getItem(Tracking.FlowKey) || 'null');
+		FH.Storage.setItem(Tracking.FlowKey, JSON.stringify({ time: now, stock: stock }));
+		if (!last?.stock) return;
+		let requests = (Array.isArray(postData) ? postData : []).filter(p => p?.requestClass && p.requestClass !== 'ResourceService'),
+			classes = [...new Set(requests.map(p => p.requestClass))],
+			src = (Tracking.Sources.find(([, test]) => classes.some(c => test.test(c))) || ['other'])[0],
+			req = [...new Set(requests.map(p => p.requestClass + '.' + p.requestMethod))].join(' ').slice(0, 200);
+		let change = Object.fromEntries(ids.map(id => [id, stock[id] - (Number(last.stock[id]) || 0)]));
+		// trades pushed live: booked as trade with the event id, only if this stock has them (else an earlier one had them)
+		for (let tr of Tracking.PendingTrades.splice(0)) {
+			let got = tr.need.good_id, n = Number(tr.need.value) || 0, gave = tr.offer?.good_id, m = Number(tr.offer?.value) || 0;
+			if (!(got in change) || change[got] < n) continue;
+			change[got] -= n;
+			Tracking.Flow.push({ key: `${now}|${got}|trade|${tr.id}`, time: now, good: got, change: n, stock: stock[got], src: 'trade', ref: tr.id, req: 'ws trade_accepted' });
+			if (gave in change && m) {
+				change[gave] += m;
+				Tracking.Flow.push({ key: `${now}|${gave}|trade|${tr.id}`, time: now, good: gave, change: -m, stock: stock[gave], src: 'trade', ref: tr.id, req: 'ws trade_accepted' });
+			}
+		}
+		for (let id of ids) {
+			if (change[id]) Tracking.Flow.push({ key: `${now}|${id}`, time: now, good: id, change: change[id], stock: stock[id], src: src, req: req });
+		}
+		if (Tracking.db && Tracking.Flow.length) Tracking.SyncGoodsFlow().catch(e => console.warn('[Tracking]', e));
+	},
+
+
+	SyncGoodsFlow: async () => {
+		if (!Tracking.Flow.length) return;
+		let rows = Tracking.Flow.splice(0);
+		try { await Tracking.db.goodsflow.bulkPut(rows); }
+		catch (e) {
+			Tracking.Flow.unshift(...rows);
+			throw e;
+		}
 	},
 
 
