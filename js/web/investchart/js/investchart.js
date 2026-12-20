@@ -738,15 +738,14 @@ let InvestChart = {
 					: `M${left},${a0} C${mid},${a0} ${mid},${b0} ${right},${b0} L${right},${b1} C${mid},${b1} ${mid},${a1} ${left},${a1}Z`,
 				tx = right + 3,
 				// first line of the values, the mark lies above it
-				first = !net ? y + 3 : x.open ? y : y - 6,
+				first = !net ? y + 3 : y,
 				outText = !net ? text(tx, y + 3, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
 					// the open ones have no outcome yet: how many are running and with how much
-					: x.open ? text(tx, y, '⧗ ' + InvestChart.Short(x.n, 1), 'start', i) + text(tx, y + 9, '⧗ ' + InvestChart.Short(Math.round(x.fp), 1), 'start', i, 'is-sub')
-					// three figures (wish of the user, 20.12.2026; replaces the decision of 19.12.): what came back (= width of the
-					// band on the right), the profit, the return
-					: text(tx, y - 6, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
-						+ text(tx, y + 3, short(x.profit), 'start', i, x.profit < 0 ? 'is-loss' : '')
-						+ (x.fp ? text(tx, y + 12, InvestStats.Signed(x.profit / x.fp * 100) + '%', 'start', i, 'is-sub') : '');
+					: x.open ? text(tx, y, '⧗ ' + InvestChart.Short(x.n, 1), 'start', i) + text(tx, y + 9, '⧗ ' + InvestChart.Short(Math.round(x.fp), 1), 'start', i)
+					// profit and return, short and in the same colour (wish of the user, 20.12.2026: what came back is gone, the
+					// pale % could not be read)
+					: text(tx, y, short(x.profit), 'start', i, x.profit < 0 ? 'is-loss' : '')
+						+ (x.fp ? text(tx, y + 9, short(x.profit / x.fp * 100) + '%', 'start', i, x.profit < 0 ? 'is-loss' : '') : '');
 			return `<path data-band="${i}" fill="${x.open ? 'url(#is-open-fade)' : x.color}" d="${path}"/>`
 				+ mark(tx, first - 9, x.color, i) + outText;
 		}).join('') + `<line x1="${left}" x2="${right}" y1="${zero}" y2="${zero}" stroke="rgba(255,255,255,0.2)"/>`
@@ -1274,8 +1273,12 @@ let InvestChart = {
 				ctx.font = '10px sans-serif';
 				let right = m.x > chart.chartArea.right - 60;
 				ctx.textAlign = right ? 'right' : 'left';
-				// the names of the values sit at the left end
-				ctx.fillText(m.text, Math.max(m.x, chart.canvas.parentNode.previousElementSibling.offsetWidth + 10 + (right ? ctx.measureText(m.text).width : 0)), chart.chartArea.top - 4);
+				// the names of the values sit at the left end. Width of their text, not of the line: it spans the whole panel since
+				// 20.12.2026 and pushed the label out of the chart (it was gone)
+				let range = document.createRange();
+				range.selectNodeContents(chart.canvas.parentNode.previousElementSibling);
+				let names = range.getBoundingClientRect().width;
+				ctx.fillText(m.text, Math.min(chart.width - 2, Math.max(m.x, names + 10 + (right ? ctx.measureText(m.text).width : 0))), chart.chartArea.top - 4);
 				ctx.restore();
 			});
 		}
