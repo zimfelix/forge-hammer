@@ -178,8 +178,10 @@ let AutoFold = {
 			AutoFold.Enter('Investment');
 			if (refresh && AutoFold.Boxes.Investment.active) Investment.BuildBox(true);
 		}, 150));
-		// one great building, own or not: the calculator needs its data first
-		FH.proxy.addHandler('GreatBuildingsService', 'getConstruction', () => setTimeout(() => { if (AutoFold.Stack.includes('gb')) AutoFold.Enter('OwnPartBox'); }, 150));
+		// one great building, own or not: the calculator opens as soon as its data is there (after the handler of upstream,
+		// next tick), even if the window was closed meanwhile. Wish of the user (20.12.2026): opening a GB only for a moment
+		// and clicking away must still load it, as before; it was waiting 150 ms and needed the window to be still open
+		FH.proxy.addHandler('GreatBuildingsService', 'getConstruction', () => setTimeout(() => AutoFold.Enter('OwnPartBox'), 0));
 
 		let on = (service, method, callback) => FH.proxy.addRequestHandler(service, method, callback);
 		on('GreatBuildingsService', 'getConstruction', AutoFold.OpenGB);
