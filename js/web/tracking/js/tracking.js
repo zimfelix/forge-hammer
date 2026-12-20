@@ -209,10 +209,20 @@ let Tracking = {
 	 * The row of a half hour keeps its latest state. Nothing is recorded as long as the stock is unknown.
 	 */
 	SyncWealth: async () => {
+		let row = await Tracking.WealthRow();
+		if (row) await Tracking.db.wealth.put(row);
+	},
+
+
+	/**
+	 * The state of now as a row of the table wealth, null while the stock is unknown. Also drawn as the last point of the
+	 * charts without being stored (wish of the user, 20.12.2026: the snapshot must be exact, not up to 5 minutes old).
+	 */
+	WealthRow: async () => {
 		let d = ProfitTracker.Load(), fp = Number(StrategyPoints.AvailableFP), now = Date.now();
-		if (!d || !isFinite(fp)) return;
+		if (!d || !isFinite(fp)) return null;
 		let open = Object.values(d.open), small = InvestStats.OfSize(open, 0), spent = typeof FPSpent !== 'undefined' ? await FPSpent.Row(d) : {};
-		await Tracking.db.wealth.put(Object.assign({
+		return Object.assign({
 			slot: Math.floor(now / Tracking.WealthEvery) * Tracking.WealthEvery,
 			time: now,
 			fp: fp,
@@ -226,7 +236,7 @@ let Tracking = {
 			openSafeNSmall: small.filter(o => o.safe).length,
 			openSafeFp: open.reduce((s, o) => s + (o.safe ? o.fp : 0), 0),
 			openSafeFpSmall: small.reduce((s, o) => s + (o.safe ? o.fp : 0), 0)
-		}, spent));
+		}, spent);
 	},
 
 

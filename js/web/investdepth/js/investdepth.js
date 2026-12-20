@@ -180,7 +180,9 @@ let InvestDepth = {
 	 */
 	Plot: (el) => {
 		let points = JSON.parse(el.dataset.points || '[]'), color = el.dataset.color, goal = el.dataset.goal ? Number(el.dataset.goal) : null,
-			mini = !!el.dataset.mini, smooth = !!el.dataset.smooth, axes = !!el.dataset.axes, w = el.clientWidth, h = el.clientHeight;
+			mini = !!el.dataset.mini, smooth = !!el.dataset.smooth, axes = !!el.dataset.axes, w = el.clientWidth, h = el.clientHeight,
+			// data-linear: straight between the values (points of a player, only some are known) instead of a stock that jumps
+			linear = !!el.dataset.linear, dash = el.dataset.dash ? Number(el.dataset.real) || 0 : 0;
 		if (w < 20 || h < 16 || !points.length) { el.innerHTML = ''; return; }
 		let L = mini || (smooth && !axes) ? 2 : 26, B = mini ? 2 : 11, T = mini ? 3 : 5, R = mini ? 4 : 6,
 			ys = points.map(p => p.y), min = Math.min(...ys), max = Math.max(...ys);
@@ -193,7 +195,11 @@ let InvestDepth = {
 		// smooth like the statistics (BP, 20.12.2026): the stock at evenly spaced times, a monotone curve through them, no
 		// lines for the smallest and largest value; first and last value stay exact
 		if (smooth && points.length > 1 && typeof GBLevels !== 'undefined') {
-			let n = Math.min(16, Math.max(points.length, 3)), at = v => (points.findLast(p => p.x <= v) || points[0]).y;
+			let n = Math.min(16, Math.max(points.length, 3)), at = v => {
+				let i = points.findLastIndex(p => p.x <= v), a = points[i], b = points[i + 1];
+				if (i < 0) return points[0].y;
+				return !linear || !b || b.x === a.x ? a.y : a.y + (b.y - a.y) * (v - a.x) / (b.x - a.x);
+			};
 			d = GBLevels.Path(Array.from({ length: n }, (_, i) => { let v = x0 + (x1 - x0) * i / (n - 1); return [x(v), y(i === n - 1 ? points.at(-1).y : at(v))]; })) || d;
 		}
 		if (smooth && !mini && !axes) {
@@ -213,7 +219,15 @@ let InvestDepth = {
 				: `<text x="${L + 3}" y="${T + 7}" fill="${InvestDepth.Gold}">${InvestDepth.t('Goal', { n: goal })} ↑</text>`;
 		}
 		svg += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="0.35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`
-			+ `<path d="${d} L${x(x1)},${h - B} L${L},${h - B} Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="${mini ? 1.5 : 2}" stroke-linejoin="round"/>`;
+			+ `<path d="${d} L${x(x1)},${h - B} L${L},${h - B} Z" fill="url(#${id})"/>`;
+		// data-dash with data-real: the part before it is an estimate, dashed (points of a player in 👥, 20.12.2026)
+		let line = `<path d="${d}" fill="none" stroke="${color}" stroke-width="${mini ? 1.5 : 2}" stroke-linejoin="round"`;
+		if (dash > x0 && !mini) {
+			let cut = Math.min(x(dash), w);
+			svg += `<clipPath id="${id}e"><rect x="0" y="0" width="${cut}" height="${h}"/></clipPath><clipPath id="${id}r"><rect x="${cut}" y="0" width="${Math.max(0, w - cut)}" height="${h}"/></clipPath>`
+				+ `${line} stroke-dasharray="4 3" opacity="0.75" clip-path="url(#${id}e)"/>${line} clip-path="url(#${id}r)"/>`;
+		}
+		else svg += line + '/>';
 		if (points.length <= 14 && !smooth) svg += points.slice(1, -1).map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="2" fill="${color}"/>`).join('');
 		svg += `<circle cx="${x(x1)}" cy="${y(points.at(-1).y)}" r="3.5" fill="${color}" stroke="#2a2522"/>`;
 		el.innerHTML = `<svg width="${w}" height="${h}" fill="${ink}">${svg}<g class="idp-hv" style="display:none"><line y1="${T}" y2="${h - B}" stroke="rgba(244,233,216,0.35)"/>`

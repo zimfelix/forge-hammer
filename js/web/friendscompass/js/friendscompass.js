@@ -652,8 +652,23 @@ let FriendsCompass = {
 	},
 
 
+	// folded: only remembered, drawn once on unfolding (speed, 20.12.2026)
+	Dirty: false,
 	RefreshIfOpen: () => {
-		if ($('#FriendsCompass').length > 0) FriendsCompass.BuildBody();
+		let box = document.getElementById('FriendsCompass');
+		if (!box) return;
+		if (box.classList.contains('closed')) {
+			FriendsCompass.Dirty = true;
+			if (!box.dataset.lazy) {
+				box.dataset.lazy = '1';
+				new MutationObserver(() => {
+					if (FriendsCompass.Dirty && !box.classList.contains('closed')) { FriendsCompass.Dirty = false; FriendsCompass.BuildBody(); }
+				}).observe(box, { attributes: true, attributeFilter: ['class'] });
+			}
+			return;
+		}
+		FriendsCompass.Dirty = false;
+		FriendsCompass.BuildBody();
 	},
 
 
@@ -787,7 +802,7 @@ let FriendsCompass = {
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
 			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
-			${showDate ? th('date', dateCls, (FriendsCompass.Filter === 'removed' ? '' : `<span class="fc-colswap" title="${FH.t('Boxes.FriendsCompass.Points.Swap')}">⇄</span>`) + FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : pts ? 'Boxes.FriendsCompass.Points.Head' : 'Boxes.FriendsCompass.FirstSeen'), false, pts ? FH.t('Boxes.FriendsCompass.Points.Desc') : '') : ''}
+			${showDate ? th('date', dateCls, (FriendsCompass.Filter === 'removed' ? '' : `<span class="fc-colswap" title="${FH.t('Boxes.FriendsCompass.Points.Swap')}">⇄</span>`) + FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : pts ? 'Boxes.FriendsCompass.Points.Head' : 'Boxes.FriendsCompass.FirstSeen').replace('__days__', FriendsCompass.Points.Days()), false, pts ? FriendsCompass.Points.T('Desc') : '') : ''}
 		</tr></thead><tbody>`);
 
 		let origin = FriendsCompass.Origin.Load(),
@@ -994,8 +1009,18 @@ let FriendsCompass = {
 		EstGap: 2 * 86400000,
 		Start: undefined,
 		Rows: {},
-		Mode: () => FH.Storage.getItem('FriendsCompassDateCol') === 'pts' ? 'pts' : 'since',
+		Mode: () => FriendsCompass.Points.Days() ? 'pts' : 'since',
 		SetMode: (mode) => FH.Storage.setItem('FriendsCompassDateCol', mode),
+		// days of the change column: 0 = "since"; ⇄ goes since → 3 → 7 → 30 → since (wish of the user, 20.12.2026). The stored
+		// 'pts' of before means 7 days
+		Cycle: [0, 3, 7, 30],
+		Days: () => ({ pts3: 3, pts: 7, pts30: 30 })[FH.Storage.getItem('FriendsCompassDateCol')] || 0,
+		Next: () => {
+			let P = FriendsCompass.Points, next = P.Cycle[(P.Cycle.indexOf(P.Days()) + 1) % P.Cycle.length];
+			P.SetMode({ 0: 'since', 3: 'pts3', 7: 'pts', 30: 'pts30' }[next]);
+		},
+		// texts with the days of the column
+		T: (key) => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.' + key), { days: FriendsCompass.Points.Days() || 7 }),
 
 		Load: async () => {
 			let P = FriendsCompass.Points;
@@ -1043,19 +1068,34 @@ let FriendsCompass = {
 			return null;
 		},
 
-		// { d7, pct, t, est } or null when nothing is known from 7 days before the last value
-		Change: (p) => {
+		// { d7, pct, t, est } or null when nothing is known from that many days before the last value; d7 = the change over
+		// the days asked for (default: those of the column, else 7)
+		Change: (p, days) => {
 			let P = FriendsCompass.Points, list = P.Known(p), last = list[list.length - 1];
 			if (!last) return null;
-			let from = P.At(list, last.t - 7 * P.Day);
+			let from = P.At(list, last.t - (days || P.Days() || 7) * P.Day);
 			return from === null ? null : { d7: Math.round(last.v - from.v), pct: from.v ? (last.v - from.v) / from.v * 100 : null, t: last.t, est: from.gap > P.EstGap };
+		},
+
+		/**
+		 * Points of the last days as a curve: { points, d, pct, est, real } or null with fewer than two values. Before the first
+		 * value the game sent only the ForgeDB start values are known (straight between them): est, from real on measured.
+		 */
+		Series: (p, days) => {
+			let P = FriendsCompass.Points, list = P.Known(p), now = Date.now(), from = now - days * P.Day, start = P.At(list, from),
+				points = (start ? [{ x: from, y: Math.round(start.v) }] : []).concat(list.filter(x => x.t > from).map(x => ({ x: x.t, y: x.v })));
+			if (points.length < 2) return null;
+			if (points.at(-1).x < now) points.push({ x: now, y: points.at(-1).y });
+			let seen = P.Seen(p), own = (P.Rows[p.id] || []).map(x => x.t).concat(seen ? [seen.t] : []),
+				real = own.length ? Math.min(...own) : now, d = points.at(-1).y - points[0].y;
+			return { points: points, d: d, pct: points[0].y ? d / points[0].y * 100 : null, est: real > points[0].x, real: real };
 		},
 
 		Cell: (p, cls) => {
 			let c = FriendsCompass.Points.Change(p);
-			if (!c) return `<td class="${cls} fc-pts" title="${FH.t('Boxes.FriendsCompass.Points.None')}"><small>–</small></td>`;
+			if (!c) return `<td class="${cls} fc-pts" title="${FriendsCompass.Points.T('None')}"><small>–</small></td>`;
 			let sign = c.d7 > 0 ? '+' : c.d7 < 0 ? '−' : '';
-			let tip = FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)), date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FH.t('Boxes.FriendsCompass.Points.Est') : '');
+			let tip = FH.helper.str.Replacer(FriendsCompass.Points.T('Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)), date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FriendsCompass.Points.T('Est') : '');
 			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}${c.est ? ' fc-pts-est' : ''}" title="${FH.HTML.escapeHtml(tip)}"><small>${c.d7 ? sign + FriendsCompass.ShortNumber(Math.abs(c.d7)) : '0'}</small></td>`;
 		}
 	},
@@ -1173,10 +1213,10 @@ let FriendsCompass = {
 			}
 		});
 
-		// ⇄ in the head of the date column: since / point change, the sorting stays on the column
+		// ⇄ in the head of the date column: since → 3 → 7 → 30 days of point change → since, the sorting stays on the column
 		$('#FriendsCompassBody .fc-colswap').on('click', function (e) {
 			e.stopPropagation();
-			FriendsCompass.Points.SetMode(FriendsCompass.Points.Mode() === 'pts' ? 'since' : 'pts');
+			FriendsCompass.Points.Next();
 			FriendsCompass.BuildBody();
 		});
 
@@ -1229,6 +1269,48 @@ let FriendsCompass = {
 		$('#fc-compass .fc-dot').on('click', function () {
 			FriendsCompass.Flash($(this).attr('data-id'));
 		});
+
+		// a click on a friend opens his points of 3, 7 and 30 days below the row (wish of the user, 20.12.2026; was in 👥)
+		$('#FriendsCompassBody .fc-table tbody tr[data-name]').on('click', function (e) {
+			if ($(e.target).closest('a, input, button, .fc-chip, .fc-dir').length) return;
+			let id = this.id.replace('fc-row-', '');
+			FriendsCompass.Detail = FriendsCompass.Detail === id ? null : id;
+			FriendsCompass.ShowDetail();
+		});
+		FriendsCompass.ShowDetail();
+	},
+
+
+	/**
+	 * Points of one friend below his row: three curves (3, 7, 30 days) side by side, the change and its percent right of
+	 * each. Only values the game sent plus the ForgeDB start values; the estimated part dashed with ≈. Stays open while the
+	 * box is drawn again, one friend at a time.
+	 */
+	Detail: null,
+	ShowDetail: async () => {
+		$('#FriendsCompassBody tr.fc-detail').remove();
+		$('#FriendsCompassBody tr.fc-open').removeClass('fc-open');
+		let id = FriendsCompass.Detail, $row = id ? $('#fc-row-' + id) : $();
+		if (!$row.length) return;
+		let P = FriendsCompass.Points;
+		if (P.Start === undefined) await P.Load();
+		if (FriendsCompass.Detail !== id || !$('#fc-row-' + id).length) return;
+		$('#FriendsCompassBody tr.fc-detail').remove();
+		let p = Object.assign({}, FriendsCompass.Load().players[id] || {}, { id: Number(id) || id }),
+			esc = FH.HTML.escapeHtml,
+			cells = [3, 7, 30].map(days => {
+				let s = P.Series(p, days), label = FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.Graph'), { n: days });
+				if (!s) return `<div class="fc-graph"><div class="fc-graph-none">${label}: ${FH.t('Boxes.Investment.OpenGBs.NoPoints')}</div></div>`;
+				let sign = s.d > 0 ? '+' : s.d < 0 ? '−' : '', color = s.d > 0 ? '#2fc84a' : s.d < 0 ? '#e04848' : '#a99f93',
+					tip = FH.t('Boxes.Investment.OpenGBs.GraphDesc') + (s.est ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.GraphEst'), { date: moment(s.real).format('DD.MM. HH:mm') }) : '');
+				return `<div class="fc-graph" title="${esc(tip)}">`
+					+ `<div class="idp" data-axes="1" data-smooth="1" data-linear="1"${s.est ? ` data-real="${s.real}" data-dash="1"` : ''} data-points='${JSON.stringify(s.points)}' data-color="${color}"></div>`
+					+ `<div class="fc-graph-val"><small>${label}</small><b style="color:${color}">${s.est ? '≈ ' : ''}${sign}${FriendsCompass.ShortNumber(Math.abs(s.d))}</b>`
+					+ `<span style="color:${color}">${s.pct === null ? '' : sign + Math.abs(s.pct).toFixed(1).replace('.', ',') + ' %'}</span></div></div>`;
+			}).join('');
+		$row = $('#fc-row-' + id).addClass('fc-open');
+		$row.after(`<tr class="fc-detail"><td colspan="${$row.children().length}"><div class="fc-graphs">${cells}</div></td></tr>`);
+		if (typeof InvestDepth !== 'undefined') $('#FriendsCompassBody tr.fc-detail .idp').each((i, el) => InvestDepth.Plot(el));
 	},
 
 

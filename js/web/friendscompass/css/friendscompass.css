@@ -616,3 +616,28 @@
 	font-style: italic;
 	opacity: 0.7;
 }
+
+/* fork: points of one friend below his row, 3 / 7 / 30 days (20.12.2026, was in 👥 of the investments box) */
+#FriendsCompassBody .fc-table tbody tr[data-name] { cursor: pointer; }
+#FriendsCompassBody .fc-table tbody tr.fc-open td { border-bottom-color: transparent; background: rgba(255, 255, 255, 0.06); }
+#FriendsCompassBody tr.fc-detail td { padding: 2px 4px 4px; background: rgba(0, 0, 0, 0.25); }
+#FriendsCompassBody .fc-graphs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#FriendsCompassBody .fc-graph { display: flex; align-items: stretch; gap: 4px; height: 64px; min-width: 0; }
+#FriendsCompassBody .fc-graph .idp { position: relative; flex: 1; min-width: 0; }
+#FriendsCompassBody .fc-graph .idp svg { position: absolute; inset: 0; font-size: 9px; }
+#FriendsCompassBody .fc-graph .idp-hv { pointer-events: none; }
+#FriendsCompassBody .fc-graph .idp-tip {
+	position: absolute;
+	top: 0;
+	z-index: 2;
+	padding: 0 4px;
+	border-radius: 2px;
+	background: rgba(29, 25, 21, 0.92);
+	font-size: 9px;
+	line-height: 13px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+#FriendsCompassBody .fc-graph-val { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; white-space: nowrap; font-size: 10px; line-height: 13px; }
+#FriendsCompassBody .fc-graph-val b { font-size: 11px; }
+#FriendsCompassBody .fc-graph-none { align-self: center; opacity: 0.6; font-size: 10px; }

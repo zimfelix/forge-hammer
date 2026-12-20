@@ -90,7 +90,10 @@ let GBHistory = {
 	/**
 	 * After every drawing of the calculator: from the cache at once, otherwise when the bookings are read.
 	 */
+	// the three lines in the calculator are off for now (wish of the user, 20.12.2026: "can go for now"), the log 📜 stays
+	Lines: false,
 	Show: () => {
+		if (!GBHistory.Lines) return;
 		let gb = FH.Main.CurrentGB, playerId = gb?.Entity?.player_id;
 		if (!gb || gb.isPreviousLevel || !playerId || playerId === FH.Player.ID || typeof ProfitTracker === 'undefined') return;
 		let d = ProfitTracker.Load(), sig = (d?.done?.length || 0) + '|' + (d?.done?.at(-1)?.k || ''),
@@ -135,8 +138,21 @@ Object.assign(GBHistory, {
 
 	ToggleLog: (on = !Investment.LogView) => {
 		Investment.LogView = on;
-		if (on && Investment.PlayerView && typeof OpenGBs !== 'undefined') OpenGBs.Toggle();
 		GBHistory.RenderLog();
+	},
+
+
+	/**
+	 * Red number on 📜: finished GBs of the log still waiting for their final place ("?"), the event list of the town
+	 * hall has to be opened for them (wish of the user, 20.12.2026). Nothing waiting: no number.
+	 */
+	Badge: () => {
+		let $btn = $('#invest-log-toggle');
+		if (!$btn.length) return;
+		let from = Date.now() - GBHistory.LogDays * 864e5,
+			n = (ProfitTracker.Load()?.wait || []).filter(o => (o.t || 0) > from).length;
+		$btn.find('.gbh-badge').remove();
+		if (n) $btn.append(`<span class="gbh-badge" title="${FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.GBHistory.Log.Waiting'), { n: n }))}">${n}</span>`);
 	},
 
 
@@ -204,6 +220,7 @@ Object.assign(GBHistory, {
 	let settle = ProfitTracker.Settle;
 	ProfitTracker.Settle = (...args) => {
 		let res = settle(...args);
+		GBHistory.Badge();
 		if (Investment.LogView && $('#invest-log').is(':visible')) GBHistory.RenderLog();
 		return res;
 	};

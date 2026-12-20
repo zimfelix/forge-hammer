@@ -155,7 +155,8 @@ let ProfitTracker = {
 			next = list.slice(index + 1).find(r => r.rank !== undefined && r.rank !== -1 && r.forge_points !== undefined)?.forge_points || 0,
 			level = Number(entity.level) || 0,
 			k = `${entity.player_id}_${entity.id}_${level}`,
-			d = ProfitTracker.Load() || ProfitTracker.Empty();
+			d = ProfitTracker.Load() || ProfitTracker.Empty(),
+			before = d.open[k];
 		d.open[k] = {
 			p: entity.player_id,
 			fp: own,
@@ -171,6 +172,9 @@ let ProfitTracker = {
 			n: FH.Main.CityEntities?.[entity.cityentity_id]?.name,
 			l: level
 		};
+		// the same as before apart from the time: nothing to save or draw (speed, 20.12.2026)
+		let same = (o) => JSON.stringify(Object.assign({}, o, { t: 0 }));
+		if (before && same(before) === same(d.open[k])) return;
 		ProfitTracker.Save(d);
 		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
 	},
@@ -284,7 +288,11 @@ let ProfitTracker = {
 			return false;
 		});
 
-		ProfitTracker.Save(d);
+		// nothing changed (most lists of a player): no saving, nothing drawn again (speed, 20.12.2026: every list of a player
+		// drew the friends compass and the statistics anew)
+		let json = JSON.stringify(d);
+		if (json === FH.Storage.getItem(ProfitTracker.Key)) return;
+		FH.Storage.setItem(ProfitTracker.Key, json);
 		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
 		if (typeof InvestStats !== 'undefined') InvestStats.Refresh();
 	},

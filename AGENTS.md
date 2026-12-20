@@ -13,6 +13,9 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
 - Neue sichtbare Texte über `FH.t(...)` und die Sprachdateien unter `js/web/_languages/json/` (mindestens `de` und `en`).
 - **Prozente sind immer Zuwachs:** Gewinn / Einsatz mit Vorzeichen, +20 % = 1,2x zurück, +100 % = 2x. Gewinn und Einsatz müssen dieselben LGs zählen. Ausgenommen sind Anteile (Eigenanteil, Fortschritt) und die Förderfaktoren des LG-Rechners (1,9 = 190 %, Upstream und Spielkonvention).
 - **Geschwindigkeit: Erfassen immer, Anzeigen nur bei Bedarf** (Entscheidung des Nutzers, 21.12.2026). Server-Antworten werden sofort und vollständig gespeichert. Boxen, Tabs und Grafen werden nur neu gebaut, wenn sie sichtbar werden (öffnen, aufklappen, Tab wechseln); sonst wird nur „veraltet“ gemerkt. Im Rathaus aktualisieren sich live nur die Zeilen in „Neu“ und „Finished GBs“; übrige Zeilen bekommen neue Werte ohne neue Sortierung. Zeitgeber laufen nur bei sichtbarer Box. Lange Listen ohne Filter sind begrenzt. Messwerte und Umsetzung: `dev/docs/investment.md` („Geschwindigkeit“).
+  - **Jede Zeichenfunktion prüft selbst**, ob ihr Bereich sichtbar ist (Box offen, Tab aktiv); sonst nur „veraltet“ (`Dirty`), beim Sichtbarwerden einmal zeichnen. Aufrufer müssen davon nichts wissen (20.12.2026: die Bremse kam über alte Aufrufwege zurück, die neue Features häufiger und teurer machten).
+  - **Speichern und Neuzeichnen nur bei echter Änderung** (Vergleich mit dem gespeicherten Stand).
+  - **Messung bei neuen Auslösern** (Entscheidung des Nutzers, 20.12.2026): Hängt ein Feature an neuen Server-Antworten oder bringt neue Zeichenwege, 2 min `perfprobe` beim Durchklicken der Freunde; Grenze **Fork-Long-Tasks unter 300 ms pro Minute** (ohne Start). Darüber ist das Feature nicht fertig.
 - **Nur anzeigen und auswerten, nichts im Spiel automatisieren:** Keine Features, die Spielaktionen auslösen (Klicks, FP einzahlen, Requests senden). Das hält die Extension innerhalb der Regeln von InnoGames.
 - **Datenquellen:** Nur Daten verwenden, die beim normalen Spielen ohnehin ankommen (passiv mitgelesene Server-Antworten), niemals eigene Server-Anfragen. Fokus sind die **eigenen Investments** des Nutzers. Fehlende Daten werden nicht abgefragt, sondern als gemerkter Wert **mit Datum** angezeigt oder vom Nutzer manuell erfasst (Markierung, Notiz). „Sicher“ nur anzeigen, wo es mathematisch feststeht.
   - **Ausnahme ForgeDB-Startimport** (Entscheidung des Nutzers, 20.12.2026): Der Agent darf die Punkteverläufe der Freunde **einmalig** per Sitegeist (Brave) von ForgeDB lesen und als **datierten Startwert** importieren. Danach nur passives Live-Tracking. Die Extension selbst fragt nie extern ab; nur im Fork, nie Upstream.
@@ -32,7 +35,7 @@ Der Agent sammelt Code-Änderungen und führt `dev/reload.sh` **gebündelt** aus
 
 ```
 Agent ändert Code → dev/reload.sh → dev/reload-stamp.txt ändert sich
-  → dev/dev-reload-content.js (Spiel-Tab, pingt alle 1,5 s)
+  → dev/dev-reload-content.js (Spiel-Tab, pingt alle 1,5 s, nur sichtbar)
   → dev/dev-reload-background.js vergleicht Stempel → chrome.runtime.reload()
   → nach Neustart: Spiel-Tab neu laden
 ```
@@ -53,7 +56,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 |---|---|
 | `js/web/investment/js/investment.js` | Investitionen-Box: Daten aus `GreatBuildingsService.getContributions`, Speicherung in IndexedDB (`investhistory`), Tabelle mit `tableSorter()` |
 | `js/web/investment/` (Contributions, „Neu“) | Fork: Orange = noch nicht angeschaute FP je LG (**nie nach Zeit** zurücksetzen), Haken ✓, abgeschlossene LGs als Zeilen über der Tabelle → `dev/docs/investment.md` |
-| `js/web/opengbs/` | Fork: speichert jede geöffnete LG-Liste anderer Spieler ganz; Knopf 👥 zeigt die Liste des zuletzt geöffneten Spielers in Spielreihenfolge. Nie Upstream → `dev/docs/investment.md` |
+| `js/web/opengbs/` | Fork: speichert jede geöffnete LG-Liste anderer Spieler ganz; solange eine offen ist, zeigt eine Leiste unten links im GB-Rechner die offenen LGs (gelb normal, blau Spezial). Nie Upstream → `dev/docs/investment.md` |
 | `js/web/investnews/`, `js/web/investview/` | Fork: eigene Funktionen des Objekts `Investment` (`investnews` = „Neu“, `investview` = Filter, Kompass, Sortierung, Markierung). Neue Funktionen hier ergänzen, nicht in `investment.js` → `dev/docs/architecture.md` |
 | `js/web/indexdb/` | IndexedDB-Schema (Dexie) |
 | `js/web/_languages/` | Übersetzungen |
@@ -70,7 +73,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/questguide/` | Fork: Wegweiser und Diamanten in der Box „Wiederkehrende Quests“, Speicher `QuestGuide` → `dev/docs/questguide.md` |
 | `js/web/questguide/data/`, `dev/quest-data.py` | Fork: Quest-Sammlung aus dem Fandom-Wiki (CC BY-SA 3.0, **Quelle nennen**), Skript von Hand starten. Unbekanntes **nie als „kann weg“** zeigen → `dev/docs/questguide.md` |
 | `js/web/profittracker/` | Fork: Rendite und Gewinn je Spieler. Endplatz **nie schätzen**, Verbuchtes ändert sich nie. Nicht für Upstream → `dev/docs/profittracker.md` |
-| `js/web/gbhistory/` | Fork: im LG-Rechner drei Zeilen je Spieler (sicher grün, unsicher gelb mit gehalten/überholt/raus/?, Net blau) und Log 📜 der fertigen LGs (3 Tage), nur aus Buchungen, Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
+| `js/web/gbhistory/` | Fork: im LG-Rechner drei Zeilen je Spieler (sicher grün, unsicher gelb mit gehalten/überholt/raus/?, Net blau; **seit 20.12.2026 ausgeschaltet**, `GBHistory.Lines`) und Log 📜 der fertigen LGs (3 Tage), nur aus Buchungen, Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
 | `js/web/investstats/` | Fork: Tab „Auswertung“ der Investitionen-Box, nur Grafen, Filter 1–10 / > 10 / alle → `dev/docs/investstats.md` |
 | `js/web/investdepth/` | Fork: Tabs „BP“ und „Güter“ der Investitionen-Box: LGs je Spalte wählbar, Ziele in Stufen, Güter-Ziele aus Forschung und BP-Tausch. Muss in 807 × 281 px passen → `dev/docs/investdepth.md` |
 | `js/web/investchart/` | Fork: Grafen im Tab „Auswertung“ (Chart.js), fünf verschiedene Formen, nie eine gemeinsame Achse. Daten **vor 18.12.2026, 22 Uhr sind rekonstruiert**, aber bewusst wie echte gezeichnet. Muss in 807 × 281 px passen → `dev/docs/investstats.md` |
@@ -98,9 +101,10 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 **Offene Tests:**
 
-- **Arche-Bonus live** (später): Levelt ein Freund die Arche, ändern sich die Werte der Contributions mit der nächsten Liste ohne Neuladen (→ `dev/docs/profittracker.md`).
+- **Auf- und Zuklappen** (`autofold`, gemeldet 20.12.2026, im Hinterkopf): klappt nur manchmal bzw. setzt zurück, vor allem ohne Rathaus im Hintergrund. Noch nicht untersucht.
+- **Arche-Bonus live**: abgeschlossen 20.12.2026 (Bonus 32 % ab 20.12. 20:19 richtig verbucht, offene Werte ohne Neuladen gestiegen). Offen: Gold-Stufen mit g = 0 (ohne Arche-Bonus?) an einem Gold-LG im Rechner prüfen (→ `dev/docs/profittracker.md`).
 
-**Diagnose:** `js/web/perfprobe/` (Messung der Bremsen, `copy(FHPerf())` in der Konsole) und der Eintrag `perfprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen erst, wenn der Nutzer die Messung für abgeschlossen erklärt. Ebenso `js/web/wsprobe/` und der Eintrag `wsprobe` (seit 20.12.2026: schickt das Spiel per WebSocket etwas, wenn andere in LGs einzahlen? `copy(FHWs())`).
+**Diagnose:** `js/web/perfprobe/` (Messung der Bremsen, `copy(FHPerf())` in der Konsole) liegt nur lokal (`.git/info/exclude`), **nie committen**. Seit 20.12.2026 nicht geladen (Messung abgeschlossen, Nutzer: „Ruckeln passt“); für eine Messung nach der Regel oben den Eintrag `perfprobe` in `js/internal.json` vorübergehend ergänzen und vor dem Commit wieder entfernen. Ebenso `js/web/wsprobe/` und der Eintrag `wsprobe` (seit 20.12.2026: schickt das Spiel per WebSocket etwas, wenn andere in LGs einzahlen? `copy(FHWs())`).
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 

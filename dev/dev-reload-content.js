@@ -1,6 +1,7 @@
 /*
  * Dev-only auto reload: pings the background
  * every 1.5 s so it checks dev/reload-stamp.txt. Unpacked extensions only.
+ * Only while the tab is visible (wish of the user, 20.12.2026: no work in the background); coming back checks at once.
  */
 'use strict';
 
@@ -11,9 +12,12 @@
 	const connect = () => {
 		if (!chrome.runtime?.id) return; // extension was reloaded, this script is orphaned
 		const port = chrome.runtime.connect({ name: 'dev-reload' });
-		const timer = setInterval(() => port.postMessage('check'), 1500);
+		const check = () => { if (document.visibilityState === 'visible') port.postMessage('check'); };
+		const timer = setInterval(check, 1500);
+		document.addEventListener('visibilitychange', check);
 		port.onDisconnect.addListener(() => {
 			clearInterval(timer);
+			document.removeEventListener('visibilitychange', check);
 			setTimeout(connect, 1500);
 		});
 	};

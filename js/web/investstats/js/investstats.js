@@ -102,6 +102,14 @@ let InvestStats = {
 
 	Refresh: async () => {
 		if (!$('#invest-stats').length) return;
+		// only drawn when seen (rule "collect always, show only what is seen", 20.12.2026: it was drawn with every list of a
+		// player): a folded box or another tab only remembers it, opening the tab or unfolding draws it once
+		let $box = $('#Investment');
+		if ($box.hasClass('closed') || !$box.find('.investment-tabs > ul.horizontal > li.tab-stats').hasClass('active')) {
+			InvestStats.Dirty = true;
+			return;
+		}
+		InvestStats.Dirty = false;
 		let id = ++InvestStats.RenderId,
 			d = ProfitTracker.Load() || ProfitTracker.Empty(),
 			all = await InvestStats.Bookings(d);
@@ -136,8 +144,21 @@ let InvestStats = {
 	/**
 	 * Called once when the investments box is built.
 	 */
+	Dirty: false,
+	// draws what was left out while it was not seen (Refresh), the now point included
+	WatchShow: () => {
+		let box = document.getElementById('Investment');
+		if (!box || box.dataset.statsLazy) return;
+		box.dataset.statsLazy = '1';
+		let check = () => { if (InvestStats.Dirty) InvestStats.Refresh(); };
+		new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['class'] });
+		$(box).on('click.statslazy', '.investment-tabs > ul.horizontal > li.tab-stats', () => setTimeout(check, 0));
+	},
+
+
 	Init: () => {
 		FH.HTML.AddCssFile('investstats');
+		InvestStats.WatchShow();
 		$('#invest-stats')
 			.on('click', '[data-days]', function () { InvestStats.Set({ days: Number(this.dataset.days) }); })
 			// "spent": bars per part on hover (fpspent)

@@ -33,6 +33,8 @@ Object.assign(Investment, {
 	 */
 	StartVisit: () => {
 		Investment.LookPending = Investment.JumpPending = true;
+		// a new visit builds the whole table once more (sort, "New"), not only the changed rows (fix 20.12.2026)
+		Investment.FreshVisit = true;
 		if (!$('#InvestmentTable').length) return;
 		Investment.ShowLook();
 		Investment.ApplyFilter();

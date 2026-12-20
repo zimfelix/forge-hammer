@@ -45,3 +45,4 @@ Fork: fünf Felder nebeneinander, jedes mit einer anderen Form (Gestaltung am 19
 - **Outcome rechts** (20.12.2026 abends): Gewinn und Rendite, „zurück“ entfernt (siehe unten).
 - **Spent-Hover** als Balken je Teil (`FPSpent.TipHtml`, eigenes Fenster statt `title`).
 - **Schritte** (20.12.2026): 6 h und 12 h ergänzt, `MaxSteps` 45 statt 30, letzter kurzer Schritt bleibt (vorher sprang der letzte Balken zwischen zusammengelegt und nicht).
+- **Letzter Punkt = jetzt, live** (20.12.2026, Wunsch des Nutzers: die Momentaufnahme muss genau sein): `InvestChart.States` hängt den Stand von jetzt (`Tracking.WealthRow`, dieselbe Rechnung wie `SyncWealth`) als letzten Punkt an, **ohne ihn zu speichern**. Gespeichert wird weiter alle 5 min (eine Zeile je halbe Stunde); die Vergangenheit wird davon nie überschrieben, Glätten und Stundenschritte gelten wie bisher.

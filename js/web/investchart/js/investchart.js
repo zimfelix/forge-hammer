@@ -212,6 +212,10 @@ let InvestChart = {
 	States: async (d, all) => {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return [];
 		let wealth = await Tracking.db.wealth.toArray(), from = wealth[0]?.time ?? Infinity;
+		// the state of now as the last point, not stored: the snapshot is exact (wish of the user, 20.12.2026); the stored
+		// rows (every 5 min, one per half hour) stay as they are, so the past is never written over by it
+		let live = typeof Tracking.WealthRow === 'function' ? await Tracking.WealthRow().catch(() => null) : null;
+		if (live && live.time > (wealth.at(-1)?.time || 0)) wealth = wealth.concat([live]);
 		let rows = (await Tracking.db.daily.toArray()).filter(r => r.time < from).concat(wealth)
 			.map(r => Object.assign({}, r, { free: r.fp }));
 		if (typeof FPSpent !== 'undefined') rows = FPSpent.Fill(rows, d, all);

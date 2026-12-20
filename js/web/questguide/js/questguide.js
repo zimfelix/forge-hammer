@@ -275,7 +275,7 @@ let QuestGuide = {
 		// Apart), the German wiki page has another title: the match by task, kept as alias (bug, 20.12.2026)
 		if (!found.length && quest.wiki) found = (QuestGuide.Names[quest.wiki] || []).filter(q => !q.z);
 		if (!found.length && kind && kind !== 'side') {
-			let q = QuestGuide.ByTask(quest.successConditions ? (quest.successConditions || []).map(c => c.description || '').join(' & ') : quest.task, kind, era);
+			let q = QuestGuide.ByTask(quest.successConditions ? QuestGuide.Conds(quest) : quest.task, kind, era);
 			if (q) found = [q];
 		}
 		return found.sort((a, b) => away(a) - away(b))[0];
@@ -327,7 +327,8 @@ let QuestGuide = {
 			data.others[quest.id] ||= { title: quest.title || quest.windowTitle, type: [quest.type, quest.category].filter(Boolean).join('/'), era: FH.CurrentEraID, first: QuestGuide.Raw(quest) };
 			// task and the wiki quest found for it, so a quest the wiki names otherwise stays found after it is done
 			let entry = data.others[quest.id];
-			entry.task ||= (quest.successConditions || []).map(c => c.description || '').join(' & ');
+			// written again each time: those saved before 20.12.2026 had "&" instead of "/" for alternatives
+			if (quest.successConditions?.length) entry.task = QuestGuide.Conds(quest);
 			if (!entry.wiki && !QuestGuide.Find(quest).length) {
 				let q = QuestGuide.Wiki?.quests?.length ? QuestGuide.Resolve(quest) : null;
 				if (q) entry.wiki = q.n;
@@ -638,8 +639,22 @@ let QuestGuide = {
 	].filter(([, test]) => test.test(task || '')).map(([icon]) => icon).slice(0, 3).join(''),
 
 
-	LiveTask: (quest) => (quest.successConditions || []).filter(c => !c.maxProgress || (c.currentProgress || 0) < c.maxProgress)
-		.map(c => (c.description || '') + (c.maxProgress > 1 ? ` ${QuestGuide.Num(c.currentProgress || 0)}/${QuestGuide.Num(c.maxProgress)}` : '')).join(' & '),
+	/**
+	 * Task of a quest from the game: the conditions of one group are alternatives (" / ", the game shows "OR"), the groups
+	 * all count (" & "), as successConditionGroups says (bug 20.12.2026: everything was joined with "&").
+	 * live: groups that are done are left out.
+	 */
+	Conds: (quest, fmt = c => c.description || '', live = false) => {
+		let cs = quest.successConditions || [],
+			done = c => c.maxProgress && (c.currentProgress || 0) >= c.maxProgress,
+			groups = (quest.successConditionGroups || []).filter(g => g?.conditionIds?.length).map(g => g.conditionIds.map(id => cs.find(c => c.id == id)).filter(Boolean)),
+			inGroup = new Set(groups.flat());
+		groups = groups.concat(cs.filter(c => !inGroup.has(c)).map(c => [c]));
+		return groups.filter(g => g.length && !(live && g.some(done))).map(g => g.map(fmt).join(' / ')).join(' & ');
+	},
+
+
+	LiveTask: (quest) => QuestGuide.Conds(quest, c => (c.description || '') + (c.maxProgress > 1 ? ` ${QuestGuide.Num(c.currentProgress || 0)}/${QuestGuide.Num(c.maxProgress)}` : ''), true),
 
 
 	LiveCell: (quest) => {

@@ -231,7 +231,6 @@ Object.assign(Investment, {
 			<button id="invest-filter-reset" class="btn" title="${FH.t('Boxes.Investment.Filter.Reset')}">✕</button>
 			<span class="return-risk" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.RiskDesc'))}"></span>
 			<span id="invest-filter-count"></span>
-			<button id="invest-player-toggle" class="btn${Investment.PlayerView ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.OpenGBs.Toggle'))}">👥</button>
 			<button id="invest-log-toggle" class="btn${Investment.LogView ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.GBHistory.Log.Toggle'))}">📜</button>
 			<button id="invest-compass-toggle" class="btn${Investment.ShowCompass ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
 		</div>`;
@@ -277,11 +276,9 @@ Object.assign(Investment, {
 		});
 
 		$('#invest-filter-count').on('click', () => Investment.UnCap());
-		// fork: GB list of the player opened last instead of the contributions (opengbs module)
-		$('#invest-player-toggle').on('click', () => OpenGBs.Toggle());
-		if (Investment.PlayerView) OpenGBs.Render();
 		// fork: log of the finished GBs of the last days (gbhistory module)
 		$('#invest-log-toggle').on('click', () => GBHistory.ToggleLog());
+		GBHistory.Badge?.();
 		if (Investment.LogView) GBHistory.RenderLog();
 		$('#invest-filter-reset').on('click', () => {
 			Investment.ResetFilter();
@@ -624,6 +621,8 @@ Object.assign(Investment, {
 			if (!Investment.GetSortChain().length) Investment.PlaySort($('#InvestmentTable tr.sorter-header th'), []);
 			Investment.ApplyFilter();
 			Investment.ShowNews?.();
+			// the same choice in the sign of the open GBs (fork, opengbs)
+			if (typeof OpenGBs !== 'undefined') OpenGBs.Sign();
 		});
 		$search.on('input', () => {
 			let q = $search.val().trim().toLowerCase();
@@ -782,6 +781,9 @@ $(document).on('click', '#Investment .window-minimize', (e) => {
 		if (!$('#Investment').hasClass('open')) return;
 		Investment.LeaveList();
 		Investment.StartVisit?.();
+		// no new list comes with the click: the table is built again from what is stored
+		Investment.Dirty = true;
+		Investment.Show();
 	}, 0);
 });
 
@@ -939,6 +941,11 @@ Object.assign(Investment, {
 			return Investment.ShowRun;
 		}
 		Investment.Dirty = false;
+		// new visit (StartVisit): full build instead of PatchRows, once
+		if (Investment.FreshVisit) {
+			Investment.FreshVisit = false;
+			Investment.ShownCols = null;
+		}
 		Investment.ShowRun = (async () => {
 			try { await show(); }
 			catch (e) { console.error(e); }

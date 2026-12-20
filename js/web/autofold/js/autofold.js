@@ -97,8 +97,21 @@ let AutoFold = {
 		if (AutoFold.TownOpen && !town) Investment.LeaveList();
 		if (!AutoFold.TownOpen && town) Investment.StartVisit?.();
 		AutoFold.TownOpen = town;
-		if (!town) AutoFold.Fold('Investment');
+		// the sign of the open GBs follows the list of a player (opengbs, 20.12.2026)
+		if (typeof OpenGBs !== 'undefined') OpenGBs.Sign();
+		// the list of a friend or guild member keeps the box open outside the town hall as well (wish of the user, 20.12.2026)
+		if (!town && !AutoFold.Stack.includes('player')) AutoFold.Fold('Investment');
 		if (!AutoFold.Stack.length) AutoFold.Fold('OwnPartBox');
+	},
+
+
+	/**
+	 * Friend, guild member or neighbour (neighbours since 20.12.2026, wish of the user): as the game says it, else the
+	 * friends compass (not removed, not pending).
+	 */
+	IsMate: (pid, player) => {
+		let d = FH.Players.Dict?.[pid], p = typeof FriendsCompass !== 'undefined' ? FriendsCompass.Load().players[pid] : null;
+		return !!(player?.is_friend || player?.is_guild_member || player?.is_neighbor || d?.IsFriend || d?.IsGuildMember || d?.IsNeighbor || (p && !p.removed && !p.pending));
 	},
 
 
@@ -120,6 +133,9 @@ let AutoFold = {
 		let stack = AutoFold.Stack,
 			since = Date.now() - AutoFold.LastGB;
 		if (AutoFold.Closed && since < AutoFold.LateRefresh) return;
+		// a box that is open anyway (by hand, from before) folds with the list as well: nothing must stay open outside the
+		// town hall after leaving it (wish of the user, 20.12.2026; probe: it stayed open as it was not opened by autofold)
+		if ($('#Investment').hasClass('open')) AutoFold.Boxes.Investment.active = true;
 		// refreshed behind the great building
 		if (since < AutoFold.Refresh) {
 			AutoFold.Seen.push(list);
@@ -178,10 +194,25 @@ let AutoFold = {
 			AutoFold.Enter('Investment');
 			if (refresh && AutoFold.Boxes.Investment.active) Investment.BuildBox(true);
 		}, 150));
+		// GB list of a friend or guild member, also outside the town hall (map, friends bar; wish of the user, 20.12.2026):
+		// the box unfolds with the sign of its open GBs (opengbs), closing the list folds it again (Update). Next tick: after opengbs kept the list
+		FH.proxy.addHandler('GreatBuildingsService', 'getOtherPlayerOverview', (data) => setTimeout(() => {
+			let player = Array.isArray(data.responseData) ? data.responseData[0]?.player : null;
+			if (!player || player.player_id === FH.Player.ID || !AutoFold.Stack.includes('player') || !AutoFold.IsMate(player.player_id, player)) return;
+			AutoFold.Enter('Investment');
+			// the calculator as well, for the sign of the open GBs at its bottom (wish of the user, 20.12.2026); it folds again
+			// with the last window. Without any GB seen yet it has nothing to show and stays shut
+			if (FH.Main.CurrentGB) AutoFold.Enter('OwnPartBox');
+			if (typeof OpenGBs !== 'undefined') OpenGBs.Sign();
+		}, 0));
 		// one great building, own or not: the calculator opens as soon as its data is there (after the handler of upstream,
 		// next tick), even if the window was closed meanwhile. Wish of the user (20.12.2026): opening a GB only for a moment
 		// and clicking away must still load it, as before; it was waiting 150 ms and needed the window to be still open
-		FH.proxy.addHandler('GreatBuildingsService', 'getConstruction', () => setTimeout(() => AutoFold.Enter('OwnPartBox'), 0));
+		FH.proxy.addHandler('GreatBuildingsService', 'getConstruction', () => setTimeout(() => {
+			AutoFold.Enter('OwnPartBox');
+			// sign of the open GBs of the player at the bottom of the calculator (opengbs, 20.12.2026)
+			if (typeof OpenGBs !== 'undefined') OpenGBs.Sign();
+		}, 0));
 
 		let on = (service, method, callback) => FH.proxy.addRequestHandler(service, method, callback);
 		on('GreatBuildingsService', 'getConstruction', AutoFold.OpenGB);
