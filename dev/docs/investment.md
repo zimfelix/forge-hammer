@@ -53,7 +53,7 @@ Messung (lokale Diagnose `perfprobe`, 7,5 min Spielen): 960 Zeilen = 41.000 DOM-
 
 ## Spalten neu geordnet (20.12.2026, Wunsch des Nutzers)
 
-`# · Spieler · ✓ · Kat. · LG · Rang · Inv · (Daten) · Fortschritt · Gold · (Rest) · × · ↩ · Gewinn · BP · Status · Akt. · (Medaillen)`. Die frühere Spalte ohne Kopf heißt jetzt **„Rang“** (Platz 1–5 als Symbol, Belohnung im Tooltip) und steht mit Inv zwischen LG und Fortschritt, Gold rechts vom Fortschritt, Akt. ganz rechts. LG-Namen halb so lang wie vorher (`.gbname-wrap` 6em mit Stufe statt 9em), voller Name im Tooltip. „Finished GBs“: Inv-Spalte vor der Zeitspalte; `AlignNews` misst LG bis Inv, dann Inv, dann bis × (`gbratio`). Die Sortierkette findet verschobene Spalten über ihren Text wieder (`PlaySort`).
+`# · Spieler · ✓ · Kat. · LG · Rang · Inv · Gold · (Daten) · Fortschritt · (Rest) · × · ↩ · Gewinn · BP · Status · Akt. · (Medaillen)`. Die frühere Spalte ohne Kopf heißt jetzt **„Rang“** (Platz 1–5 als Symbol, Belohnung im Tooltip) und steht mit Inv zwischen LG und Fortschritt, Gold zwischen Inv und Fortschritt, Akt. ganz rechts. LG-Namen halb so lang wie vorher (`.gbname-wrap` 6em mit Stufe statt 9em), voller Name im Tooltip. „Finished GBs“: Inv-Spalte vor der Zeitspalte; `AlignNews` misst LG bis Inv, dann Inv, dann bis × (`gbratio`). Die Sortierkette findet verschobene Spalten über ihren Text wieder (`PlaySort`).
 
 ## LG-Liste eines Spielers 👥 (Modul `opengbs`, 20.12.2026)
 
