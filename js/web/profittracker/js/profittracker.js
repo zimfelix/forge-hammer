@@ -351,6 +351,9 @@ let ProfitTracker = {
 	 * in one booking). Taken back ones are running again. Loaded when the compass shows the column.
 	 */
 	Done: null,
+	// blueprints per player from the booked investments (wish of the user, 21.12.2026): { id: { b, g, pb, pg, miss } },
+	// b/g = bronze/gold, pb/pg = of the special GBs (◆, Investment.GetSpecial), miss = bookings without a number (≥)
+	BP: null,
 	LoadDone: async () => {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return;
 		let d = ProfitTracker.Load() || ProfitTracker.Empty(), all = {}, out = {};
@@ -358,12 +361,20 @@ let ProfitTracker = {
 		catch (e) { return console.warn('[ProfitTracker]', e); }
 		for (let o of d.done) if (o.k) all[o.k] = Object.assign({ player: o.p }, o);
 		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
+		let bp = {};
 		for (let o of Object.values(all)) {
 			let id = o.player ?? o.p;
-			if (id !== undefined && id !== null) out[id] = (out[id] || 0) + (o.c || 1);
+			if (id === undefined || id === null) continue;
+			out[id] = (out[id] || 0) + (o.c || 1);
+			let s = bp[id] ||= { b: 0, g: 0, pb: 0, pg: 0, miss: 0 };
+			if (typeof o.bp !== 'number') { s.miss++; continue; }
+			let special = typeof Investment !== 'undefined' && Investment.IsSpecialGB?.(o.e, o.n);
+			if (o.g) { s.g += o.bp; if (special) s.pg += o.bp; }
+			else { s.b += o.bp; if (special) s.pb += o.bp; }
 		}
-		let changed = JSON.stringify(out) !== JSON.stringify(ProfitTracker.Done);
+		let changed = JSON.stringify([out, bp]) !== JSON.stringify([ProfitTracker.Done, ProfitTracker.BP]);
 		ProfitTracker.Done = out;
+		ProfitTracker.BP = bp;
 		if (changed && typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
 	},
 
@@ -397,16 +408,31 @@ let ProfitTracker = {
 				s.openN ? line('Open', { n: s.openN, fp: num(s.openFp), profit: signed(s.openProfit) }) + (s.unsafeN ? line('Unsafe', { n: s.unsafeN }) : '') : '',
 				s.waitN ? line('Wait', { n: s.waitN, fp: num(s.waitFp) }) : ''
 			].filter(Boolean).join('\n')),
-			hasSafe = s.openN > s.unsafeN,
 			percent = ProfitTracker.Return(s),
-			// 1 FP stakes reach returns like 231200%: 231K%
-			short = n => Math.abs(n) >= 10000 ? signed(Math.round(n / 1000)) + 'K' : signed(Math.round(n)),
-			sum = n => Math.abs(n) >= 10000 ? short(n) : signed(n),
+			// compact like the points (wish of the user, 21.12.2026): 12.3K, the head says "%", the running profit only in the tooltip
+			k = n => !Math.round(n) ? '0' : Math.abs(n) >= 1000 ? (n > 0 ? '+' : '') + FriendsCompass.ShortNumber(n) : signed(Math.round(n)),
 			cell = (text, cls = 'text-right') => `<td class="${cls} fc-profit" title="${title}"><small>${text}</small></td>`;
-		// same look everywhere, only the running ones have the ⧗
-		return cell(num(ProfitTracker.Stake(s)))
-			+ cell(percent === null ? '' : (s.fp ? '' : '⧗') + short(percent) + '%')
-			// two slots, so the booked values and the running ones line up below each other
-			+ cell(`<span class="fc-booked">${s.n ? sum(s.profit) : ''}</span><span class="fc-running">${hasSafe ? '⧗' + sum(s.openProfit) : ''}</span>`, 'fc-gain');
+		let stake = ProfitTracker.Stake(s);
+		return cell(stake ? FriendsCompass.ShortNumber(stake) : '0')
+			+ cell(percent === null ? '' : (s.fp ? '' : '⧗') + k(percent))
+			+ cell(s.n ? k(s.profit) : '', 'text-right fc-gain');
+	},
+
+
+	/**
+	 * Blueprints of the booked investments of a player: bronze, gold, special GBs (◆) as "bronze·gold". "≥" when bookings
+	 * without a number are among them (before 19.12.2026 or final place unknown). Nothing is estimated.
+	 */
+	BPCells: (id) => {
+		let s = ProfitTracker.BP?.[id];
+		if (!s) return '<td class="fc-bp"></td><td class="fc-bp"></td><td class="fc-bp fc-bp-prio"></td>';
+		let ge = s.miss ? '≥' : '',
+			n = v => v ? ge + FriendsCompass.ShortNumber(v) : (ge ? '≥0' : ''),
+			tip = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Tip'), { b: FH.HTML.Format(s.b), g: FH.HTML.Format(s.g), pb: FH.HTML.Format(s.pb), pg: FH.HTML.Format(s.pg) })
+				+ (s.miss ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Miss'), { n: s.miss }) : '')),
+			prio = s.pb || s.pg ? `${s.pb ? n(s.pb) : ''}${s.pg ? `<span class="fc-bp-g">${s.pb ? '·' : ''}${n(s.pg)}</span>` : ''}` : '';
+		return `<td class="fc-bp" title="${tip}"><small>${n(s.b)}</small></td>`
+			+ `<td class="fc-bp fc-bp-g" title="${tip}"><small>${n(s.g)}</small></td>`
+			+ `<td class="fc-bp fc-bp-prio" title="${tip}"><small>${prio}</small></td>`;
 	}
 };

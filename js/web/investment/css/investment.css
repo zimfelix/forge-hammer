@@ -1042,7 +1042,7 @@
 #InvestmentBody #invest-special.btn-active { color: rgb(110, 160, 235); }
 #InvestmentBody #invest-filter { position: relative; }
 /* choice of the special buildings: right below ◆, search on top, all GBs with picture */
-#InvestmentBody #invest-special-list {
+#invest-special-list {
 	position: absolute;
 	/* above the sticky table head (210) */
 	z-index: 300;
@@ -1054,19 +1054,26 @@
 	border-radius: 3px;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
 }
+/* opened from the friends compass (21.12.2026): floating at its button, above all boxes */
+#invest-special-list.floating {
+	position: fixed;
+	z-index: 10000;
+	font-size: 12px;
+	color: #e8d9b5;
+}
 /* not the narrow search of the filter bar */
-#InvestmentBody #invest-filter #invest-special-list input.special-search {
+#invest-special-list input.special-search, #InvestmentBody #invest-filter #invest-special-list input.special-search {
 	box-sizing: border-box;
 	flex: none;
 	width: 100%;
 	min-width: 0;
 	margin-bottom: 4px;
 }
-#InvestmentBody #invest-special-list .special-items {
+#invest-special-list .special-items {
 	max-height: 170px;
 	overflow-y: auto;
 }
-#InvestmentBody #invest-special-list label {
+#invest-special-list label {
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -1076,18 +1083,18 @@
 	cursor: pointer;
 	border-radius: 2px;
 }
-#InvestmentBody #invest-special-list label.hide { display: none; }
-#InvestmentBody #invest-special-list label:hover,
-#InvestmentBody #invest-special-list label.active { background: rgba(255, 255, 255, 0.08); }
-#InvestmentBody #invest-special-list label:has(input:checked) span { color: rgb(110, 160, 235); font-weight: bold; }
-#InvestmentBody #invest-special-list input[type=checkbox] { margin: 0; flex-shrink: 0; }
-#InvestmentBody #invest-special-list img {
+#invest-special-list label.hide { display: none; }
+#invest-special-list label:hover,
+#invest-special-list label.active { background: rgba(255, 255, 255, 0.08); }
+#invest-special-list label:has(input:checked) span { color: rgb(110, 160, 235); font-weight: bold; }
+#invest-special-list input[type=checkbox] { margin: 0; flex-shrink: 0; }
+#invest-special-list img {
 	width: 24px;
 	height: 24px;
 	object-fit: contain;
 	flex-shrink: 0;
 }
-#InvestmentBody #invest-special-list span {
+#invest-special-list span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }

@@ -54,3 +54,12 @@ Spiel schickt Spielerlisten (Freundesliste, Social-Bar beim Start, jede andere L
 ## Punkteverlauf je Freund (20.12.2026)
 
 Wunsch des Nutzers (vorher im 👥 der Investitionen-Box): **Klick auf eine Freundeszeile** klappt darunter eine Zeile mit drei Kurven auf, 3 · 7 · 30 Tage nebeneinander (`FriendsCompass.ShowDetail`, `Points.Series`), rechts neben jeder Kurve der Zuwachs und das Prozent (grün/rot). Erneuter Klick schließt, immer nur ein Freund offen, bleibt beim Neuzeichnen der Box offen. Kurve über `InvestDepth.Plot` mit `data-linear` (gerade zwischen bekannten Werten statt Treppe); vor dem ersten eigenen Wert des Spielers nur ForgeDB-Stützpunkte → gestrichelt, „≈“ und Datum im Tooltip. Klicks auf Link, Kategorie-Chip und Richtung öffnen nichts. Höhe 64 px, passt in 633 × 294. **Live-Test offen.**
+
+## Prozent, kompakte Spalten, Blaupausen (21.12.2026)
+
+Wunsch des Nutzers: Aktivität standardmäßig in Prozent, Punkte auf Wunsch.
+
+- **Spalte Punkte-Änderung:** ⇄ schaltet 3 T % (Standard) → 7 T % → 3 T Punkte → 7 T Punkte → Seit (`Points.Cycle`, Speicher `FriendsCompassDateCol`: `pct3`/`pct7`/`pts3`/`pts`/`since`; unbekannt oder altes `pts30` = `pct3`). Prozent = Zuwachs / Stand zu Beginn, ohne „%“-Zeichen (steht im Kopf), unter 10 mit einer Nachkommastelle. Tooltip zeigt Punkte und Prozent. 30 T nur noch in den Kurven der Detailzeile.
+- **Σ, %, Gewinn kompakt** in K-Schreibweise wie die Punkte (`FriendsCompass.ShortNumber`). Der laufende Gewinn (⧗, „Pending Profits“) steht nicht mehr in der Zelle, nur noch im Tooltip; Sortierung „Gewinn“ nur nach verbuchtem.
+- **Drei BP-Spalten** rechts vom Gewinn (`ProfitTracker.BP`, berechnet in `LoadDone` aus allen Buchungen): **BP braun** = Bronze, **BP gold** = Gold (Buchung auf Gold-Stufe, `g`), **◆** = beides aus den Spezial-LGs („Bronze·Gold“). Nur verbuchte BP mit Zahl (`bp`, mit Bonus); Buchungen ohne Zahl (vor 19.12.2026, Endplatz unbekannt) → „≥“, nie geschätzt. Klick auf ◆ im Kopf öffnet **dieselbe Auswahl** wie ◆ in den Investitionen (`Investment.ToggleSpecialList($button)`, schwebend), Entscheidung des Nutzers: keine eigene Liste. **Live-Test offen:** Breite in 633 × 294.
+- **Kopf kurz** (21.12.2026, Wunsch des Nutzers: „Namen sonst nicht lesbar“): Kopf der Änderungsspalte nur „3T“/„7T“, ob Prozent oder Punkte, sieht man an den Werten (Prozent mit Nachkommastelle, Punkte mit K); Tooltip des Kopfs nennt es. „Seit“ heißt „ab“, ⇄ ohne Abstand. Σ, % und Gewinn ohne zusätzlichen Abstand links. ◆ bleibt **eine** Spalte „Bronze·Gold“ (Nutzer: „eine Spalte reicht“).

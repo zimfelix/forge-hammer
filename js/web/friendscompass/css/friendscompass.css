@@ -418,8 +418,28 @@
 
 /* profit: booked on the left, running (⧗) in its own slot; room for +9,999 or +100K in both */
 #FriendsCompassBody .fc-table .fc-gain {
-	text-align: left;
-	padding-left: 10px;
+	text-align: right;
+}
+
+/* blueprints of the booked investments per friend: bronze, gold, special GBs ◆ (21.12.2026) */
+#FriendsCompassBody .fc-table .fc-bp {
+	width: 1%;
+	white-space: nowrap;
+	text-align: right;
+}
+
+#FriendsCompassBody .fc-table .fc-bp small {
+	opacity: 0.65;
+}
+
+#FriendsCompassBody .fc-table th.fc-bp:not(.fc-bp-g):not(.fc-bp-prio) { color: #d08a4a; }
+#FriendsCompassBody .fc-table .fc-bp-g { color: #f0c040; }
+#FriendsCompassBody .fc-table .fc-bp-prio small { color: #6ea0eb; opacity: 0.9; }
+#FriendsCompassBody .fc-table .fc-bp-prio .fc-bp-g { color: #f0c040; }
+
+#FriendsCompassBody .fc-bp-special {
+	color: #1e90ff;
+	cursor: pointer;
 }
 
 #FriendsCompassBody .fc-booked,
@@ -554,11 +574,7 @@
 }
 
 /* the numbers matter more than long names */
-@container (min-width: 591px) {
-	#FriendsCompassBody .fc-table .fc-profit:not(.fc-gain) {
-		padding-left: 14px;
-	}
-}
+/* 21.12.2026 (wish of the user): Σ, % and profit close together, room for the BP columns and the names */
 
 /* narrower: the least important columns go first */
 @container (max-width: 590px) {
@@ -590,8 +606,8 @@
 
 /* ⇄ in the head of the date column: since / point change of 7 days (20.12.2026) */
 #FriendsCompassBody .fc-colswap {
-	margin-right: 3px;
-	padding: 0 2px;
+	margin-right: 1px;
+	padding: 0;
 	border-radius: 3px;
 	opacity: 0.6;
 	cursor: pointer;
@@ -641,3 +657,10 @@
 #FriendsCompassBody .fc-graph-val { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; white-space: nowrap; font-size: 10px; line-height: 13px; }
 #FriendsCompassBody .fc-graph-val b { font-size: 11px; }
 #FriendsCompassBody .fc-graph-none { align-self: center; opacity: 0.6; font-size: 10px; }
+
+/* head of the change column as short as possible: "3T", % or points shows in the values (21.12.2026) */
+#FriendsCompassBody .fc-table th.fc-date {
+	white-space: nowrap;
+	padding-left: 2px;
+	padding-right: 2px;
+}

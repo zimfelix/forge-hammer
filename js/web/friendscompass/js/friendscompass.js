@@ -808,8 +808,11 @@ let FriendsCompass = {
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
-			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) : ''}
-			${showDate ? th('date', dateCls, (FriendsCompass.Filter === 'removed' ? '' : `<span class="fc-colswap" title="${FH.t('Boxes.FriendsCompass.Points.Swap')}">⇄</span>`) + FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : pts ? 'Boxes.FriendsCompass.Points.Head' : 'Boxes.FriendsCompass.FirstSeen').replace('__days__', FriendsCompass.Points.Days()), false, pts ? FriendsCompass.Points.T('Desc') : '') : ''}
+			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc'))
+				+ th('bpb', 'fc-bp', FH.t('Boxes.ProfitTracker.BP.Bronze'), false, FH.t('Boxes.ProfitTracker.BP.Desc'))
+				+ th('bpg', 'fc-bp fc-bp-g', FH.t('Boxes.ProfitTracker.BP.Gold'), false, FH.t('Boxes.ProfitTracker.BP.Desc'))
+				+ th('bpp', 'fc-bp fc-bp-prio', '<span class="fc-bp-special" title="' + FH.t('Boxes.ProfitTracker.BP.SpecialPick') + '">◆</span>', false, FH.t('Boxes.ProfitTracker.BP.PrioDesc')) : ''}
+			${showDate ? th('date', dateCls, (FriendsCompass.Filter === 'removed' ? '' : `<span class="fc-colswap" title="${FH.t('Boxes.FriendsCompass.Points.Swap')}">⇄</span>`) + FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : pts ? 'Boxes.FriendsCompass.Points.Head' + (FriendsCompass.Points.Pct() ? 'Pct' : '') : 'Boxes.FriendsCompass.FirstSeen').replace('__days__', FriendsCompass.Points.Days()), false, pts ? FriendsCompass.Points.T(FriendsCompass.Points.Pct() ? 'DescPct' : 'Desc') : '') : ''}
 		</tr></thead><tbody>`);
 
 		let origin = FriendsCompass.Origin.Load(),
@@ -830,13 +833,13 @@ let FriendsCompass = {
 				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.ShortNumber(p.score)}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}</td>
-				${profits ? ProfitTracker.Cells(profits[p.id]) : ''}
+				${profits ? ProfitTracker.Cells(profits[p.id]) + ProfitTracker.BPCells(p.id) : ''}
 				${showDate && pts ? FriendsCompass.Points.Cell(p, dateCls) : showDate ? `<td class="${dateCls}" title="${date ? moment(date).format('DD.MM.YYYY HH:mm') : ''}"><small>${date ? moment(date).format(moment(date).isSame(moment(), 'year') ? 'DD.MM.' : 'DD.MM.YY') : ''}</small></td>` : ''}
 			</tr>`);
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 3 : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 6 : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 
@@ -1018,13 +1021,23 @@ let FriendsCompass = {
 		Rows: {},
 		Mode: () => FriendsCompass.Points.Days() ? 'pts' : 'since',
 		SetMode: (mode) => FH.Storage.setItem('FriendsCompassDateCol', mode),
-		// days of the change column: 0 = "since"; ⇄ goes since → 3 → 7 → 30 → since (wish of the user, 20.12.2026). The stored
-		// 'pts' of before means 7 days
-		Cycle: [0, 3, 7, 30],
-		Days: () => ({ pts3: 3, pts: 7, pts30: 30 })[FH.Storage.getItem('FriendsCompassDateCol')] || 0,
+		// ⇄ goes 3 T % → 7 T % → 3 T → 7 T → since, percent by default (wish of the user, 21.12.2026: activity in percent,
+		// points on demand; 30 days gone from the column, still in the curves). 'pts' of before = 7 days of points
+		Cycle: ['pct3', 'pct7', 'pts3', 'pts', 'since'],
+		Key: () => {
+			let k = FH.Storage.getItem('FriendsCompassDateCol');
+			return FriendsCompass.Points.Cycle.includes(k) ? k : 'pct3';
+		},
+		Days: () => ({ pct3: 3, pct7: 7, pts3: 3, pts: 7 })[FriendsCompass.Points.Key()] || 0,
+		Pct: () => FriendsCompass.Points.Key().startsWith('pct'),
 		Next: () => {
-			let P = FriendsCompass.Points, next = P.Cycle[(P.Cycle.indexOf(P.Days()) + 1) % P.Cycle.length];
-			P.SetMode({ 0: 'since', 3: 'pts3', 7: 'pts', 30: 'pts30' }[next]);
+			let P = FriendsCompass.Points;
+			P.SetMode(P.Cycle[(P.Cycle.indexOf(P.Key()) + 1) % P.Cycle.length]);
+		},
+		// percent short: one decimal below 10, without the sign "%" (the head says it)
+		PctText: (v) => {
+			let a = Math.abs(v), t = a < 10 ? a.toFixed(1).replace('.', FH.t('Boxes.FriendsCompass.Points.Dec')) : String(Math.round(a));
+			return (v > 0 ? '+' : v < 0 ? '−' : '') + t;
 		},
 		// texts with the days of the column
 		T: (key) => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.' + key), { days: FriendsCompass.Points.Days() || 7 }),
@@ -1101,9 +1114,12 @@ let FriendsCompass = {
 		Cell: (p, cls) => {
 			let c = FriendsCompass.Points.Change(p);
 			if (!c) return `<td class="${cls} fc-pts" title="${FriendsCompass.Points.T('None')}"><small>–</small></td>`;
-			let sign = c.d7 > 0 ? '+' : c.d7 < 0 ? '−' : '';
-			let tip = FH.helper.str.Replacer(FriendsCompass.Points.T('Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)), date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FriendsCompass.Points.T('Est') : '');
-			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}${c.est ? ' fc-pts-est' : ''}" title="${FH.HTML.escapeHtml(tip)}"><small>${c.d7 ? sign + FriendsCompass.ShortNumber(Math.abs(c.d7)) : '0'}</small></td>`;
+			let sign = c.d7 > 0 ? '+' : c.d7 < 0 ? '−' : '',
+				pct = FriendsCompass.Points.Pct(),
+				pctTip = c.pct === null ? '' : ' (' + FriendsCompass.Points.PctText(c.pct) + ' %)';
+			let tip = FH.helper.str.Replacer(FriendsCompass.Points.T('Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)) + pctTip, date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FriendsCompass.Points.T('Est') : '');
+			let text = pct ? (c.pct === null ? '–' : FriendsCompass.Points.PctText(c.pct)) : c.d7 ? sign + FriendsCompass.ShortNumber(Math.abs(c.d7)) : '0';
+			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}${c.est ? ' fc-pts-est' : ''}" title="${FH.HTML.escapeHtml(tip)}"><small>${text}</small></td>`;
 		}
 	},
 
@@ -1126,8 +1142,11 @@ let FriendsCompass = {
 			stake: p => ProfitTracker.Stake(profits[p.id]) || null,
 			return: p => ProfitTracker.Return(profits[p.id]),
 			// booked and safe running profit together
-			profit: p => { let s = profits[p.id]; return s ? s.profit + s.openProfit : null; },
-			date: p => FriendsCompass.Filter !== 'removed' && FriendsCompass.Points.Mode() === 'pts' ? FriendsCompass.Points.Change(p)?.d7 ?? null : p[date] || null
+			profit: p => { let s = profits[p.id]; return s && s.n ? s.profit : null; },
+			bpb: p => ProfitTracker.BP?.[p.id]?.b || null,
+			bpg: p => ProfitTracker.BP?.[p.id]?.g || null,
+			bpp: p => { let s = ProfitTracker.BP?.[p.id]; return s && (s.pb || s.pg) ? s.pb + 3 * s.pg : null; },
+			date: p => FriendsCompass.Filter !== 'removed' && FriendsCompass.Points.Mode() === 'pts' ? (c => c ? (FriendsCompass.Points.Pct() ? c.pct : c.d7) : null)(FriendsCompass.Points.Change(p)) ?? null : p[date] || null
 		}[col];
 	},
 
@@ -1220,7 +1239,15 @@ let FriendsCompass = {
 			}
 		});
 
-		// ⇄ in the head of the date column: since → 3 → 7 → 30 days of point change → since, the sorting stays on the column
+		// ◆ in the head of the BP column of the special GBs: the same choice as in the investments (21.12.2026)
+		$('#FriendsCompassBody .fc-bp-special').on('click', function (e) {
+			e.stopPropagation();
+			if (typeof Investment === 'undefined') return;
+			FH.HTML.AddCssFile('investment');
+			Investment.ToggleSpecialList($(this));
+		});
+
+		// ⇄ in the head of the date column: 3 T % → 7 T % → 3 T → 7 T → since, the sorting stays on the column
 		$('#FriendsCompassBody .fc-colswap').on('click', function (e) {
 			e.stopPropagation();
 			FriendsCompass.Points.Next();

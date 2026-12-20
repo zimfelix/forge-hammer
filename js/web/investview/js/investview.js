@@ -598,8 +598,11 @@ Object.assign(Investment, {
 	 * Choice of the special buildings: all GBs of the game with picture and name, a search on top, right below ◆.
 	 * Typing filters, arrows move, Enter or space ticks, Tab or Escape leaves.
 	 */
-	ToggleSpecialList: () => {
+	// $button/host: also opened from ◆ in the head of the friends compass (column BP of the special GBs, 21.12.2026), there
+	// floating at the button
+	ToggleSpecialList: ($button = $('#invest-special')) => {
 		if ($('#invest-special-list').length) return Investment.CloseSpecialList();
+		let own = $button.is('#invest-special');
 		let special = Investment.GetSpecial(), gbs = {}, esc = FH.HTML.escapeHtml;
 		for (let e of Object.values(FH.Main.CityEntities || {})) {
 			if (e?.type === 'greatbuilding' || e?.strategy_points_for_upgrade) gbs[e.id] = { name: e.name || e.id, asset: e.asset_id || e.id };
@@ -608,9 +611,9 @@ Object.assign(Investment, {
 		let picture = gb => { try { return srcLinks.getBuilding(gb.asset); } catch (e) { return ''; } },
 			items = Object.keys(gbs).sort((a, b) => (special.includes(b) - special.includes(a)) || gbs[a].name.localeCompare(gbs[b].name))
 				.map(id => `<label data-search="${esc(gbs[id].name.toLowerCase())}"><input type="checkbox" value="${esc(id)}"${special.includes(id) ? ' checked' : ''}><img src="${esc(picture(gbs[id]))}" alt="" loading="lazy"><span>${esc(gbs[id].name)}</span></label>`);
-		let $button = $('#invest-special'),
-			$list = $(`<div id="invest-special-list"><input type="text" class="special-search" placeholder="${esc(FH.t('Boxes.Investment.Special.Search'))}"><div class="special-items">${items.join('')}</div></div>`)
-				.css({ left: $button.position().left }).appendTo('#invest-filter'),
+		let rect = $button[0].getBoundingClientRect(),
+			$list = $(`<div id="invest-special-list"${own ? '' : ' class="floating"'}><input type="text" class="special-search" placeholder="${esc(FH.t('Boxes.Investment.Special.Search'))}"><div class="special-items">${items.join('')}</div></div>`)
+				.css(own ? { left: $button.position().left } : { left: Math.max(4, rect.right - 230), top: rect.bottom + 2 }).appendTo(own ? '#invest-filter' : 'body'),
 			$search = $list.find('.special-search'),
 			visible = () => $list.find('label:not(.hide)'),
 			focus = i => visible().removeClass('active').eq(Math.max(0, i)).addClass('active')[0]?.scrollIntoView({ block: 'nearest' });
@@ -623,6 +626,8 @@ Object.assign(Investment, {
 			Investment.ShowNews?.();
 			// the same choice in the sign of the open GBs (fork, opengbs)
 			if (typeof OpenGBs !== 'undefined') OpenGBs.Sign();
+			// and in the BP of the special GBs per friend (friends compass)
+			if (typeof ProfitTracker !== 'undefined') ProfitTracker.LoadDone();
 		});
 		$search.on('input', () => {
 			let q = $search.val().trim().toLowerCase();
@@ -647,7 +652,7 @@ Object.assign(Investment, {
 		$search.trigger('focus');
 		focus(0);
 		// a click on ◆ itself toggles
-		$(document).on('mousedown.investspecial', e => { if (!$(e.target).closest('#invest-special').length) Investment.CloseSpecialList(); });
+		$(document).on('mousedown.investspecial', e => { if (!$(e.target).closest($button).length) Investment.CloseSpecialList(); });
 	},
 
 
