@@ -620,7 +620,7 @@
 #invest-bp .id-menu {
 	position: absolute;
 	z-index: 20;
-	width: 210px;
+	width: 250px;
 	padding: 4px 6px;
 	border: 1px solid rgba(226, 169, 59, 0.5);
 	border-radius: 3px;
@@ -638,13 +638,27 @@
 #invest-bp .id-ml {
 	max-height: 100px;
 	overflow-y: auto;
+	/* same size as the table in "My GBs" (wish of the user, 20.12.2026) */
+	font-size: 0.9rem;
 }
+
+/* head of a group, pale rows for GBs not built: like "My GBs" */
+#invest-bp .id-mgroup {
+	padding: 5px 4px 1px;
+	font-size: 10px;
+	font-style: italic;
+	opacity: 0.6;
+}
+
+#invest-bp .id-mrow.id-pale { opacity: 0.45; }
+#invest-bp .id-mrow.id-pale:hover,
+#invest-bp .id-mrow.id-pale.id-on { opacity: 0.8; }
 
 #invest-bp .id-mrow {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 40px 28px 30px;
+	grid-template-columns: minmax(0, 1fr) 44px 28px 36px;
 	gap: 4px;
-	padding: 1px 3px;
+	padding: 1px 4px;
 	cursor: pointer;
 }
 

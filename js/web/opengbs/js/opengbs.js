@@ -106,6 +106,7 @@ let OpenGBs = {
 	 */
 	Toggle: () => {
 		Investment.PlayerView = !Investment.PlayerView;
+		if (Investment.PlayerView && Investment.LogView && typeof GBHistory !== 'undefined') GBHistory.ToggleLog(false);
 		OpenGBs.Render();
 	},
 
@@ -126,8 +127,35 @@ let OpenGBs = {
 
 
 	/**
+	 * Points of the player and their change of 7 days, as the friends compass knows them (game answers, start values of
+	 * ForgeDB); without a known value nothing. The points history is loaded once, then drawn again.
+	 */
+	PointsLoading: false,
+	PointsHtml: (pid, t) => {
+		let FC = typeof FriendsCompass !== 'undefined' ? FriendsCompass : null,
+			entry = FC ? FC.Load().players[pid] : null,
+			score = entry?.score ?? FH.Players.Dict?.[pid]?.Score;
+		if (typeof score !== 'number') return '';
+		let html = `<span class="player-pts" title="${FH.HTML.escapeHtml(t('Points'))}">${FH.HTML.Format(score)}</span>`;
+		if (!FC?.Points || !entry) return html;
+		if (FC.Points.Start === undefined) {
+			if (!OpenGBs.PointsLoading) {
+				OpenGBs.PointsLoading = true;
+				FC.Points.Load().then(() => OpenGBs.Render()).catch(() => {});
+			}
+			return html;
+		}
+		let c = FC.Points.Change(Object.assign({ id: Number(pid) || pid }, entry));
+		if (!c) return html;
+		let sign = c.d7 > 0 ? '+' : c.d7 < 0 ? '−' : '',
+			pct = c.pct === null ? '' : ` (${sign}${Math.abs(c.pct).toFixed(1).replace('.', ',')} %)`;
+		return html + `<span class="player-pts-d${c.d7 < 0 ? ' down' : ''}${c.est ? ' est' : ''}" title="${FH.HTML.escapeHtml(t('Change7') + (c.est ? '\n' + FH.t('Boxes.FriendsCompass.Points.Est') : ''))}">${sign}${FC.ShortNumber(Math.abs(c.d7))}${pct}</span>`;
+	},
+
+
+	/**
 	 * GBs of the current player in the order of the game, columns like the main table:
-	 * # | building | rank | invested | progress | gold | left
+	 * # | building | rank | invested | gold | progress | left (gold before progress like the main table, 20.12.2026)
 	 */
 	Build: () => {
 		let pid = OpenGBs.GetCurrent(),
@@ -141,11 +169,14 @@ let OpenGBs = {
 		let coverHtml = `<span class="player-cover" title="${esc(cover.missing.length ? t('Missing') + '\n' + missing : t('AllSeen'))}">${t('Cover', { seen: cover.seen, all: cover.all })}</span>`;
 		if (!rows.length) return `<div class="player-head"><span>${t('Empty')}</span>${coverHtml}</div>`;
 
+		// one line (wish of the user, 20.12.2026): small portrait, name, points and their change of 7 days like the friends
+		// compass, when known (never asked for), time of the list, cover on the right
 		let first = rows[0],
 			d = FH.Players.Dict?.[first.player],
 			head = `<div class="player-head">
 				${Investment.BuildCatChip(first.player)}
 				${Investment.BuildPlayerCell(first.player, first.name, d?.Avatar)}
+				${OpenGBs.PointsHtml(first.player, t)}
 				<span class="player-time" title="${esc(t('Time'))}">${moment(first.time).format('DD.MM. HH:mm')}</span>
 				${coverHtml}
 			</div>`;
@@ -161,8 +192,8 @@ let OpenGBs = {
 				<td class="gbname-cell"><span class="gbname-wrap" title="${esc(r.gbName + (r.fresh ? '\n' + t('Fresh') : ''))}"><span class="gbname">${esc(r.gbName)}</span><span class="gblevel">(${r.level})</span></span></td>
 				<td class="is-number text-center gbrank">${rank}</td>
 				<td class="is-number text-center gbinvestment">${r.own ? num(r.own) : ''}</td>
-				<td class="is-number progress">${progress}</td>
 				<td class="is-number text-center gbgold">${r.gold ? '<span class="gold-tier"></span>' : ''}</td>
+				<td class="is-number progress">${progress}</td>
 				<td class="is-number text-center gbrest">${r.maxed ? '' : num(left)}</td>
 			</tr>`;
 		}).join('');
@@ -173,8 +204,8 @@ let OpenGBs = {
 				<th>${FH.t('Boxes.Investment.Overview.Building')}</th>
 				<th class="is-number text-center rank-col" title="${esc(FH.t('Boxes.Investment.Overview.RankDesc'))}">${FH.t('Boxes.Investment.Overview.RankShort')}</th>
 				<th class="is-number text-center inv-head">${FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '')}</th>
-				<th class="is-number progress-head">${FH.t('Boxes.Investment.Overview.Progress')}</th>
 				<th class="is-number text-center gbgold-col"><span class="gold-tier"></span></th>
+				<th class="is-number progress-head">${FH.t('Boxes.Investment.Overview.Progress')}</th>
 				<th class="is-number text-center">${t('Rest')}</th>
 			</tr></thead>
 			<tbody>${body}</tbody>

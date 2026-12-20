@@ -20,10 +20,10 @@ let Hotkeys = {
 		closeAll: { def: 'Alt+KeyW', run: () => Hotkeys.CloseAll() },
 		reopen: { def: 'Alt+KeyO', run: () => Hotkeys.Reopen() },
 		restoreLayouts: { def: 'Alt+KeyL', run: () => Hotkeys.RestoreLayouts() },
-		// investments only (wish of the user, 19.12.2026): tick off every row and every finished GB, only while the box is
-		// open on its tab "Contributions"; elsewhere the key is left to the game. Its hint is only shown in that box (boxes)
-		seeAll: { def: 'Alt+Enter', boxes: ['Investment'], when: () => typeof Investment !== 'undefined' && $('#Investment').is(':visible:not(.closed)')
-			&& $('#InvestmentBody .investment-tabs li.tab-contributions.active').length > 0 && $('#InvestmentTable').length > 0, run: () => Investment.SeeEverything() },
+		// investments (wish of the user, 19.12.2026): tick off every row and every finished GB. Since 20.12.2026 always (wish
+		// of the user): folded, on another tab of the box or closed too, it works on the stored data, the table follows when
+		// it is shown. Its hint is only shown in that box (boxes)
+		seeAll: { def: 'Alt+Enter', boxes: ['Investment'], when: () => typeof Investment !== 'undefined' && typeof Investment.SeeEverything === 'function', run: () => Investment.SeeEverything() },
 		// the same, and the finished GBs leave the list at once (wish of the user, 20.12.2026)
 		clearDone: { def: 'Ctrl+Enter', boxes: ['Investment'], when: () => Hotkeys.Actions.seeAll.when(), run: () => Investment.ClearDone() }
 	},
@@ -109,9 +109,11 @@ let Hotkeys = {
 			return;
 		}
 
-		// typing in a field: keys belong to the field
+		// typing in a field of the game (chat): keys belong to the field. In a field of an own box, ⌥/⌃ combos still count
+		// (20.12.2026: after the filter or a goal field kept the focus, ⌥↩ did nothing)
 		let t = e.target;
-		if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+		if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+			&& !((e.altKey || e.ctrlKey) && t.closest?.('.window-box'))) return;
 
 		let combo = Hotkeys.ComboFromEvent(e);
 		if (!combo) return;

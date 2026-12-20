@@ -170,12 +170,18 @@ Object.assign(Investment, {
 	 * the same as ticking it off by hand. Nothing left to tick and "New" on: "New" off like its button, back to the whole
 	 * list. So ⌥↩ twice finishes a round (wish of the user, 19.12.2026).
 	 */
+	// rows with new FP in the table; table not on screen (folded, other tab, closed: built only when shown, so maybe old):
+	// counts as 1, SeeAll then works on the stored data (hotkey always, wish of the user, 20.12.2026)
+	GrownRows: () => !$('#InvestmentTable').is(':visible') ? 1
+		: $('#InvestmentTable tbody tr[data-grown]').filter((i, el) => Number(el.dataset.grown) > 0).length,
+
+
 	SeeEverything: () => {
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
 			keys = Object.keys(news).filter(k => !Investment.NewsSeen(news, k)),
 			// already ticked off (by hand, by opening the player or without relation): gone at once (wish of the user, 20.12.2026)
 			done = Object.keys(news).filter(k => Investment.NewsSeen(news, k)),
-			rows = $('#InvestmentTable tbody tr[data-grown]').filter((i, el) => Number(el.dataset.grown) > 0).length;
+			rows = Investment.GrownRows();
 		if (!keys.length && !rows && !done.length) {
 			if (Investment.OnlyChanged) $('#invest-look').trigger('click');
 			return;
@@ -195,7 +201,7 @@ Object.assign(Investment, {
 	 */
 	ClearDone: () => {
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {};
-		if ($('#InvestmentTable tbody tr[data-grown]').filter((i, el) => Number(el.dataset.grown) > 0).length) Investment.SeeAll();
+		if (Investment.GrownRows()) Investment.SeeAll();
 		if (Object.keys(news).length) Investment.CheckNews(Object.keys(news));
 	},
 

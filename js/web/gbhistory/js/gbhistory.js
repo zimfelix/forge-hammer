@@ -12,7 +12,6 @@ FH.HTML.AddCssFile('gbhistory');
 
 let GBHistory = {
 
-	Places: 7,
 	// player id => { sig, html }
 	Cache: {},
 
@@ -45,42 +44,45 @@ let GBHistory = {
 	},
 
 
-	Sum: (list, d) => {
-		let cols = Array.from({ length: GBHistory.Places + 1 }, () => ({ n: 0, safe: 0, unsafe: 0, net: 0 })),
-			net = { safe: 0, unsafe: 0, all: 0, fp: 0 };
-		for (let o of list) {
-			let place = GBHistory.Place(o, d), c = cols[place >= 1 && place <= GBHistory.Places ? place - 1 : GBHistory.Places],
-				value = (o.rw || 0) - (o.fp || 0);
-			c.n++;
-			c.net += value;
-			net.all += value;
-			net.fp += o.fp || 0;
-			if (o.safe === true) { c.safe++; net.safe += value; }
-			else if (o.safe === false) { c.unsafe++; net.unsafe += value; }
+	/**
+	 * How an investment ended: safe (safe at the last look), held (unsafe, final place not worse than the last seen one),
+	 * passed (unsafe, overtaken but still a reward), out (no reward), unknown (no last place or no safe flag, e.g.
+	 * reconstructed ones and those before 19.12.2026). { kind, place, last }
+	 */
+	Outcome: (o, d) => {
+		let place = GBHistory.Place(o, d), last = o.r || 0, kind = 'unknown';
+		if (o.safe === true) kind = 'safe';
+		else if (o.safe === false) {
+			if (!(o.rw > 0)) kind = 'out';
+			else if (place && last) kind = place <= last ? 'held' : 'passed';
 		}
-		return { cols, net, n: list.length };
+		return { kind, place, last };
 	},
 
 
+	Sum: (list, d) => {
+		let s = { n: list.length, net: 0, safe: { n: 0, net: 0 }, unsafe: { n: 0, net: 0, held: 0, passed: 0, out: 0, unknown: 0 } };
+		for (let o of list) {
+			let value = (o.rw || 0) - (o.fp || 0), k = GBHistory.Outcome(o, d).kind;
+			s.net += value;
+			if (k === 'safe') { s.safe.n++; s.safe.net += value; }
+			else if (o.safe === false) { s.unsafe.n++; s.unsafe.net += value; s.unsafe[k]++; }
+		}
+		return s;
+	},
+
+
+	// three lines: safe (green), unsafe with how they ended (yellow), net (blue) (wish of the user, 20.12.2026)
 	Html: (s, name) => {
-		let t = key => FH.t('Boxes.GBHistory.' + key),
-			num = n => n ? FH.HTML.Format(n) : '–',
-			signed0 = n => (Math.round(n) > 0 ? '+' : '') + FH.HTML.Format(Math.round(n)),
-			// four big figures without labels, the name is in the tooltip (wish of the user, 20.12.2026)
-			big = (cls, text, desc) => `<b class="${cls}" title="${FH.HTML.escapeHtml(desc)}">${text}</b>`,
-			// the column of unknown places only when there is one
-			cols = s.cols[GBHistory.Places].n ? s.cols : s.cols.slice(0, GBHistory.Places),
-			head = cols.map((c, i) => `<th${i === GBHistory.Places ? ` title="${FH.HTML.escapeHtml(t('UnknownDesc'))}"` : ''}>${i === GBHistory.Places ? '?' : i + 1}</th>`).join(''),
-			row = (cls, label, desc, value) => `<tr class="${cls}"><th title="${FH.HTML.escapeHtml(desc)}">${label}</th>${cols.map(c => `<td>${value(c)}</td>`).join('')}</tr>`;
-		return `<div class="gbh" title="">
-			<div class="gbh-title">${FH.helper.str.Replacer(t('Title'), { name: FH.HTML.escapeHtml(name || ''), n: s.n })}</div>
-			<div class="gbh-big">${big('gbh-all', 'Σ ' + FH.HTML.Format(Math.round(s.net.fp)), t('InvestDesc'))}${big('gbh-safe', signed0(s.net.safe), t('NetSafe'))}${big('gbh-unsafe', signed0(s.net.unsafe), t('NetUnsafe'))}${big('gbh-net', signed0(s.net.all), t('NetAll'))}</div>
-			<table class="gbh-table">
-				<tr><th></th>${head}</tr>
-				${row('gbh-all', t('All'), t('AllDesc'), c => num(c.n))}
-				${row('gbh-safe', t('Safe'), t('SafeDesc'), c => num(c.safe))}
-				${row('gbh-unsafe', t('Unsafe'), t('UnsafeDesc'), c => num(c.unsafe))}
-			</table>
+		let t = key => FH.t('Boxes.GBHistory.' + key), esc = FH.HTML.escapeHtml,
+			signed0 = n => !Math.round(n) ? '0' : (Math.round(n) > 0 ? '+' : '') + FH.HTML.Format(Math.round(n)),
+			u = s.unsafe,
+			part = (key, n) => n ? `<span title="${esc(t(key + 'Desc'))}">${t(key)} ${n}</span>` : '';
+		return `<div class="gbh">
+			<div class="gbh-title">${FH.helper.str.Replacer(t('Title'), { name: esc(name || ''), n: s.n })}</div>
+			<div class="gbh-line gbh-safe" title="${esc(t('SafeDesc'))}"><span>${t('Safe')} ${s.safe.n}×</span><b>${signed0(s.safe.net)}</b></div>
+			<div class="gbh-line gbh-unsafe" title="${esc(t('UnsafeDesc'))}"><span>${t('Unsafe')} ${u.n}×${u.n ? ':' : ''} ${[part('Held', u.held), part('Passed', u.passed), part('Out', u.out), part('Unknown', u.unknown)].filter(Boolean).join(' · ')}</span><b>${signed0(u.net)}</b></div>
+			<div class="gbh-line gbh-net" title="${esc(t('NetAll'))}"><span>${t('Net')} · Σ ${s.n}</span><b>${signed0(s.net)}</b></div>
 		</div>`;
 	},
 
@@ -117,6 +119,92 @@ let GBHistory = {
 	Calculator.ShowBody = (...args) => {
 		let res = show(...args);
 		try { GBHistory.Show(); } catch (e) { console.warn('[GBHistory]', e); }
+		return res;
+	};
+}
+
+
+/**
+ * Button 📜 in the investments box: log of the GBs finished in the last LogDays (booked and still waiting for the final
+ * place), newest first, like the log of the friends compass. Waiting ones ("?") need the event list of the town hall
+ * once; they are booked by themselves then (wish of the user, 20.12.2026).
+ */
+Object.assign(GBHistory, {
+
+	LogDays: 3,
+
+	ToggleLog: (on = !Investment.LogView) => {
+		Investment.LogView = on;
+		if (on && Investment.PlayerView && typeof OpenGBs !== 'undefined') OpenGBs.Toggle();
+		GBHistory.RenderLog();
+	},
+
+
+	LogRows: async () => {
+		let d = ProfitTracker.Load() || { done: [], wait: [] }, from = Date.now() - GBHistory.LogDays * 864e5, rows = {};
+		if (typeof Tracking !== 'undefined' && Tracking.db) {
+			for (let o of await Tracking.db.bookings.where('date').above(from).toArray()) rows[o.key || o.k] = o;
+		}
+		for (let o of d.done) if ((o.d || 0) > from) rows[o.k] = o;
+		let wait = (d.wait || []).filter(o => (o.t || 0) > from).map(o => Object.assign({ wait: true }, o));
+		return { d, list: Object.values(rows).concat(wait).sort((a, b) => (b.d || b.t || 0) - (a.d || a.t || 0)) };
+	},
+
+
+	RenderLog: () => {
+		let $body = $('#InvestmentBody');
+		if (!$body.length) return;
+		$('#invest-log-toggle').toggleClass('btn-active', !!Investment.LogView);
+		$body.toggleClass('log-view', !!Investment.LogView);
+		if (!Investment.LogView) return;
+		GBHistory.LogRows().then(({ d, list }) => {
+			if (!Investment.LogView) return;
+			if (!$('#invest-log').length) $('#history-wrapper').after('<div id="invest-log"></div>');
+			$('#invest-log').html(GBHistory.LogHtml(list, d));
+		}).catch(e => console.warn('[GBHistory]', e));
+	},
+
+
+	LogHtml: (list, d) => {
+		let t = (key, vars) => vars ? FH.helper.str.Replacer(FH.t('Boxes.GBHistory.Log.' + key), vars) : FH.t('Boxes.GBHistory.Log.' + key),
+			esc = FH.HTML.escapeHtml, num = n => FH.HTML.Format(n || 0),
+			waiting = list.filter(o => o.wait).length,
+			icon = { safe: '🛡', held: '✅', passed: '⚠', out: '❌', unknown: '' },
+			head = `<div class="gbh-log-head"><span>${t('Head', { n: list.length, days: GBHistory.LogDays })}</span>${waiting
+				? `<span class="gbh-log-wait">${t('Waiting', { n: waiting })}</span>` : `<span class="gbh-log-ok">✓ ${t('AllBooked')}</span>`}</div>`;
+		if (!list.length) return head;
+		let rows = list.map(o => {
+			let name = FH.Players.Dict?.[o.p]?.PlayerName || o.p,
+				out = o.wait ? null : GBHistory.Outcome(o, d),
+				profit = (o.rw || 0) - (o.fp || 0),
+				place = o.wait ? `${o.r || '?'} → <b>?</b>` : `${out.last && out.last !== out.place ? out.last + ' → ' : ''}${out.place || '?'}`,
+				state = o.wait ? `<span title="${esc(t('WaitDesc'))}">?</span>` : `<span title="${esc(FH.t('Boxes.GBHistory.' + ({ safe: 'Safe', held: 'HeldDesc', passed: 'PassedDesc', out: 'OutDesc', unknown: 'UnknownDesc' })[out.kind]))}">${icon[out.kind] || (o.safe === false ? '⧗' : '')}</span>`;
+			return `<tr class="${o.wait ? 'gbh-log-waiting' : 'gbh-log-' + out.kind}">
+				<td>${moment(o.d || o.t).format('DD.MM. HH:mm')}</td>
+				<td class="gbh-log-name">${esc(String(name))}</td>
+				<td class="gbh-log-gb" title="${esc(o.n || '')}">${esc(o.n || '')} <small>(${(o.l || 0)}→${(o.l || 0) + 1})</small></td>
+				<td class="is-number">${num(o.fp)}</td>
+				<td class="text-center">${place}</td>
+				<td class="text-center">${state}</td>
+				<td class="is-number">${o.wait ? '?' : num(o.rw)}</td>
+				<td class="is-number ${o.wait ? '' : profit < 0 ? 'error' : 'success'}">${o.wait ? '' : (profit > 0 ? '+' : '') + num(profit)}</td>
+				<td class="is-number">${o.bp !== undefined ? num(o.bp) : '–'}</td>
+			</tr>`;
+		}).join('');
+		return head + `<table class="foe-table slim gbh-log-table"><thead><tr>
+			<th>${t('Time')}</th><th>${t('Player')}</th><th>${t('GB')}</th><th class="is-number">${t('Inv')}</th>
+			<th class="text-center" title="${esc(t('PlaceDesc'))}">${t('Place')}</th><th class="text-center" title="${esc(t('StateDesc'))}">${t('State')}</th>
+			<th class="is-number">${t('Reward')}</th><th class="is-number">${t('Profit')}</th><th class="is-number">BP</th>
+		</tr></thead><tbody>${rows}</tbody></table>`;
+	}
+});
+
+// new bookings (e.g. the event list was opened): the log follows at once while it is shown
+{
+	let settle = ProfitTracker.Settle;
+	ProfitTracker.Settle = (...args) => {
+		let res = settle(...args);
+		if (Investment.LogView && $('#invest-log').is(':visible')) GBHistory.RenderLog();
 		return res;
 	};
 }

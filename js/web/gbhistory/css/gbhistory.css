@@ -1,15 +1,10 @@
-/* Fork module: own past places at this player, below "Remaining FPs" in the GB calculator */
-#OwnPartBoxBody .gbh { padding: 3px 5px 4px; font-size: 11px; line-height: 1.25; }
-#OwnPartBoxBody .gbh-title { text-align: center; opacity: .75; margin-bottom: 2px; }
-#OwnPartBoxBody .gbh-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-#OwnPartBoxBody .gbh-table th, #OwnPartBoxBody .gbh-table td { text-align: center; padding: 1px 2px; font-weight: normal; white-space: nowrap; overflow: hidden; }
-#OwnPartBoxBody .gbh-table tr > th:first-child { text-align: left; width: 5.2em; }
-#OwnPartBoxBody .gbh-table tr:first-child th { opacity: .7; }
-#OwnPartBoxBody .gbh-all td { color: #ddd; }
-#OwnPartBoxBody .gbh-safe, #OwnPartBoxBody .gbh-safe th { color: #2fc84a; }
-#OwnPartBoxBody .gbh-unsafe, #OwnPartBoxBody .gbh-unsafe th { color: #f0c419; }
-#OwnPartBoxBody .gbh-net, #OwnPartBoxBody .gbh-net th { color: #5aa6f5; }
-#OwnPartBoxBody .gbh-big { display: flex; justify-content: space-around; gap: 6px; margin: 1px 0 4px; font-size: 15px; font-weight: bold; }
-#OwnPartBoxBody .gbh-big .gbh-all { color: #fff; }
-/* folded box: the body has height 0 but does not clip, so hide the table too (20.12.2026) */
+/* Fork module: own outcomes at this player, below "Remaining FPs" in the GB calculator */
+#OwnPartBoxBody .gbh { padding: 3px 6px 5px; font-size: 12px; line-height: 1.35; }
+#OwnPartBoxBody .gbh-title { text-align: center; opacity: .75; font-size: 11px; margin-bottom: 2px; }
+#OwnPartBoxBody .gbh-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
+#OwnPartBoxBody .gbh-line b { font-size: 15px; }
+#OwnPartBoxBody .gbh-safe { color: #2fc84a; }
+#OwnPartBoxBody .gbh-unsafe { color: #f0c419; }
+#OwnPartBoxBody .gbh-net { color: #5aa6f5; }
+/* folded box: the body has height 0 but does not clip, so hide this too (20.12.2026) */
 .closed #OwnPartBoxBody .gbh { display: none; }

@@ -1155,9 +1155,30 @@
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	padding: 3px 6px;
+	height: 22px;
+	padding: 0 6px;
 	white-space: nowrap;
 }
+
+/* one line (wish of the user, 20.12.2026): small portrait instead of the big one */
+#InvestmentBody #invest-player .player-head img {
+	width: 18px;
+	height: 18px;
+	border-radius: 3px;
+	object-fit: cover;
+}
+
+#InvestmentBody #invest-player .player-pts {
+	color: var(--text-bright);
+}
+
+#InvestmentBody #invest-player .player-pts-d {
+	color: #2fc84a;
+	font-size: 0.9em;
+}
+
+#InvestmentBody #invest-player .player-pts-d.down { color: #e04848; }
+#InvestmentBody #invest-player .player-pts-d.est { opacity: 0.6; }
 
 #InvestmentBody #invest-player .player-time,
 #InvestmentBody #invest-player .player-cover {
@@ -1184,3 +1205,16 @@
 	padding-left: 4px;
 	font-weight: bold;
 }
+
+/* fork: 📜 log of the finished GBs of the last days (gbhistory module) */
+#InvestmentBody #invest-log { display: none; }
+#InvestmentBody.log-view #invest-log { display: block; border-top: 2px solid var(--text-highlight); }
+#InvestmentBody.log-view #history-wrapper,
+#InvestmentBody.log-view #invest-player { display: none; }
+#InvestmentBody #invest-log .gbh-log-head { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; white-space: nowrap; }
+#InvestmentBody #invest-log .gbh-log-wait { color: #ffb45e; font-weight: bold; }
+#InvestmentBody #invest-log .gbh-log-ok { color: #2fc84a; }
+#InvestmentBody #invest-log .gbh-log-table td { white-space: nowrap; }
+#InvestmentBody #invest-log .gbh-log-gb { max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
+#InvestmentBody #invest-log .gbh-log-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+#InvestmentBody #invest-log tr.gbh-log-waiting td { color: #ffb45e; }

@@ -232,6 +232,10 @@ let ProfitTracker = {
 	},
 
 
+	// places with a reward at this level: 5, 7 on gold levels (GreatBuildings.GetLevelRewards); unknown GB: 7, so nothing is guessed
+	Paid: (o) => typeof GreatBuildings !== 'undefined' && GreatBuildings.Levels[o.e]?.FPCosts?.[o.l] ? (GreatBuildings.IsGoldTier(o.e, o.l) ? 7 : 5) : 7,
+
+
 	EventKey: (playerId, name, level) => `${playerId}|${name}|${level}`,
 
 
@@ -250,6 +254,9 @@ let ProfitTracker = {
 			return false;
 		});
 
+		// the same for bookings made before (once, cheap): final place known, beyond the paid places, no blueprints
+		for (let o of d.done) if (o.bp == null && o.rf && o.rf > ProfitTracker.Paid(o)) o.bp = 0;
+
 		d.wait = (d.wait || []).filter(o => {
 			let event = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)],
 				place = event?.r || event, // a plain number in the first version
@@ -266,6 +273,8 @@ let ProfitTracker = {
 			}
 			// blueprints only where the place is known to be the one they were read for
 			if (typeof o.bb === 'number' && (o.sure || (place && place === o.r))) o.bp = FH.Main.round(o.bb * (1 + boost / 100));
+			// a final place without any reward gives no blueprints for sure (20.12.2026: overtaken to place 6 stayed "–")
+			else if (place && place > ProfitTracker.Paid(o)) o.bp = 0;
 			// final place, for the places table in the calculator (gbhistory, 20.12.2026); unknown stays unknown
 			if (place) o.rf = place;
 			else if (o.sure && o.r) o.rf = o.r;

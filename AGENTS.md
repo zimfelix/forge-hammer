@@ -70,7 +70,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/questguide/` | Fork: Wegweiser und Diamanten in der Box „Wiederkehrende Quests“, Speicher `QuestGuide` → `dev/docs/questguide.md` |
 | `js/web/questguide/data/`, `dev/quest-data.py` | Fork: Quest-Sammlung aus dem Fandom-Wiki (CC BY-SA 3.0, **Quelle nennen**), Skript von Hand starten. Unbekanntes **nie als „kann weg“** zeigen → `dev/docs/questguide.md` |
 | `js/web/profittracker/` | Fork: Rendite und Gewinn je Spieler. Endplatz **nie schätzen**, Verbuchtes ändert sich nie. Nicht für Upstream → `dev/docs/profittracker.md` |
-| `js/web/gbhistory/` | Fork: Tabelle Plätze 1–7 (sicher/unsicher/Net) beim Spieler im LG-Rechner, nur aus Buchungen, Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
+| `js/web/gbhistory/` | Fork: im LG-Rechner drei Zeilen je Spieler (sicher grün, unsicher gelb mit gehalten/überholt/raus/?, Net blau) und Log 📜 der fertigen LGs (3 Tage), nur aus Buchungen, Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
 | `js/web/investstats/` | Fork: Tab „Auswertung“ der Investitionen-Box, nur Grafen, Filter 1–10 / > 10 / alle → `dev/docs/investstats.md` |
 | `js/web/investdepth/` | Fork: Tabs „BP“ und „Güter“ der Investitionen-Box: LGs je Spalte wählbar, Ziele in Stufen, Güter-Ziele aus Forschung und BP-Tausch. Muss in 807 × 281 px passen → `dev/docs/investdepth.md` |
 | `js/web/investchart/` | Fork: Grafen im Tab „Auswertung“ (Chart.js), fünf verschiedene Formen, nie eine gemeinsame Achse. Daten **vor 18.12.2026, 22 Uhr sind rekonstruiert**, aber bewusst wie echte gezeichnet. Muss in 807 × 281 px passen → `dev/docs/investstats.md` |
@@ -98,7 +98,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 **Offene Tests:**
 
-- **Ablehnung durch andere** (nur abwarten, blockiert nichts): Spieler verschwindet aus den offenen Anfragen (⧗ −1, → gleich), im Verlauf steht „Anfrage abgelehnt oder zurückgezogen“. Läuft über `LiveAnswer` wie die Annahme (`friend_revoked`). Fehler nur, wenn das Spiel die Ablehnung meldet und der Spieler im Kompass offen bleibt.
+- **Arche-Bonus live** (später): Levelt ein Freund die Arche, ändern sich die Werte der Contributions mit der nächsten Liste ohne Neuladen (→ `dev/docs/profittracker.md`).
 
 **Diagnose:** `js/web/perfprobe/` (Messung der Bremsen, `copy(FHPerf())` in der Konsole) und der Eintrag `perfprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen erst, wenn der Nutzer die Messung für abgeschlossen erklärt. Ebenso `js/web/wsprobe/` und der Eintrag `wsprobe` (seit 20.12.2026: schickt das Spiel per WebSocket etwas, wenn andere in LGs einzahlen? `copy(FHWs())`).
 

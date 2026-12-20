@@ -123,6 +123,19 @@ let InvestDepth = {
 			snaps[gb].push({ time: Date.now(), c: Math.max(0, last.c - 9 * c), g: Math.max(0, last.g - 9 * g), pc: last.pc?.map(n => Math.max(0, n - c)),
 				pg: last.pg?.map(n => Math.max(0, n - g)), max: now, unlocked: 1 });
 		}
+		// total = stock + blueprints already spent on the unlocked levels (wish of the user, 20.12.2026): unlocking moves 9
+		// from the stock to "spent", so the curves never fall by it. A stock without max takes the next known one, the
+		// last ones the unlocked level now
+		for (let gb of Object.keys(snaps)) {
+			let max = null;
+			try { max = typeof GBLevels !== 'undefined' ? GBLevels.State(GBLevels.Entity(gb)).max : null; } catch (e) { max = null; }
+			for (let i = snaps[gb].length - 1; i >= 0; i--) {
+				let r = snaps[gb][i];
+				if (typeof r.max === 'number') max = r.max;
+				let spent = InvestBP.Spent(gb, max);
+				Object.assign(r, { sc: spent.c, sg: spent.g, tc: r.c + spent.c, tg: r.g + spent.g });
+			}
+		}
 		InvestDepth.Snaps = snaps;
 		InvestDepth.Costs = costs;
 	},
@@ -372,7 +385,8 @@ let InvestBP = {
 			// every GB worked back to the start before its first stock seen (Past), the net curves are their sum
 			lists = Object.keys(snaps).map(gb => InvestBP.Pasts[gb].concat(snaps[gb])),
 			guessed = Math.max(0, ...Object.keys(snaps).filter(gb => InvestBP.Pasts[gb].length).map(gb => snaps[gb][0].time)),
-			bronzeRows = InvestDepth.Total(lists, 'c'), goldAll = InvestDepth.Total(lists, 'g'),
+			// with the spent blueprints, so unlocking does not pull the net curves down (wish of the user, 20.12.2026)
+			bronzeRows = InvestDepth.Total(lists, 'tc'), goldAll = InvestDepth.Total(lists, 'tg'),
 			bronze = InvestDepth.Series(bronzeRows, s.days),
 			// net gold starts with the first gold blueprint
 			first = goldAll.find(r => r.v > 0), gold = first ? InvestDepth.Series(goldAll.filter(r => r.time >= first.time), s.days) : [],
@@ -433,15 +447,18 @@ let InvestBP = {
 		let t1 = first.time, mine = InvestDepth.Raw.filter(o => o.e === gb && o.date),
 			bp = o => typeof o.bp === 'number' ? o.bp : (typeof InvestChart !== 'undefined' ? InvestChart.BpEach : 3) * (o.c || 1),
 			booked = (k, from, to) => mine.filter(o => (o.g ? 'g' : 'c') === k && o.date > from && o.date <= to).reduce((n, o) => n + bp(o), 0),
-			days = Math.max(1, (Date.now() - t1) / day),
+			days = (Date.now() - t1) / day,
 			rest = { c: 0, g: 0 };
-		for (let k of ['c', 'g']) rest[k] = Math.max(0, (InvestBP.Gross(list, k) - first[k] - booked(k, t1, Date.now())) / days);
+		// careful (wish of the user, 20.12.2026): the rate of the rest only from a full day of real stocks on; before, a few
+		// hours of rewards counted as a whole day and pulled the past down to 0 (Arc: +28 in some hours). Until then only the
+		// investments move the past
+		if (days >= 1) for (let k of ['c', 'g']) rest[k] = Math.max(0, (InvestBP.Gross(list, k) - first[k] - booked(k, t1, Date.now())) / days);
 		let times = new Set([InvestBP.Start, t1 - 1]);
 		for (let t = InvestBP.Start + day; t < t1; t += day) times.add(t);
 		for (let o of mine) if (o.date > InvestBP.Start && o.date < t1) times.add(o.date);
 		return [...times].sort((a, b) => a - b).map(time => {
 			let v = k => Math.max(0, Math.round(first[k] - booked(k, time, t1) - rest[k] * (t1 - time) / day));
-			return { time: time, c: v('c'), g: v('g'), est: 1 };
+			return { time: time, c: v('c'), g: v('g'), tc: v('c') + (first.sc || 0), tg: v('g') + (first.sg || 0), est: 1 };
 		});
 	},
 
@@ -453,6 +470,12 @@ let InvestBP = {
 	GoldWeight: 3,
 	// short from 1000 on, three digits (1,08K), so the small line never wraps (wish of the user, 20.12.2026)
 	Compact: (n) => n < 1000 ? InvestDepth.Num(n) : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 }).format(n / 1000) + 'K',
+	// blueprints spent on the levels unlocked up to max: sets of UnlockCosts × 9 (levels 1–10 come free with the building)
+	Spent: (gb, max) => {
+		let data = typeof GreatBuildings !== 'undefined' ? GreatBuildings.Levels?.[gb]?.UnlockCosts : null,
+			sum = list => (list || []).slice(0, max || 0).reduce((n, c) => n + (c || 0), 0);
+		return { c: 9 * sum(data?.CopperBlueprints), g: 9 * sum(data?.GoldBlueprints) };
+	},
 	Goal: (gb, level, unlocked, to) => {
 		let data = GreatBuildings.Levels[gb], costs = data?.FPCosts;
 		if (!costs || !to) return null;
@@ -461,7 +484,7 @@ let InvestBP = {
 			sum = (list, a, b) => (list || []).slice(a, b).reduce((n, c) => n + (c || 0), 0), fp = sum(costs, level, to),
 			needC = 9 * sum(data.UnlockCosts?.CopperBlueprints, from, to), needG = 9 * sum(data.UnlockCosts?.GoldBlueprints, from, to),
 			// spent on the levels unlocked already: unlocking moves 9 from the stock to here, the bar keeps its height
-			spentC = 9 * sum(data.UnlockCosts?.CopperBlueprints, 0, from), spentG = 9 * sum(data.UnlockCosts?.GoldBlueprints, 0, from),
+			spent = InvestBP.Spent(gb, from), spentC = spent.c, spentG = spent.g,
 			own = typeof GBLevels !== 'undefined' ? GBLevels.Plan(gb, to).filter(p => p.level > level && p.level <= to).reduce((n, p) => n + p.own, 0) : null;
 		return {
 			to: to, levels: Math.max(to - level, 0), fp: fp, own: own, avg: to > level ? fp / (to - level) : 0, needC: needC, needG: needG, spentC: spentC, spentG: spentG,
@@ -481,12 +504,15 @@ let InvestBP = {
 		let t = InvestDepth.t, list = InvestDepth.Snaps[gb] || [], now = list.at(-1) || { c: 0, g: 0 }, color = InvestDepth.Colors[i % InvestDepth.Colors.length],
 			entity = typeof GBLevels !== 'undefined' ? GBLevels.Entity(gb) : null, state = entity ? GBLevels.State(entity) : { level: 0, max: null },
 			goal = InvestBP.Goal(gb, state.level, state.max, s.target[gb]), num = InvestDepth.Num, pct = v => (v * 100).toFixed(1) + '%',
-			need = { c: goal?.needC || 0, g: goal?.needG || 0 }, spent = { c: goal?.spentC || 0, g: goal?.spentG || 0 },
+			need = { c: goal?.needC || 0, g: goal?.needG || 0 }, spent = goal ? { c: goal.spentC, g: goal.spentG } : { c: now.sc || 0, g: now.sg || 0 },
+			// shown with the blueprints spent on unlocked levels (wish of the user, 20.12.2026): "112 / 630" instead of "49 / 567",
+			// so value and curve only grow; the stock itself stays in the tooltip
+			tot = k => now[k] + spent[k], all = k => need[k] + spent[k],
 			past = InvestBP.Pasts[gb] || [],
 			// what is missing, gold first; bronze when gold is full or not needed (wish of the user, 20.12.2026)
 			key = need.g && (now.g < need.g || now.c >= need.c) ? 'g' : 'c', other = key === 'g' ? 'c' : 'g',
-			points = list.length ? InvestDepth.Series(past.concat(list).map(r => ({ time: r.time, v: r[key] })), s.days) : [],
-			rateOf = k => list.length ? InvestDepth.Rate(InvestDepth.Series(list.map(r => ({ time: r.time, v: r[k] })), s.days)) : null, fillOf = k => need[k] ? Math.min(1, (now[k] + spent[k]) / (need[k] + spent[k])) : 1;
+			points = list.length ? InvestDepth.Series(past.concat(list).map(r => ({ time: r.time, v: r['t' + key] ?? r[key] })), s.days) : [],
+			rateOf = k => list.length ? InvestDepth.Rate(InvestDepth.Series(list.map(r => ({ time: r.time, v: r['t' + k] ?? r[k] })), s.days)) : null, fillOf = k => need[k] ? Math.min(1, (now[k] + spent[k]) / (need[k] + spent[k])) : 1;
 
 		// the bar fills up from below in the colour of the curve, bright edge on top
 		let seg = (from, to, c, top) => to > from ? `<div class="id-f${top ? ' id-top' : ''}" style="bottom:${pct(from)};height:${pct(to - from)};`
@@ -507,17 +533,17 @@ let InvestBP = {
 			// goal already unlocked (no blueprints needed any more): ✓ too (bug, 20.12.2026)
 			// stock never seen: "?" with what to do, never 0 (20.12.2026: Arctic Orangery looked "not found")
 			value = !list.length ? `<span class="id-unknown" title="${FH.HTML.Tooltip(t('NoStockDesc'))}">?</span>` + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '')
-				: num(now[key]) + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '') + (need[key] ? (now[key] >= need[key] ? ' <span class="id-up">✓</span>' : `<span class="id-target"> / ${need[key] >= 10000 ? InvestBP.Compact(need[key]) : num(need[key])}</span>`) : ''),
+				: num(tot(key)) + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '') + (need[key] ? (now[key] >= need[key] ? ' <span class="id-up">✓</span>' : `<span class="id-target"> / ${all(key) >= 10000 ? InvestBP.Compact(all(key)) : num(all(key))}</span>`) : ''),
 			short = InvestBP.Compact,
 						// a dot in the colour of the kind instead of the word: the level beside it must fit (wish of the user, 20.12.2026)
-			small = !list.length ? t('NoStock') : now[other] || need[other] ? `<i class="id-dot" title="${t(other === 'g' ? 'GoldLabel' : 'Bronze')}"></i>` + short(now[other]) + (need[other] ? ' / ' + short(need[other]) : '') : '',
+			small = !list.length ? t('NoStock') : now[other] || need[other] ? `<i class="id-dot" title="${t(other === 'g' ? 'GoldLabel' : 'Bronze')}"></i>` + short(tot(other)) + (need[other] ? ' / ' + short(all(other)) : '') : '',
 			// Ø per day of both kinds right above the line, bronze | gold (wish of the user, 20.12.2026)
 			day = k => { let r = rateOf(k); return `<span class="${k === 'g' ? 'id-gold' : 'id-bronze'}">${r === null ? '–' : t('PerDay', { n: InvestDepth.Dec(r) })}</span>`; },
 			rates = `<span class="id-rates">${day('c')}${list.some(r => r.g) || need.g ? '<i></i>' + day('g') : ''}</span>`;
 
 		return `<div class="id-cell">`
 			+ `<div class="id-lab"><span class="id-nm id-open" data-bp-menu="${i}" title="${FH.HTML.Tooltip(t('MenuDesc'))}">${InvestDepth.esc(InvestDepth.GbName(gb))} ▾</span></div>`
-			+ `<div class="id-val" style="color:${key === 'g' ? InvestDepth.Gold : color}"${list.length ? ` title="${FH.HTML.Tooltip(t('Seen', { date: moment(now.time).format('DD.MM. HH:mm') }))}"` : ''}><span class="id-num">${value}</span>${rates}</div>`
+			+ `<div class="id-val" style="color:${key === 'g' ? InvestDepth.Gold : color}"${list.length ? ` title="${FH.HTML.Tooltip(t('StockSpent', { now: num(now[key]), spent: num(spent[key]) }) + '\n' + t('Seen', { date: moment(now.time).format('DD.MM. HH:mm') }))}"` : ''}><span class="id-num">${value}</span>${rates}</div>`
 			+ `<div class="id-ul"><i style="width:100%;background:${color}"></i></div>`
 			+ `<div class="id-gl"><span class="id-lv">${level}</span><span class="${other === 'g' ? 'id-gold' : 'id-bronze'}">${small}</span></div>`
 			+ `<div class="id-body">${gauge}<div class="id-plot">`
@@ -548,11 +574,19 @@ let InvestBP = {
 			// list as a small table: GB | goal | gold | bronze (wish of the user, 20.12.2026)
 			+ `<div class="id-mh">${t('MenuGB')}</div><div class="id-ml">`
 			+ `<div class="id-mrow id-mhead"><span>${t('ColGB')}</span><span>${t('ColGoal')}</span><span class="id-gold">★</span><span class="id-bronze">BP</span></div>`
-			+ order.map(id => {
+			// alphabetical, built ones first, then the others pale with a small head, like "My GBs" (wish of the user, 20.12.2026)
+			+ InvestBP.MenuGroups(order).map(([head, ids, pale]) => (head ? `<div class="id-mgroup">${head}</div>` : '') + ids.map(id => {
 				let l = InvestDepth.Snaps[id]?.at(-1), name = InvestDepth.GbName(id);
-				return `<div class="id-mrow${id === gb ? ' id-on' : ''}" data-bp-pick="${id}"><span title="${InvestDepth.esc(name)}">${InvestDepth.esc(name)}</span>`
+				return `<div class="id-mrow${id === gb ? ' id-on' : ''}${pale ? ' id-pale' : ''}" data-bp-pick="${id}"><span title="${InvestDepth.esc(name)}">${InvestDepth.esc(name)}</span>`
 					+ `<span>${s.target[id] ? '→ ' + s.target[id] : ''}</span><span class="id-gold">${l?.g || ''}</span><span>${l ? l.c : '–'}</span></div>`;
-			}).join('') + `</div></div>`;
+			}).join('')).join('') + `</div></div>`;
+	},
+	// [head, ids, pale]: built GBs, then those with blueprints but not built, each by name
+	MenuGroups: (order) => {
+		let own = new Set(typeof GBLevels !== 'undefined' ? GBLevels.Entities().map(e => e.cityentity_id) : []),
+			byName = list => list.sort((a, b) => InvestDepth.GbName(a).localeCompare(InvestDepth.GbName(b))),
+			built = byName(order.filter(id => own.has(id))), other = byName(order.filter(id => !own.has(id))), t = InvestDepth.t;
+		return [[other.length ? t('ListBuilt', { n: built.length }) : '', built, false]].concat(other.length ? [[t('ListNotBuilt', { n: other.length }), other, true]] : []);
 	},
 
 
