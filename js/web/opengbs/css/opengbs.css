@@ -80,3 +80,6 @@
 #OwnPartBox > .gb-sign .inv-cat.current { outline: 1px solid #fff; outline-offset: 1px; }
 #OwnPartBox > .gb-sign .gb-sign-special { margin-left: 1px; color: #1e90ff; font-size: 9px; font-style: normal; text-shadow: 0 0 2px #fff; }
 #OwnPartBox > .gb-sign .off { opacity: 0.25; }
+/* only ◆ (21.12.2026): letter pale, the blue ◆ stays bright */
+#OwnPartBox > .gb-sign .inv-cat.only-special { color: rgba(255, 255, 255, 0.35); background: transparent; }
+#OwnPartBox > .gb-sign .inv-cat.only-special .gb-sign-special { font-size: 11px; }

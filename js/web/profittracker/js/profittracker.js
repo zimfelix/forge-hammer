@@ -364,13 +364,18 @@ let ProfitTracker = {
 		catch (e) { return console.warn('[ProfitTracker]', e); }
 		for (let o of d.done) if (o.k) all[o.k] = Object.assign({ player: o.p }, o);
 		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
-		let bp = {};
+		let bp = {}, table = ProfitTracker.BPTable(Object.values(all).concat(Object.values(d.open), d.wait || []));
 		for (let o of Object.values(all)) {
 			let id = o.player ?? o.p;
 			if (id === undefined || id === null) continue;
 			out[id] = (out[id] || 0) + (o.c || 1);
-			let s = bp[id] ||= { b: 0, g: 0, pb: 0, pg: 0, miss: 0 };
-			if (typeof o.bp !== 'number') { s.miss++; continue; }
+			let s = bp[id] ||= { b: 0, g: 0, pb: 0, pg: 0, miss: 0, re: 0 };
+			if (typeof o.bp !== 'number') {
+				let v = ProfitTracker.BPRebuild(o, d, table);
+				if (v === null) { s.miss++; continue; }
+				o = Object.assign({}, o, { bp: v });
+				s.re++;
+			}
 			let special = typeof Investment !== 'undefined' && Investment.IsSpecialGB?.(o.e, o.n);
 			if (o.g) { s.g += o.bp; if (special) s.pg += o.bp; }
 			else { s.b += o.bp; if (special) s.pb += o.bp; }
@@ -379,6 +384,43 @@ let ProfitTracker = {
 		ProfitTracker.Done = out;
 		ProfitTracker.BP = bp;
 		if (changed && typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
+	},
+
+
+	/**
+	 * Blueprints of a place as the game sent them (bb, without boost), by gold, place and level: { 'g|r': { level: bb } }.
+	 * They depend only on these three, not on the building (21.12.2026: 1017 readings without a contradiction).
+	 */
+	BPTable: (list) => {
+		let t = {};
+		for (let o of list) {
+			if (typeof o?.bb !== 'number' || !o.r || o.r < 1 || o.l === undefined) continue;
+			(t[`${!!o.g}|${o.r}`] ||= {})[o.l] = o.bb;
+		}
+		return t;
+	},
+
+
+	/**
+	 * Blueprints of a booking without bp (wish of the user, 21.12.2026: rebuilt from the event history): final place from
+	 * the event (GBHistory.Place), blueprints of that place from the readings of the same place and kind. Exact only when
+	 * the next readings below and above the level give the same number (they never fall with the level; tested leaving
+	 * each level out: 383 right, 0 wrong), else null and the "≥" stays. Beyond the paid places 0. Never stored.
+	 */
+	BPRebuild: (o, d, table) => {
+		let r = typeof GBHistory !== 'undefined' ? GBHistory.Place(o, d) : (o.rf || 0);
+		if (!r || o.l === undefined) return null;
+		if (r > ProfitTracker.Paid(o)) return 0;
+		let m = table[`${!!o.g}|${r}`];
+		if (!m) return null;
+		let lo = null, hi = null;
+		for (let l of Object.keys(m).map(Number)) {
+			if (l <= o.l && (lo === null || l > lo)) lo = l;
+			if (l >= o.l && (hi === null || l < hi)) hi = l;
+		}
+		if (lo === null || hi === null || m[lo] !== m[hi]) return null;
+		let boost = typeof o.a === 'number' ? o.a : ProfitTracker.BoostAt(d, o.d || o.date || Date.now(), o.g);
+		return FH.Main.round(m[lo] * (1 + boost / 100));
 	},
 
 
@@ -433,6 +475,7 @@ let ProfitTracker = {
 		let ge = s.miss ? '≥' : '',
 			n = v => v ? ge + FriendsCompass.ShortNumber(v) : (ge ? '≥0' : ''),
 			tip = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Tip'), { b: FH.HTML.Format(s.b), g: FH.HTML.Format(s.g), pb: FH.HTML.Format(s.pb), pg: FH.HTML.Format(s.pg) })
+				+ (s.re ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Rebuilt'), { n: s.re }) : '')
 				+ (s.miss ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Miss'), { n: s.miss }) : '')),
 			gold = ProfitTracker.PrioKind() === 'g',
 			prio = n(gold ? s.pg : s.pb);

@@ -4,6 +4,8 @@
 
 Fork: Tab „Auswertung“ der Investitionen-Box, seit 19.12.2026 nur noch Grafen (Wunsch des Nutzers; Tabelle, Verlustliste, Aufteilung nach Größe/LG/Spieler und „Relativ“ sind entfernt). Leiste: Zeitraum · Arche (Summe/Tag/Woche seit 20.12.2026 entfernt, Wunsch des Nutzers: doppelt zum Zeitraum und fehlerhaft; `mode` ist immer `sum`, der Code für Tag/Woche bleibt ungenutzt). Der Filter Einsatzgröße (1–10 / > 10) ist seit 19.12.2026 entfernt (Wunsch des Nutzers), `size` ist immer −1 = alle; Code für Größen (`Sizes`, `OfSize`, `Layers`) bleibt, die Fächer teilen weiter nach `Bands`. Quelle: `bookings` der Tracking-Datenbank plus `ProfitTracker.done`. Auswahl im Speicher `InvestStats`; `InvestChart.Defaults.design` hochzählen, wenn eine alte Auswahl nicht mehr passt. Die Grenze 10 FP nie ändern, die Stände sind danach gespeichert.
 
+- **Nie leer** (21.12.2026, gemeldet: „Stats lässt sich manchmal nicht öffnen“): Schlägt das Laden in `Refresh` fehl, bleibt `Dirty` gesetzt und es wird nach 3 s erneut versucht; beim Sichtbarwerden wird auch gezeichnet, wenn `#invest-stats` leer ist.
+
 ## Grafen (`js/web/investchart/`)
 
 Fork: fünf Felder nebeneinander, jedes mit einer anderen Form (Gestaltung am 19.12.2026 vom Nutzer anhand des Bilds bestätigt; sein Wunsch: „immer der gleiche Graph“ war langweilig, sechs Felder zu viele). Chart.js aus `vendor/`, der Fächer ist eigenes SVG. Nie eine gemeinsame Achse für verschiedene Arten von Werten. Kennzahlen darüber sind Wert und Schalter zugleich, standardmäßig alle an.

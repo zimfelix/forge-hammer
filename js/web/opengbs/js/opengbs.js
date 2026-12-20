@@ -101,11 +101,12 @@ let OpenGBs = {
 	// height of one number in the sign (px), like font-size in opengbs.css
 	SignLine: 30,
 	// choice in the strip (wish of the user, 20.12.2026): per category a chip that cycles bright + ◆ (special GBs apart, blue)
-	// → bright (all in one yellow number) → dark (no numbers) → bright + ◆. plain = categories without ◆
+	// → only ◆ (only the blue number, 21.12.2026) → bright (all in one yellow number) → dark (no numbers) → bright + ◆.
+	// plain = categories without ◆, blue = categories with only the special GBs
 	SignCats: ['friend', 'group', 'snipe', 'unknown', 'stranger'],
 	SignLetters: { friend: 'F', group: 'B', snipe: 'S', unknown: '?', stranger: '–' },
 	SignSettings: () => {
-		let set = Object.assign({ off: [], plain: [] }, JSON.parse(FH.Storage.getItem('OpenGBsSign') || '{}'));
+		let set = Object.assign({ off: [], plain: [], blue: [] }, JSON.parse(FH.Storage.getItem('OpenGBsSign') || '{}'));
 		// before 20.12.2026 one ◆ for all
 		if (set.special === false) set.plain = OpenGBs.SignCats.slice();
 		delete set.special;
@@ -116,11 +117,12 @@ let OpenGBs = {
 		OpenGBs.Sign();
 	},
 	SignCycle: (c) => {
-		let { off, plain } = OpenGBs.SignSettings(),
+		let { off, plain, blue } = OpenGBs.SignSettings(),
 			without = a => a.filter(x => x !== c);
-		if (off.includes(c)) OpenGBs.SignSet({ off: without(off), plain: without(plain) });
+		if (off.includes(c)) OpenGBs.SignSet({ off: without(off), plain: without(plain), blue: without(blue) });
 		else if (plain.includes(c)) OpenGBs.SignSet({ off: off.concat(c), plain: without(plain) });
-		else OpenGBs.SignSet({ plain: plain.concat(c) });
+		else if (blue.includes(c)) OpenGBs.SignSet({ blue: without(blue), plain: plain.concat(c) });
+		else OpenGBs.SignSet({ blue: blue.concat(c) });
 	},
 	// category like the chips of the investments: compass category, without one '?', not in the compass (guild,
 	// neighbours, others) '–'
@@ -143,14 +145,14 @@ let OpenGBs = {
 			cat = OpenGBs.SignCat(pid),
 			free = set.off.includes(cat) ? [] : rows.filter(r => !r.maxed && !r.own),
 			special = !set.plain.includes(cat) ? free.filter(r => Investment.IsSpecialGB(r.gb, r.gbName)) : [],
-			normal = free.filter(r => !special.includes(r)),
+			normal = set.blue.includes(cat) && !set.plain.includes(cat) ? [] : free.filter(r => !special.includes(r)),
 			esc = FH.HTML.escapeHtml,
 			t = (key, vars) => FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.' + key), vars),
 			list = a => a.sort((x, y) => x.idx - y.idx).map(r => `${r.gbName} (${r.level})`).join('\n'),
 			// a 0 is not shown at all, the strip is as high as its numbers (wish of the user, 20.12.2026)
 			nums = (normal.length ? `<b class="sign-normal" title="${esc(t('SignNormal', { n: normal.length }) + '\n' + list(normal))}">${normal.length}</b>` : '')
 				+ (special.length ? `<b class="sign-special" title="${esc(t('SignSpecial', { n: special.length }) + '\n' + list(special))}">${special.length}</b>` : ''),
-			chips = OpenGBs.SignCats.map(c => `<span class="inv-cat inv-cat-${c}${set.off.includes(c) ? ' off' : ''}${c === cat ? ' current' : ''}" data-cat="${c}" title="${esc(t('SignCat'))}">${OpenGBs.SignLetters[c]}${set.off.includes(c) || set.plain.includes(c) ? '' : '<i class="gb-sign-special">◆</i>'}</span>`).join(''),
+			chips = OpenGBs.SignCats.map(c => `<span class="inv-cat inv-cat-${c}${set.off.includes(c) ? ' off' : ''}${set.blue.includes(c) && !set.plain.includes(c) && !set.off.includes(c) ? ' only-special' : ''}${c === cat ? ' current' : ''}" data-cat="${c}" title="${esc(t('SignCat'))}">${OpenGBs.SignLetters[c]}${set.off.includes(c) || set.plain.includes(c) ? '' : '<i class="gb-sign-special">◆</i>'}</span>`).join(''),
 			html = `<div class="gb-sign-nums">${nums}</div><span class="gb-sign-name">${esc(t('SignHead', { name: rows[0].name || '' }))}</span><span class="gb-sign-cats">${chips}</span>`,
 			count = (normal.length ? 1 : 0) + (special.length ? 1 : 0);
 		let $sign = $box.children('.gb-sign');

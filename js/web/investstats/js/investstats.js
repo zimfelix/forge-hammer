@@ -110,11 +110,20 @@ let InvestStats = {
 			return;
 		}
 		InvestStats.Dirty = false;
-		let id = ++InvestStats.RenderId,
-			d = ProfitTracker.Load() || ProfitTracker.Empty(),
+		let id = ++InvestStats.RenderId, d, all;
+		// a failed load must not leave the tab empty for good (21.12.2026: "Stats sometimes does not open"): draw again next time
+		try {
+			d = ProfitTracker.Load() || ProfitTracker.Empty();
 			all = await InvestStats.Bookings(d);
-		if (typeof FPSpent !== 'undefined') await FPSpent.Update(d, all);
-		await InvestChart.Load(d, all);
+			if (typeof FPSpent !== 'undefined') await FPSpent.Update(d, all);
+			await InvestChart.Load(d, all);
+		}
+		catch (e) {
+			console.warn('[InvestStats]', e);
+			InvestStats.Dirty = true;
+			setTimeout(InvestStats.Refresh, 3000);
+			return;
+		}
 		// a newer call has started meanwhile
 		if (id !== InvestStats.RenderId) return;
 
@@ -150,7 +159,7 @@ let InvestStats = {
 		let box = document.getElementById('Investment');
 		if (!box || box.dataset.statsLazy) return;
 		box.dataset.statsLazy = '1';
-		let check = () => { if (InvestStats.Dirty) InvestStats.Refresh(); };
+		let check = () => { if (InvestStats.Dirty || !$('#invest-stats').children().length) InvestStats.Refresh(); };
 		new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['class'] });
 		$(box).on('click.statslazy', '.investment-tabs > ul.horizontal > li.tab-stats', () => setTimeout(check, 0));
 	},

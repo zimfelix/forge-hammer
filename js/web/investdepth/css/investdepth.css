@@ -785,7 +785,7 @@
 	color: #ffb539;
 }
 
-/* value left, Ø per day of bronze | gold right above the line */
+/* value left, Ø per day of bronze over gold right above the line (stacked, wish of the user, 21.12.2026: more room for the value) */
 .idw .id-val .id-num {
 	min-width: 0;
 	overflow: hidden;
@@ -794,18 +794,18 @@
 
 .idw .id-rates {
 	display: flex;
+	flex-direction: column;
 	flex-shrink: 0;
-	align-items: center;
-	gap: 4px;
+	align-items: flex-end;
+	align-self: center;
 	margin-left: auto;
 	font-size: 9px;
 	font-weight: 400;
+	line-height: 1;
 }
 
 .idw .id-rates i {
-	width: 1px;
-	height: 9px;
-	background: rgba(226, 169, 59, 0.35);
+	display: none;
 }
 
 /* the small line never wraps */

@@ -597,3 +597,5 @@ Object.assign(Investment, {
 
 // event list in the town hall: finished GBs show up as news at once (the autofold module unfolds the box for it)
 FH.proxy.addHandler('OtherPlayerService', 'getEventsPaginated', (data) => Investment.SeeEvents(data.responseData?.events));
+// the same live while playing elsewhere (21.12.2026: finished GBs were missing when the box was unfolded without the town hall)
+FH.proxy.addWsHandler('OtherPlayerService', 'newEvent', (data) => { if (data.responseData?.type === 'great_building_contribution') Investment.SeeEvents([data.responseData]); });
