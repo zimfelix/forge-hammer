@@ -4,7 +4,7 @@ Nicht umgesetzt, erst auf Auftrag.
 
 Status je Idee (Sichtung mit dem Nutzer am 20.12.2026): **gewählt** = als Nächstes beauftragt (`requests-2026-12-20.md`, Block I), **später**, **verworfen**, **erledigt**.
 
-- **Arche 80 in unter 14 Tagen** (D3, 20.12.2026): Tempo-Anzeige mit Rest-FP bis Stufe 80, nötigen FP pro Tag und Ist-Tempo. **gewählt 20.12.2026**
+- **Arche 80 in unter 14 Tagen** (D3, 20.12.2026): Tempo-Anzeige mit Rest-FP bis Stufe 80, nötigen FP pro Tag und Ist-Tempo. **verworfen 20.12.2026** (umgesetzt in `2db510999`, wieder entfernt: Weiterentwicklung fürs eigene Spielen beendet)
 - **„Shipping ready“ erkunden** (D3, 20.12.2026): offene Live-Tests, Diagnose `fcprobe` entfernen, Hotkeys-Box (E5), neue Version. **später 20.12.2026** (ganz am Ende)
 
 - **Langfristige Ziele des Nutzers** (19.12.2026):

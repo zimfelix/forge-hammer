@@ -669,7 +669,7 @@ let GBLevels = {
 		h.push(chart(fxTitle('Effects', fx.base), fx.base.length ? fxChart(fx.base, 0) : `<div class="gbl-empty">${t(GBLevels.Bonuses?.gbs?.[g.id] ? 'NoEffectsLeft' : 'NoEffects')}</div>`));
 		h.push(chart(fxTitle('Gold', fx.gold), fx.gold.length ? fxChart(fx.gold, 100) : `<div class="gbl-empty">${t('NoGold')}</div>`));
 
-		return `<div class="gbl-open">${g.missing ? '' : GBLevels.GoalHtml(g)}<div class="gbl-panels">${h.join('')}</div></div>`;
+		return `<div class="gbl-open"><div class="gbl-panels">${h.join('')}</div></div>`;
 	},
 
 
@@ -683,97 +683,6 @@ let GBLevels = {
 			level: i + 1, cost: cost,
 			own: Math.max(cost - GreatBuildings.GetLevelRewards(gb, i).reduce((sum, r) => sum + FH.Main.round(r * GBLevels.SupportOf(gb, i + 1)), 0), 0)
 		}));
-	},
-
-
-	/**
-	 * Goal with a deadline per building (wish of the user, 20.12.2026: Arc 80 within 14 days). Saved as { level, from, until },
-	 * dates as YYYY-MM-DD, until counts as a whole day.
-	 */
-	GoalKey: 'GBLevelsGoals',
-	Editing: null,
-	Day: 86400000,
-	Goals: () => JSON.parse(FH.Storage.getItem(GBLevels.GoalKey) || '{}') || {},
-	SetGoal: (gb, goal) => {
-		let all = GBLevels.Goals();
-		if (goal) all[gb] = goal;
-		else delete all[gb];
-		FH.Storage.setItem(GBLevels.GoalKey, JSON.stringify(all));
-		GBLevels.Editing = null;
-		GBLevels.Refresh();
-	},
-	DateOf: (text, end) => {
-		let [y, m, d] = String(text || '').split('-').map(Number);
-		return y && m && d ? new Date(y, m - 1, d + (end ? 1 : 0)).getTime() : null;
-	},
-
-
-	/**
-	 * Way to the goal: FP left (all FP, patrons too: the level is done only with all of them), FP needed per day up to the
-	 * deadline, real pace from the recorded progress (last 3 days and since the start), the level that pace reaches by the
-	 * deadline, blueprints from the BP tab. Null without cost table or building.
-	 */
-	Pace: (g, goal) => {
-		let costs = GreatBuildings.Levels[g.id]?.FPCosts, entity = GBLevels.Entity(g.id);
-		if (!costs || !entity) return null;
-		let s = GBLevels.State(entity), now = Date.now(), day = GBLevels.Day,
-			to = Math.min(goal.level, costs.length),
-			from = GBLevels.DateOf(goal.from), until = GBLevels.DateOf(goal.until, true),
-			sum = n => costs.slice(0, n).reduce((a, c) => a + c, 0),
-			have = sum(s.level) + s.fp, total = sum(to), rest = Math.max(total - have, 0),
-			points = GBLevels.Times(g.id, g.levels),
-			// FP per day since a time; the first recorded point when there is none before it
-			since = time => {
-				let p = points.filter(p => p.t <= time).pop() || points[0], paid = p ? GBLevels.Paid(g.id, p) : null;
-				return !p || paid === null || now - p.t < day / 4 ? null : { rate: Math.max(have - paid, 0) / (now - p.t) * day, t: p.t };
-			},
-			recent = since(now - 3 * day), start = from ? since(from) : null,
-			left = until ? (until - now) / day : null,
-			reach = value => { let lvl = 0, acc = 0; while (lvl < costs.length && acc + costs[lvl] <= value) acc += costs[lvl++]; return lvl; },
-			bp = typeof InvestBP !== 'undefined' ? InvestBP.Goal(g.id, s.level, s.max, to) : null,
-			stock = typeof InvestDepth !== 'undefined' ? InvestDepth.Snaps[g.id]?.at(-1)?.c : undefined;
-		return {
-			to: to, level: s.level, rest: rest, done: s.level >= to,
-			own: GBLevels.Plan(g.id, to).filter(p => p.level > s.level && p.level <= to).reduce((n, p) => n + p.own, 0),
-			need: left > 0 ? rest / left : null, left: left, recent: recent, start: start,
-			dayNo: from ? Math.floor((now - from) / day) + 1 : null, days: from && until ? Math.round((until - from) / day) : null,
-			forecast: recent && left > 0 ? reach(have + recent.rate * left) : null,
-			bpNeed: bp ? bp.needC : null, bpHave: stock === undefined ? null : stock
-		};
-	},
-
-
-	/**
-	 * One line above the panels of an opened building: the goal, or a field to set it.
-	 */
-	GoalHtml: (g) => {
-		let t = GBLevels.T, num = GBLevels.Num, esc = FH.HTML.escapeHtml, goal = GBLevels.Goals()[g.id],
-			date = text => moment(GBLevels.DateOf(text)).format('DD.MM.');
-		if (GBLevels.Editing === g.id) {
-			let level = (g.entry?.NewLevel || 0), today = moment().format('YYYY-MM-DD'),
-				v = goal || { level: Math.ceil((level + 1) / 10) * 10, from: today, until: moment().add(13, 'days').format('YYYY-MM-DD') };
-			return `<div class="gbl-goal edit">🎯 ${t('Goal.Level')} <input type="number" min="1" data-k="level" value="${esc(v.level)}"> ${t('Goal.From')} <input type="date" data-k="from" value="${esc(v.from)}"> ${t('Goal.Until')} <input type="date" data-k="until" value="${esc(v.until)}" ${GBLevels.Title(t('Goal.UntilDesc'))}> <button class="btn btn-slim" data-goal-save>✓</button> <button class="btn btn-slim" data-goal-cancel>↩</button>${goal ? ` <button class="btn btn-slim" data-goal-del ${GBLevels.Title(t('Goal.Delete'))}>✕</button>` : ''}</div>`;
-		}
-		if (!goal) return `<div class="gbl-goal empty" data-goal>🎯 ${t('Goal.Set')}</div>`;
-		let p = GBLevels.Pace(g, goal);
-		if (!p) return `<div class="gbl-goal" data-goal>🎯 → ${esc(goal.level)} · ${t('Goal.NoData')}</div>`;
-		let head = `🎯 → <strong>${p.to}</strong> · ${date(goal.from)}–${date(goal.until)}${p.dayNo && p.days ? ` (${t('Goal.Day', { n: Math.min(Math.max(p.dayNo, 0), p.days), of: p.days })})` : ''}`;
-		if (p.done) return `<div class="gbl-goal" data-goal>${head} · <strong class="success">${t('Goal.Done')} ✓</strong></div>`;
-		let ok = p.recent && p.need !== null && p.recent.rate >= p.need,
-			tip = [t('Goal.Desc'),
-				`${t('Goal.Rest')}: ${num(p.rest)} FP (${t('PlanOwn')} ≈ ${num(p.own)} FP)`,
-				p.need !== null ? `${t('Goal.Need')}: ${num(p.need)} FP / ${t('Goal.PerDay')} · ${t('Goal.Left', { n: p.left.toLocaleString(FH.t('Local'), { maximumFractionDigits: 1 }) })}` : t('Goal.Over'),
-				p.recent ? `${t('Goal.Recent')}: ${num(p.recent.rate)} FP / ${t('Goal.PerDay')}` : '',
-				p.start ? `${t('Goal.SinceStart', { date: moment(p.start.t).format('DD.MM. HH:mm') })}: ${num(p.start.rate)} FP / ${t('Goal.PerDay')}` : '',
-				p.bpNeed !== null ? `${t('Goal.BP')}: ${p.bpHave === null ? '?' : num(p.bpHave)} / ${num(p.bpNeed)} (${t('Goal.BPDesc')})` : '',
-				t('Goal.Edit')].filter(Boolean).join('\n');
-		return `<div class="gbl-goal" data-goal ${GBLevels.Title(tip)}>${head}`
-			+ ` · ${t('Goal.Rest')} <strong>${num(p.rest)}</strong> FP`
-			+ (p.need !== null ? ` · ${t('Goal.Need')} <strong>${num(p.need)}</strong>/${t('Goal.Day1')}` : ` · <span class="danger">${t('Goal.Over')}</span>`)
-			+ ` · ${t('Goal.Recent3')} <strong class="${p.recent ? (ok ? 'success' : 'danger') : ''}">${p.recent ? num(p.recent.rate) : '–'}</strong>/${t('Goal.Day1')}`
-			+ (p.forecast !== null ? ` · ${t('Goal.Forecast')} <strong class="${p.forecast >= p.to ? 'success' : 'danger'}">${p.forecast}</strong>` : '')
-			+ (p.bpNeed ? ` · BP <span class="${p.bpHave !== null && p.bpHave >= p.bpNeed ? 'success' : 'gbl-goal-warn'}">${p.bpHave === null ? '?' : num(p.bpHave)} / ${num(p.bpNeed)}</span>` : '')
-			+ `</div>`;
 	},
 
 
@@ -1087,11 +996,6 @@ let GBLevels = {
 	 */
 	Toggle: (gb) => {
 		GBLevels.Open = GBLevels.Open === gb ? null : gb;
-		GBLevels.Editing = null;
-		if (GBLevels.Open && typeof InvestDepth !== 'undefined' && !Object.keys(InvestDepth.Snaps).length && !GBLevels.BPLoading) {
-			GBLevels.BPLoading = true;
-			InvestDepth.LoadBlueprints().then(() => GBLevels.Refresh()).catch(e => console.warn('[GBLevels]', e));
-		}
 		GBLevels.Refresh();
 		GBLevels.ScrollToOpen();
 	},
@@ -1146,28 +1050,6 @@ let GBLevels = {
 				GBLevels.Shown[gb] = !this.classList.contains('on');
 				GBLevels.Refresh();
 			})
-			.on('click.gbl', '[data-goal]', function () {
-				GBLevels.Editing = GBLevels.Open;
-				GBLevels.Refresh();
-				$('.gbl-goal.edit input').first().trigger('focus').trigger('select');
-			})
-			.on('keydown.gbl', '.gbl-goal.edit input', function (e) {
-				e.stopPropagation();
-				if (e.key === 'Enter') $('.gbl-goal.edit [data-goal-save]').trigger('click');
-				else if (e.key === 'Escape') $('.gbl-goal.edit [data-goal-cancel]').trigger('click');
-			})
-			.on('click.gbl', '[data-goal-save]', function () {
-				let v = {};
-				$(this).closest('.gbl-goal').find('input').each(function () { v[this.dataset.k] = this.value; });
-				v.level = parseInt(v.level, 10);
-				if (!(v.level > 0) || !GBLevels.DateOf(v.from) || !GBLevels.DateOf(v.until) || v.until < v.from) return;
-				GBLevels.SetGoal(GBLevels.Editing, v);
-			})
-			.on('click.gbl', '[data-goal-cancel]', () => {
-				GBLevels.Editing = null;
-				GBLevels.Refresh();
-			})
-			.on('click.gbl', '[data-goal-del]', () => GBLevels.SetGoal(GBLevels.Editing, null))
 			.on('click.gbl', '[data-goldfilter]', function () {
 				GBLevels.GoldOnly = !GBLevels.GoldOnly;
 				GBLevels.Refresh();
@@ -1212,7 +1094,7 @@ let GBLevels = {
 			changed = GBLevels.List || GBLevels.Check || !!GBLevels.Open || !!s.sort || !!s.gb || Object.keys(GBLevels.Shown).length > 0;
 		changed = changed || GBLevels.GoldOnly;
 		GBLevels.List = GBLevels.Check = GBLevels.GoldOnly = false;
-		GBLevels.Open = GBLevels.Editing = null;
+		GBLevels.Open = null;
 		GBLevels.Shown = {};
 		if (s.sort || s.gb) FH.Storage.setItem(GBLevels.StorageKey, JSON.stringify(Object.assign(s, { sort: '', gb: '' })));
 		return changed;
@@ -1242,7 +1124,6 @@ let GBLevels = {
 	Refresh: () => {
 		let body = document.getElementById('InvestmentBody');
 		if (!body || !$('#invest-mygbs').length) return;
-		if (GBLevels.Editing && $('.gbl-goal.edit input:focus').length) return;
 		let top = body.scrollTop, lists = ['.gbl-ranks', '.gbl-list'].map(x => [x, $(x).scrollTop() || 0]);
 		GBLevels.Show();
 		body.scrollTop = top;
