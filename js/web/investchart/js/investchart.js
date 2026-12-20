@@ -635,6 +635,8 @@ let InvestChart = {
 	 * box scrolls. In a narrow box they are below each other.
 	 */
 	Fit: () => {
+		// only with the tab open: offsetWidth below forces a layout of the whole box (21.12.2026, speed)
+		if (!$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-stats.active').length) return;
 		let body = $('#InvestmentBody')[0], box = $('#invest-chart')[0], $panels = $('#invest-chart').find('.is-panel > div, .is-fan > div');
 		if (!body || !box?.offsetWidth || !$panels.length) return;
 		let row = box.offsetWidth >= 600;

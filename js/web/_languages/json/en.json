@@ -1270,6 +1270,7 @@
   "Boxes.Investment.Overview.SettingsTopBar": "Top bar",
   "Boxes.Investment.Look.Changed": "New",
   "Boxes.Investment.Look.Desc": "Only GBs with new FP. Seen = opened in the game or ✓",
+  "Boxes.Investment.ShowAll": "Without a filter only the first 50 rows (faster). Click = show all until the town hall is closed. Search, filters and \"New\" always show every match",
   "Boxes.Investment.Look.Diff": "Since __date__: +__all__ FP, __own__ of them yours",
   "Boxes.Investment.Look.Seen": "Seen at __time__: +__all__ FP since __date__, __own__ of them yours",
   "Boxes.Investment.News.Title": "Finished GBs",

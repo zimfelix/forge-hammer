@@ -233,6 +233,8 @@ let InvestDepth = {
 	 * The tab takes the height that is left in the box, the curves are drawn after that.
 	 */
 	Fit: () => {
+		// only with one of its tabs open: ':visible' below forces a layout of the whole box (21.12.2026, speed)
+		if (!$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-bp.active, #InvestmentBody .investment-tabs > ul.horizontal > li.tab-goods.active').length) return;
 		let body = $('#InvestmentBody')[0];
 		$('#invest-bp, #invest-goods').filter(':visible').each(function () {
 			let $wrap = $(this).children('.idw');

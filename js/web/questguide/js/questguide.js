@@ -996,12 +996,21 @@ let QuestGuide = {
 	Buildings: (task) => {
 		QuestGuide.LoadEntities();
 		if (!task || !QuestGuide.BuildingNames) return [];
+		// the names are simplified once and every task answered once (21.12.2026, speed: 1.35 million calls of Plain
+		// in 5 minutes, each quest update compared every task with every building again)
+		let memo = QuestGuide.BuildingsMemo;
+		if (!memo || memo.names !== QuestGuide.BuildingNames) {
+			memo = QuestGuide.BuildingsMemo = { names: QuestGuide.BuildingNames, plain: QuestGuide.BuildingNames.map(name => [name, ' ' + QuestGuide.Plain(name) + ' ']), tasks: new Map() };
+		}
+		if (memo.tasks.has(task)) return memo.tasks.get(task).slice();
 		let plain = ' ' + QuestGuide.Plain(task) + ' ',
-			found = QuestGuide.BuildingNames.filter(name => plain.includes(' ' + QuestGuide.Plain(name) + ' '));
+			found = memo.plain.filter(([, p]) => plain.includes(p)).map(([name]) => name);
 		for (let [name, product] of QuestGuide.Products) {
 			if (plain.includes(' ' + (name.length > 6 ? name.slice(0, -2) : name))) found.push(product.building);
 		}
-		return [...new Set(found)].slice(0, 3);
+		let result = [...new Set(found)].slice(0, 3);
+		memo.tasks.set(task, result);
+		return result.slice();
 	},
 
 

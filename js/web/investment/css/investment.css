@@ -610,6 +610,16 @@
 	display: none;
 }
 
+/* only the first 50 rows without a filter (21.12.2026, speed): hidden rows cost no layout; set before the first paint */
+#InvestmentBody #InvestmentTable:not(.uncapped) tbody tr:nth-child(n+51) {
+	display: none;
+}
+
+#InvestmentBody #invest-filter-count.capped {
+	cursor: pointer;
+	text-decoration: underline dotted;
+}
+
 #InvestmentBody table tbody td.gbposition {
 	font-size: 0.85em;
 	opacity: 0.6;

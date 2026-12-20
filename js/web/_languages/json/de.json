@@ -1268,6 +1268,7 @@
   "Boxes.Investment.Overview.SettingsTopBar": "Obere Zeile",
   "Boxes.Investment.Look.Changed": "Neu",
   "Boxes.Investment.Look.Desc": "Nur LGs mit neuen FP. Gesehen = im Spiel geöffnet oder ✓",
+  "Boxes.Investment.ShowAll": "Ohne Filter nur die ersten 50 Zeilen (schneller). Klick = alle zeigen, bis das Rathaus geschlossen wird. Suche, Filter und „Neu“ zeigen immer alle Treffer",
   "Boxes.Investment.Look.Diff": "Seit __date__: +__all__ FP, davon du __own__",
   "Boxes.Investment.Look.Seen": "Gesehen um __time__: +__all__ FP seit __date__, davon du __own__",
   "Boxes.Investment.News.Title": "Abgeschlossene LGs",

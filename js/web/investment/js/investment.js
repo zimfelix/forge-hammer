@@ -216,6 +216,10 @@ let Investment = {
 
 		let b = [],
 			h = [];
+		// fork (21.12.2026, speed): same view and columns with the table present = only the rows that changed are replaced
+		// (PatchRows), no new skeleton, no new sort. The game sends the list again after every opened GB.
+		let colKey = ['showEntryDate', 'showInvestmentIncreaseDate', 'showRestFp', 'showMedals', 'showHiddenGb'].map(k => JSON.parse(FH.Storage.getItem('InvestmentSettings') || '{}')?.[k] ?? 0).join(),
+			patch = $('#InvestmentTable').length > 0 && Investment.ShownCols === colKey && Investment.ShownChanged === Investment.OnlyChanged;
 		// the game sends the list again after every opened GB: same view = same scroll position
 		let keepScroll = Investment.ShownChanged === Investment.OnlyChanged ? $('#InvestmentBody').scrollTop() || 0 : 0;
 		Investment.ShownChanged = Investment.OnlyChanged;
@@ -233,6 +237,8 @@ let Investment = {
 		let showDailyFp = (InvestmentSettings && InvestmentSettings.showDailyFp !== undefined) ? InvestmentSettings.showDailyFp : 1;
 		let showReturn = (InvestmentSettings && InvestmentSettings.showReturn !== undefined) ? InvestmentSettings.showReturn : 1;
 
+		// fork: skeleton (totals, filter bar, compass) only for a full build
+		if (!patch) {
 		// totals sit in the tab bar (right of the tabs) to save vertical space
 		let t = [];
 		t.push(`<div class="invest-totals">`);
@@ -271,6 +277,7 @@ let Investment = {
 			Investment.CalcFPs();
 			Investment.BindFilterBar();
 		});
+		}
 
 		// Table for history
 
@@ -314,6 +321,7 @@ let Investment = {
 		
 		
 		h.push('</tr></thead><tbody class="invest-group">');
+		let rowsFrom = h.length;
 
 		let CurrentGB = await IndexDB.db.investhistory.reverse().toArray();
 
@@ -407,6 +415,14 @@ let Investment = {
 			h.push('</tr>');
 		}
 
+		// fork: only the rows that changed (see patch above)
+		if (patch && $('#InvestmentTable').length) {
+			Investment.PatchRows(h.slice(rowsFrom).join(''));
+			return;
+		}
+		Investment.ShownCols = colKey;
+		Investment.RowSig = Investment.RowSigs(h.slice(rowsFrom).join(''));
+
 		h.push('</tbody></table>');
 
 		// fork: no date line under the table (wish of the user, 20.12.2026: not needed, room for rows)
@@ -441,16 +457,37 @@ let Investment = {
 				Investment.ToggleMarkEditor($(this).closest('tr'));
 			});
 
+			$('#InvestmentTable th.check-col').on('click', Investment.SeeAll);
+			Investment.BindRows($('#InvestmentTable tbody tr'));
+
+			$('.invest-tooltip').not('.invest-totals .invest-tooltip').not('#InvestmentTable tbody .invest-tooltip').tooltip({
+				html: true,
+				container: '#history-wrapper'
+			});
+			// fork: the figures in the tab bar lie outside of #history-wrapper, their tooltip was cut off there and never showed
+			// (wish of the user, 20.12.2026: a short hint on hover)
+			$('.invest-totals .invest-tooltip').tooltip({
+				html: true,
+				container: 'body'
+			});
+
+		});
+	},
+
+
+	/**
+	 * Handlers of table rows, also for single rows replaced later (fork, PatchRows).
+	 */
+	BindRows: ($rows) => {
 			// on the box itself, so the row (detail view) does not react to the tick
-			$('#InvestmentTable .invest-check').on('click', function (e) {
+			$rows.find('.invest-check').on('click', function (e) {
 				e.stopPropagation();
 				let $row = $(this).closest('tr');
 				if (Number($row.attr('data-grown')) > 0) Investment.SeeOne($row.attr('data-key'));
 			});
-			$('#InvestmentTable th.check-col').on('click', Investment.SeeAll);
 
 			// Cmd / Ctrl + click: note of this GB and the player in the friends compass, also on the link of the player
-			$('#InvestmentTable tbody tr').on('click', function (e) {
+			$rows.on('click', function (e) {
 				if (!e.metaKey && !e.ctrlKey) return;
 				e.preventDefault();
 				let $row = $(this);
@@ -460,7 +497,7 @@ let Investment = {
 				FriendsCompass.ShowPlayer(Number($row.attr('data-player'))).then(() => $row.next('tr.markview').find('.mark-note').trigger('focus'));
 			});
 
-			$("#history-wrapper .hideicon").on('click',function(e){
+			$rows.find('.hideicon').on('click',function(e){
 
 				e.stopPropagation();
 
@@ -481,18 +518,10 @@ let Investment = {
 				Investment.CalcFPs();
 			});
 
-			$('.invest-tooltip').not('.invest-totals .invest-tooltip').tooltip({
+			$rows.find('.invest-tooltip').tooltip({
 				html: true,
 				container: '#history-wrapper'
 			});
-			// fork: the figures in the tab bar lie outside of #history-wrapper, their tooltip was cut off there and never showed
-			// (wish of the user, 20.12.2026: a short hint on hover)
-			$('.invest-totals .invest-tooltip').tooltip({
-				html: true,
-				container: 'body'
-			});
-
-		});
 	},
 
 

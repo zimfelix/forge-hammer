@@ -432,6 +432,8 @@ Object.assign(Investment, {
 	 */
 	JumpTo: ($row) => {
 		if (!$row.length) return;
+		// a row behind the first 50 (speed cap): show all, else it cannot be reached
+		if (!$('#InvestmentTable').hasClass('uncapped')) Investment.UnCap();
 		$row.removeClass('filtered-out hide');
 		$row[0].scrollIntoView({ block: 'center' });
 		$row.addClass('compass-flash');
@@ -549,7 +551,9 @@ Object.assign(Investment, {
 			if (progress.grown !== num('grown') || progress.seen !== num('seen')) {
 				$row.attr({ 'data-grown': progress.grown, 'data-seen': progress.seen }).children('td.progress').html(progress.html);
 			}
-			$row.children('td.gbposition').replaceWith(Investment.BuildPositionCell(positions[key]));
+			// only a moved row: replacing every cell made the browser lay out all rows (21.12.2026, speed)
+			let $pos = $row.children('td.gbposition');
+			if ($pos.attr('data-number') !== String(positions[key] ?? 9999)) $pos.replaceWith(Investment.BuildPositionCell(positions[key]));
 		});
 
 		$('#invest-look').toggleClass('has-new', count > 0).text(`${FH.t('Boxes.Investment.Look.Changed')} ${count}`);

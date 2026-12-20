@@ -12,6 +12,7 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
 - Änderungen klein und nah am bestehenden Code halten, damit Upstream-Updates mergebar bleiben. Keine Umformatierung fremden Codes, keine neuen Dependencies ohne Rückfrage.
 - Neue sichtbare Texte über `FH.t(...)` und die Sprachdateien unter `js/web/_languages/json/` (mindestens `de` und `en`).
 - **Prozente sind immer Zuwachs:** Gewinn / Einsatz mit Vorzeichen, +20 % = 1,2x zurück, +100 % = 2x. Gewinn und Einsatz müssen dieselben LGs zählen. Ausgenommen sind Anteile (Eigenanteil, Fortschritt) und die Förderfaktoren des LG-Rechners (1,9 = 190 %, Upstream und Spielkonvention).
+- **Geschwindigkeit: Erfassen immer, Anzeigen nur bei Bedarf** (Entscheidung des Nutzers, 21.12.2026). Server-Antworten werden sofort und vollständig gespeichert. Boxen, Tabs und Grafen werden nur neu gebaut, wenn sie sichtbar werden (öffnen, aufklappen, Tab wechseln); sonst wird nur „veraltet“ gemerkt. Im Rathaus aktualisieren sich live nur die Zeilen in „Neu“ und „Finished GBs“; übrige Zeilen bekommen neue Werte ohne neue Sortierung. Zeitgeber laufen nur bei sichtbarer Box. Lange Listen ohne Filter sind begrenzt. Messwerte und Umsetzung: `dev/docs/investment.md` („Geschwindigkeit“).
 - **Nur anzeigen und auswerten, nichts im Spiel automatisieren:** Keine Features, die Spielaktionen auslösen (Klicks, FP einzahlen, Requests senden). Das hält die Extension innerhalb der Regeln von InnoGames.
 - **Datenquellen:** Nur Daten verwenden, die beim normalen Spielen ohnehin ankommen (passiv mitgelesene Server-Antworten), niemals eigene Server-Anfragen. Fokus sind die **eigenen Investments** des Nutzers. Fehlende Daten werden nicht abgefragt, sondern als gemerkter Wert **mit Datum** angezeigt oder vom Nutzer manuell erfasst (Markierung, Notiz). „Sicher“ nur anzeigen, wo es mathematisch feststeht.
   - **Ausnahme ForgeDB-Startimport** (Entscheidung des Nutzers, 20.12.2026): Der Agent darf die Punkteverläufe der Freunde **einmalig** per Sitegeist (Brave) von ForgeDB lesen und als **datierten Startwert** importieren. Danach nur passives Live-Tracking. Die Extension selbst fragt nie extern ab; nur im Fork, nie Upstream.
@@ -88,7 +89,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 **Plan Freundesliste für Upstream** (18.12.2026):
 
-1. Vor dem Issue weiter im Spiel testen (siehe „Offene Tests“), dann Diagnose entfernen.
+1. Vor dem Issue weiter im Spiel testen (siehe „Offene Tests“). Diagnose `fcprobe` am 21.12.2026 beendet und entfernt.
 2. Rückmeldung zu `pr/investment-overview` und `pr/box-edge-resize` abwarten.
 3. Neues Issue mit Screenshots: Interesse an einer Freundesliste?
 4. Erst nach Zusage `pr/friends-list` auf `upstream/main` anlegen, abgespeckt. Vorschlag: **hinein** Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen; **nicht hinein** Kategorie Snipe und Snipe-Vorschlag, Verknüpfung mit Investitionen, Backup, Hotkeys, Box-Layout, Aktivitäts-Schätzung.
@@ -97,7 +98,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 - **Ablehnung durch andere** (nur abwarten, blockiert nichts): Spieler verschwindet aus den offenen Anfragen (⧗ −1, → gleich), im Verlauf steht „Anfrage abgelehnt oder zurückgezogen“. Läuft über `LiveAnswer` wie die Annahme (`friend_revoked`). Fehler nur, wenn das Spiel die Ablehnung meldet und der Spieler im Kompass offen bleibt.
 
-**Diagnose:** `js/web/fcprobe/` und der Eintrag `fcprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen erst, wenn der Nutzer die Diagnose für abgeschlossen erklärt.
+**Diagnose:** `js/web/perfprobe/` (Messung der Bremsen, `copy(FHPerf())` in der Konsole) und der Eintrag `perfprobe` in `js/internal.json` liegen nur lokal, **nie committen**; löschen erst, wenn der Nutzer die Messung für abgeschlossen erklärt.
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 

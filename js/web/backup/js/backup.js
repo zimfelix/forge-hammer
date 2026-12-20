@@ -111,12 +111,27 @@ let Backup = {
 	Damaged: () => {
 		if (!Backup.Mirrored) return [];
 		return Backup.Guards
-			.map(g => ({ guard: g, now: g.count(FH.Storage.getItem(g.key)), good: g.count(Backup.Mirrored.data[g.key]) }))
+			.map(g => ({ guard: g, now: Backup.Count(g, FH.Storage.getItem(g.key)), good: Backup.Count(g, Backup.Mirrored.data[g.key]) }))
 			.filter(d => d.good >= 5 && d.now < d.good / 2);
 	},
 
 
 	IsDamaged: () => Backup.Damaged().length > 0,
+
+
+	/**
+	 * Count of a guard, parsed only when the text changed (21.12.2026, speed: up to 240 KB parsed several times a minute).
+	 */
+	Counted: {},
+	Count: (guard, json) => {
+		let c = Backup.Counted[guard.key] ||= {};
+		if (c.now && c.now.json === json) return c.now.n;
+		if (c.good && c.good.json === json) return c.good.n;
+		let n = guard.count(json);
+		c.good = c.now;
+		c.now = { json: json, n: n };
+		return n;
+	},
 
 
 	/**

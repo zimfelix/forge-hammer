@@ -265,8 +265,10 @@ Object.assign(Investment, {
 			let on = Investment.ShowCompass = !Investment.ShowCompass;
 			$('#invest-compass-toggle').toggleClass('btn-active', on);
 			$('#invest-compass').toggleClass('hide', !on);
+			if (on) Investment.RenderCompass();
 		});
 
+		$('#invest-filter-count').on('click', () => Investment.UnCap());
 		$('#invest-filter-reset').on('click', () => {
 			Investment.ResetFilter();
 			Investment.ApplyFilter();
@@ -284,6 +286,7 @@ Object.assign(Investment, {
 		FH.Storage.removeItem('InvestmentFilter');
 		FH.Storage.removeItem('InvestmentSort');
 		Investment.OnlyChanged = false;
+		Investment.ShowAll = false;
 		// a new visit: the next list decides again whether "New" starts on and shows the contributions (ShowLook)
 		if (fresh) Investment.LookPending = Investment.JumpPending = true;
 		$('#invest-look').removeClass('btn-active');
@@ -322,7 +325,51 @@ Object.assign(Investment, {
 		$('#invest-filter-mark').toggleClass('btn-active', f.mark !== 'all');
 		$('#invest-filter-reset').toggleClass('hide', !(range || text !== '' || f.status !== 'all' || f.mark !== 'all' || Investment.OnlyChanged));
 
-		$('#invest-filter-count').text(`${$rows.not('.filtered-out').length} / ${$rows.length}`);
+		// without a filter only the first rows are shown (CSS), all of them on request until the town hall is closed
+		let filtered = range || text !== '' || f.status !== 'all' || f.mark !== 'all' || Investment.OnlyChanged,
+			shown = $rows.not('.filtered-out').length,
+			capped = !filtered && !Investment.ShowAll && shown > Investment.Cap;
+		$('#InvestmentTable').toggleClass('uncapped', !capped);
+		// a new filter gives the order without a sorted column again: with a filter the state first (NeutralCmp)
+		let sig = JSON.stringify([f, Investment.OnlyChanged]);
+		if (Investment.FilterSig !== null && sig !== Investment.FilterSig && !Investment.OnlyChanged && !Investment.GetSortChain().length) Investment.SortBy($('#InvestmentTable tr.sorter-header th').first());
+		Investment.FilterSig = sig;
+		$('#invest-filter-count').toggleClass('capped', capped)
+			.text(capped ? `${Investment.Cap} / ${$rows.length} ▾` : `${shown} / ${$rows.length}`)
+			.attr('title', capped ? FH.t('Boxes.Investment.ShowAll') : '');
+	},
+
+
+	FilterSig: null,
+
+
+	/**
+	 * Order without a sorted column: the ones marked by hand on top, not the special buildings (blue, 19.12.2026, wish
+	 * of the user), then the order of the list. With a filter or search the state comes first (wish of the user,
+	 * 21.12.2026): unsafe, then safe (green), then out (grey).
+	 */
+	IsFiltered: () => {
+		let f = Investment.GetFilter();
+		return f.text.trim() !== '' || f.status !== 'all' || f.mark !== 'all' || f.fpMin !== '' || f.fpMax !== '';
+	},
+
+
+	// filtered: Investment.IsFiltered(), read once per sort (the filter is parsed from the storage)
+	NeutralCmp: (a, b, filtered) => {
+		let state = el => filtered ? ({ safe: 1, out: 2 })[el.dataset.status] || 0 : 0,
+			byHand = el => Investment.MarkColors.includes(el.dataset.mark) ? 1 : 0,
+			order = el => Number(el.id.replace('invhist', ''));
+		return state(a) - state(b) || byHand(b) - byHand(a) || order(a) - order(b);
+	},
+
+
+	// rows shown without a filter (21.12.2026, speed: 960 rows cost 250–350 ms layout on every new list)
+	Cap: 50,
+	ShowAll: false,
+	UnCap: () => {
+		if (Investment.ShowAll) return;
+		Investment.ShowAll = true;
+		Investment.ApplyFilter();
 	},
 
 
@@ -331,6 +378,8 @@ Object.assign(Investment, {
 	 * Display only: helps to find the rows in the game window, nothing touches the game.
 	 */
 	RenderCompass: () => {
+		// only while it is shown: it walks every row of the table (21.12.2026, speed), drawn when switched on
+		if (!Investment.ShowCompass) return;
 		let total = Object.keys(JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}')).length;
 		let slots = {};
 		$('#InvestmentTable tbody tr[data-status]').each(function () {
@@ -471,6 +520,7 @@ Object.assign(Investment, {
 		if (dir) $th.addClass(dir);
 
 		$tbody.children('tr.markview').remove();
+		let filtered = !dir && Investment.IsFiltered();
 		// equal values keep the order they had (stable), so an earlier sort stays below this one
 		let rows = $tbody.children('tr').toArray().map((el, i) => {
 			let td = el.children[column];
@@ -478,9 +528,7 @@ Object.assign(Investment, {
 				value: isNumber ? Number(td.dataset.number) || 0 : td.dataset.text || '' };
 		});
 		rows.sort((a, b) => {
-			// order of the list: the ones marked by hand on top, not the special buildings (blue, 19.12.2026, wish of the user)
-			let byHand = el => Investment.MarkColors.includes(el.dataset.mark) ? 1 : 0;
-			if (!dir) return byHand(b.el) - byHand(a.el) || a.order - b.order;
+			if (!dir) return Investment.NeutralCmp(a.el, b.el, filtered);
 			// profit: only a safe one can be counted on, so those come first in both directions
 			if (a.profit && a.safe !== b.safe) return a.safe ? -1 : 1;
 			return sign * (isNumber ? a.value - b.value : a.value.localeCompare(b.value)) || a.now - b.now;
@@ -720,3 +768,143 @@ FH.proxy.addHandler('StartupService', 'getData', async () => {
 		await (await IndexDB.getDB()).investhistory.filter(g => !!g.ishidden).modify({ ishidden: 0 });
 	} catch (e) { console.warn('Investment: unhide', e); }
 });
+
+
+/**
+ * Speed (21.12.2026, rule "collect always, show on demand"): the table is built only while it can be seen, a second
+ * request while one runs becomes one more run, and a list in the same view only replaces the rows that changed.
+ */
+Object.assign(Investment, {
+	// table out of date: drawn as soon as it can be seen again
+	Dirty: false,
+	ShowRun: null,
+	ShowAgain: false,
+	// key → row html without its id, of the rows on the screen
+	RowSig: new Map(),
+
+
+	/**
+	 * Folded box, or another tab while no new visit wants to jump to the contributions (ShowLook).
+	 */
+	Hidden: () => {
+		let $box = $('#Investment');
+		if (!$box.length) return false;
+		if ($box.hasClass('closed')) return true;
+		return !Investment.JumpPending && !$box.find('.investment-tabs > ul.horizontal > li.tab-contributions').hasClass('active');
+	},
+
+
+	/**
+	 * Draws an out-of-date table when the box is unfolded or the tab "Contributions" is opened.
+	 */
+	WatchFold: () => {
+		let box = document.getElementById('Investment');
+		if (!box || box.dataset.lazy) return;
+		box.dataset.lazy = '1';
+		let check = () => { if (Investment.Dirty && !Investment.Hidden()) Investment.Show(); };
+		new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['class'] });
+		$(box).on('_before.investlazy', '.investment-tabs > ul.horizontal > li.tab-contributions', () => setTimeout(check, 0));
+	},
+
+
+	RowSigs: (html) => new Map(Investment.SplitRows(html).map(r => [r.key, r.norm])),
+
+
+	SplitRows: (html) => html.split(/(?=<tr id="invhist)/).filter(s => s.startsWith('<tr id="invhist')).map(s => ({
+		html: s,
+		id: s.match(/^<tr id="([^"]+)"/)[1],
+		key: (s.match(/ data-key="([^"]*)"/) || [])[1],
+		norm: s.replace(/^<tr id="[^"]+"/, '<tr')
+	})),
+
+
+	/**
+	 * Same view: rows that did not change stay as they are (only their number in the list is set), changed ones are
+	 * replaced in place, new ones go behind the row before them in the list, gone ones are removed. No new sort:
+	 * "New" keeps its groups (GroupNew in ShowLook), everything else stays where it is until the next full build.
+	 */
+	PlaceRow: (tbody, el) => {
+		let filtered = Investment.IsFiltered();
+		for (let r of tbody.querySelectorAll(':scope > tr[data-key]')) {
+			if (r === el) continue;
+			if (Investment.NeutralCmp(el, r, filtered) < 0) {
+				if (r.previousElementSibling !== el) r.before(el);
+				return;
+			}
+		}
+		if (tbody.lastElementChild !== el) tbody.append(el);
+	},
+
+
+	PatchRows: (html) => {
+		let tbody = document.querySelector('#InvestmentTable tbody');
+		if (!tbody) return;
+		let rows = Investment.SplitRows(html),
+			old = new Map(),
+			seen = new Set(),
+			added = [],
+			prev = null;
+		for (let el of tbody.querySelectorAll(':scope > tr[data-key]')) old.set(el.dataset.key, el);
+		for (let r of rows) {
+			let el = old.get(r.key);
+			if (el && Investment.RowSig.get(r.key) === r.norm) {
+				if (el.id !== r.id) el.id = r.id;
+			}
+			else {
+				let tpl = document.createElement('template');
+				tpl.innerHTML = `<table><tbody>${r.html}</tbody></table>`;
+				let fresh = tpl.content.querySelector('tr');
+				if (!fresh) continue;
+				if (el) el.replaceWith(fresh);
+				else if (prev) prev.after(fresh);
+				else tbody.prepend(fresh);
+				added.push(fresh);
+				el = fresh;
+			}
+			seen.add(r.key);
+			prev = el;
+		}
+		for (let [key, el] of old) if (!seen.has(key)) el.remove();
+		Investment.RowSig = new Map(rows.map(r => [r.key, r.norm]));
+		if (added.length) Investment.BindRows($(added));
+		// changed rows to their place, the others stay (wish of the user, 21.12.2026: a row paid into moves up). "New" places
+		// its rows itself (GroupNew in ShowLook); with a sorted column the sort is played again, only the visible rows cost.
+		if (added.length && !Investment.OnlyChanged) {
+			if (Investment.GetSortChain().length) Investment.PlaySort($('#InvestmentTable tr.sorter-header th'), Investment.GetSortChain());
+			else for (let el of added) Investment.PlaceRow(tbody, el);
+		}
+		Investment.ShowLook();
+		Investment.ApplyFilter();
+		Investment.RenderCompass();
+		Investment.CalcFPs();
+	}
+});
+
+
+(() => {
+	const show = Investment.Show;
+	Investment.Show = () => {
+		Investment.WatchFold();
+		if (Investment.Hidden()) {
+			Investment.Dirty = true;
+			// the totals sit in the tab bar, seen on every tab
+			if ($('#InvestmentBody .invest-totals').length) Investment.CalcFPs();
+			return Promise.resolve();
+		}
+		if (Investment.ShowRun) {
+			Investment.ShowAgain = true;
+			return Investment.ShowRun;
+		}
+		Investment.Dirty = false;
+		Investment.ShowRun = (async () => {
+			try { await show(); }
+			catch (e) { console.error(e); }
+			finally { Investment.ShowRun = null; }
+			if (Investment.ShowAgain) {
+				Investment.ShowAgain = false;
+				await Investment.Show();
+			}
+		})();
+		return Investment.ShowRun;
+	};
+})();
