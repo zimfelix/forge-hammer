@@ -434,8 +434,30 @@
 
 #FriendsCompassBody .fc-table th.fc-bp:not(.fc-bp-g):not(.fc-bp-prio) { color: #d08a4a; }
 #FriendsCompassBody .fc-table .fc-bp-g { color: #f0c040; }
-#FriendsCompassBody .fc-table .fc-bp-prio small { color: #6ea0eb; opacity: 0.9; }
-#FriendsCompassBody .fc-table .fc-bp-prio .fc-bp-g { color: #f0c040; }
+#FriendsCompassBody .fc-table th.fc-bp-prio { color: #1e90ff; }
+#FriendsCompassBody .fc-table td.fc-bp-prio:not(.fc-bp-g) small { color: #d08a4a; opacity: 0.9; }
+
+/* ◆ choice and bronze/gold switch next to the search (21.12.2026) */
+#FriendsCompassBody .fc-bp-switch {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: 4px;
+	flex-shrink: 0;
+}
+
+#FriendsCompassBody .fc-bp-kind {
+	padding: 0 3px;
+	border-radius: 3px;
+	font-size: 10px;
+	font-weight: bold;
+	line-height: 14px;
+	color: #111;
+	cursor: pointer;
+}
+
+#FriendsCompassBody .fc-bp-kind-b { background: #d08a4a; }
+#FriendsCompassBody .fc-bp-kind-g { background: #f0c040; }
 
 #FriendsCompassBody .fc-bp-special {
 	color: #1e90ff;

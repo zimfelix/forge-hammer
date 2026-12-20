@@ -354,6 +354,9 @@ let ProfitTracker = {
 	// blueprints per player from the booked investments (wish of the user, 21.12.2026): { id: { b, g, pb, pg, miss } },
 	// b/g = bronze/gold, pb/pg = of the special GBs (◆, Investment.GetSpecial), miss = bookings without a number (≥)
 	BP: null,
+	// the ◆ column shows bronze or gold of the special GBs, switched next to the search of the compass (21.12.2026)
+	PrioKind: () => FH.Storage.getItem('CompassPrioBP') === 'g' ? 'g' : 'b',
+	SetPrioKind: (k) => FH.Storage.setItem('CompassPrioBP', k),
 	LoadDone: async () => {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return;
 		let d = ProfitTracker.Load() || ProfitTracker.Empty(), all = {}, out = {};
@@ -413,7 +416,8 @@ let ProfitTracker = {
 			k = n => !Math.round(n) ? '0' : Math.abs(n) >= 1000 ? (n > 0 ? '+' : '') + FriendsCompass.ShortNumber(n) : signed(Math.round(n)),
 			cell = (text, cls = 'text-right') => `<td class="${cls} fc-profit" title="${title}"><small>${text}</small></td>`;
 		let stake = ProfitTracker.Stake(s);
-		return cell(stake ? FriendsCompass.ShortNumber(stake) : '0')
+		// shortest: whole K (wish of the user, 21.12.2026), the exact value in the tooltip
+		return cell(!stake ? '0' : stake >= 1000 ? Math.round(stake / 1000) + 'K' : String(stake))
 			+ cell(percent === null ? '' : (s.fp ? '' : '⧗') + k(percent))
 			+ cell(s.n ? k(s.profit) : '', 'text-right fc-gain');
 	},
@@ -430,9 +434,10 @@ let ProfitTracker = {
 			n = v => v ? ge + FriendsCompass.ShortNumber(v) : (ge ? '≥0' : ''),
 			tip = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Tip'), { b: FH.HTML.Format(s.b), g: FH.HTML.Format(s.g), pb: FH.HTML.Format(s.pb), pg: FH.HTML.Format(s.pg) })
 				+ (s.miss ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Miss'), { n: s.miss }) : '')),
-			prio = s.pb || s.pg ? `${s.pb ? n(s.pb) : ''}${s.pg ? `<span class="fc-bp-g">${s.pb ? '·' : ''}${n(s.pg)}</span>` : ''}` : '';
+			gold = ProfitTracker.PrioKind() === 'g',
+			prio = n(gold ? s.pg : s.pb);
 		return `<td class="fc-bp" title="${tip}"><small>${n(s.b)}</small></td>`
 			+ `<td class="fc-bp fc-bp-g" title="${tip}"><small>${n(s.g)}</small></td>`
-			+ `<td class="fc-bp fc-bp-prio" title="${tip}"><small>${prio}</small></td>`;
+			+ `<td class="fc-bp fc-bp-prio${gold ? ' fc-bp-g' : ''}" title="${tip}"><small>${prio}</small></td>`;
 	}
 };
