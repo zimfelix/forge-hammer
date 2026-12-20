@@ -22,7 +22,7 @@ let GBLevels = {
 	// differences up to this are rounding, the gifts seen so far start far above (18.12.2026: up to 2, then from 36)
 	Tolerance: 3,
 	// levels shown after the running one in the chart of the planned cost
-	Ahead: 100,
+	Ahead: 150,
 	// lines of the forecast, own colours so it is not mixed up with the recorded cost
 	PlanColors: { cost: '#d8cfc4', own: '#b3a4ff' },
 	StorageKey: 'GBLevels',
@@ -268,7 +268,7 @@ let GBLevels = {
 	// 20.12.2026): main in colour with its shade, side ones white / grey without
 	FxSide: /^(Gildengüter|Forge-Punkte|Münz-Produktion|Vorrats-?[Pp]roduktion|Güter-Produktion|Medaillen-Produktion|Bevölkerung|Zufriedenheit)$/,
 	// only the main line is drawn, orange (blue is "you" in the other panels); side ones only in box and tooltip (20.12.2026)
-	FxColors: { main: '#e76624', main2: '#f0a46e', side: ['#e8e2da', '#9a948d'] },
+	FxColors: { main: '#e76624', gold: '#ffc83c', side: ['#e8e2da', '#9a948d'] },
 	LoadBonuses: async () => {
 		if (GBLevels.Bonuses) return;
 		GBLevels.Bonuses = await fetch(FH.extUrl + 'js/web/gblevels/data/gb-bonuses.json').then(r => r.ok ? r.json() : { gbs: {} }).catch(() => ({ gbs: {} }));
@@ -276,17 +276,20 @@ let GBLevels = {
 
 
 	/**
-	 * Effects from the built level to 100 levels later (as far as the data goes): [{ label, unit, color, points }].
+	 * Effects of all levels the data has (wish of the user, 20.12.2026): { base, gold }, each [{ label, unit, color, draw, points }].
+	 * Only the first line of each is drawn (own Y axis), the others are in the tooltip. Gold = columns with values only after
+	 * level 100, never the main ability (Zeus would turn to "Militär-Boost").
 	 */
-	Effects: (gb, level) => {
-		let list = (GBLevels.Bonuses?.gbs?.[gb]?.bonuses || []).slice(0, 3),
+	Effects: (gb) => {
+		let all = GBLevels.Bonuses?.gbs?.[gb]?.bonuses || [],
+			isGold = b => b.values.length > 100 && b.values.slice(0, 100).every(v => v === null),
+			list = all.filter(b => !isGold(b)).slice(0, 3), gold = all.filter(isGold).slice(0, 3),
 			// only general effects: the first one; two columns of the main ability (e.g. chance and amount) are both main
-			label = list[Math.max(list.findIndex(b => !GBLevels.FxSide.test(b.label)), 0)]?.label, side = 0, mains = 0;
+			label = list[Math.max(list.findIndex(b => !GBLevels.FxSide.test(b.label)), 0)]?.label,
+			points = b => b.values.map((v, n) => ({ x: n + 1, y: v })).filter(p => p.y !== null),
+			make = (bs, first) => bs.map((b, i) => ({ label: b.label, unit: b.unit, draw: i === 0, color: i === 0 ? first : GBLevels.FxColors.side[i - 1] || GBLevels.FxColors.side[1], points: points(b) })).filter(e => e.points.length);
 		// main first
-		return list.map(b => ({ b: b, main: b.label === label })).sort((a, c) => c.main - a.main).map(({ b, main }) => ({
-			label: b.label, unit: b.unit, main: main, color: main ? (mains++ ? GBLevels.FxColors.main2 : GBLevels.FxColors.main) : GBLevels.FxColors.side[side++] || GBLevels.FxColors.side[1],
-			points: b.values.map((v, n) => ({ x: n + 1, y: v })).filter(p => p.y !== null && p.x >= Math.max(level, 1) && p.x <= level + 100)
-		})).filter(e => e.points.length);
+		return { base: make(list.filter(b => b.label === label).concat(list.filter(b => b.label !== label)), GBLevels.FxColors.main), gold: make(gold, GBLevels.FxColors.gold) };
 	},
 
 
@@ -614,33 +617,23 @@ let GBLevels = {
 
 
 	/**
-	 * Content of an opened building: planned and recorded cost per level, level over time.
+	 * Content of an opened building: planned cost, effects, gold effects, three panels that share the width (recorded cost
+	 * per level and level over time are gone, wish of the user, 20.12.2026).
 	 */
 	DetailHtml: (g) => {
 		let t = GBLevels.T, num = GBLevels.Num,
 			level = FH.t('Boxes.GreatBuildings.Level'),
-			// recorded part of the levels, all of them as long as no finished one is recorded
-			known = g.levels.some(v => v.row && v.state !== 'run') ? g.levels.filter(v => v.row) : [],
-			from = known.length ? known[0].level : 1,
-			to = known.length ? known[known.length - 1].level : g.levels.length,
-			shown = g.levels.filter(v => v.level >= from && v.level <= to),
-			finished = shown.filter(v => v.row && v.state !== 'run'),
-			// one level alone stands in the middle
-			x = from === to ? [from - 1, to + 1] : [from, to],
-			ticks = GBLevels.Ticks(from, to, 6, true).map(n => ({ v: n, text: n })),
-			costs = shown.filter(v => v.cost),
-			max = Math.max(...costs.map(v => v.cost), ...finished.map(v => v.own), 1),
 			levelTitle = v => `${level} ${v}`,
-			at = value => v => { let x = finished.find(f => f.level === v); return x ? value(x) : null; },
 			chart = (title, html) => `<div class="gbl-panel"><div class="gbl-legend">${title}</div>${html}</div>`,
 			h = [];
 
-		// what the levels cost, from the first one to some more than the running one, which is marked
-		let plan = GBLevels.Plan(g.id, g.levels.length), planMax = Math.max(...plan.map(v => v.cost), 1), now = g.levels.length,
+		// what the levels cost, from the running one (marked) to Ahead levels later (wish of the user, 20.12.2026); hover shows
+		// the points in all level charts of the building (sync)
+		let now = g.levels.length, plan = GBLevels.Plan(g.id, now).filter(v => v.level >= now), planMax = Math.max(...plan.map(v => v.cost), 1),
 			planText = value => v => { let x = plan.find(p => p.level === v); return x ? num(value(x)) + ' FP' : null; };
 		h.push(chart(`${t('Plan')} <span>FP / ${level}</span><span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: ${GBLevels.PlanColors.cost}"></i>${t('CostAll')}</span><span class="gbl-key" ${GBLevels.Title(t('PlanDesc'))}><i style="background: ${GBLevels.PlanColors.own}"></i>${t('PlanOwn')}</span>`, plan.length ? GBLevels.Chart({
-			x: [1, plan[plan.length - 1].level], title: v => levelTitle(v) + (v === now ? ' · ' + t('State.run') : ''), y: [0, planMax], xTicks: GBLevels.Ticks(1, plan[plan.length - 1].level, 5, true).map(n => ({ v: n, text: n })),
-			yTicks: GBLevels.Ticks(0, planMax, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })), mark: now,
+			x: plan.length > 1 ? [now, plan[plan.length - 1].level] : [now - 1, now + 1], title: v => levelTitle(v) + (v === now ? ' · ' + t('State.run') : ''), y: [0, planMax], xTicks: GBLevels.Ticks(now, plan[plan.length - 1].level, 5, true).map(n => ({ v: n, text: n })),
+			yTicks: GBLevels.Ticks(0, planMax, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })), mark: now, sync: g.id,
 			// from the running level up to the one under the mouse
 			sum: v => {
 				let part = plan.filter(p => p.level >= now && p.level <= v);
@@ -655,33 +648,22 @@ let GBLevels = {
 			]
 		}) : `<div class="gbl-empty">${t('NoPlan')}</div>`));
 
-		// effects of the next 100 levels (wish of the user, 20.12.2026): each line in its own scale (other units), the blue
-		// box names them with the value now and at the end
-		let built = g.entry?.NewLevel || 0, fx = GBLevels.Effects(g.id, built);
-		h.push(chart(`${t('Effects')} <span>${t('EffectsNext')}</span>`, fx.length ? (() => {
-			let end = Math.max(...fx.map(e => e.points[e.points.length - 1].x)), start = Math.min(...fx.map(e => e.points[0].x));
-			return `<div class="gbl-fx">${fx.map(e => `<div class="${e.main ? 'gbl-fx-main' : 'gbl-fx-side'}"><i style="background: ${e.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(e.label)}</span> <b>${GBLevels.FxText(e, e.points[0].y)}</b> → ${GBLevels.FxText(e, e.points[e.points.length - 1].y)}</div>`).join('')}</div>`
-				+ GBLevels.Chart({
-					x: start === end ? [start - 1, end + 1] : [start, end], title: levelTitle, y: [0, 100], yTicks: [],
-					xTicks: GBLevels.Ticks(start, end, 5, true).map(n => ({ v: n, text: n })),
-					lines: fx.map(e => {
-						let top = Math.max(...e.points.map(p => p.y), 1e-9);
-						return { name: e.label, color: e.color, hidden: !e.main, text: v => GBLevels.FxText(e, e.points.find(p => p.x === v)?.y), points: e.points.map(p => ({ x: p.x, y: p.y / top * 100 })) };
-					})
+		// effects over all levels, then the gold tier in place of the cost (wish of the user, 20.12.2026): only the first line is
+		// drawn with its own Y axis, the built level is the dashed mark, no blue box any more
+		let built = g.entry?.NewLevel || 0, fx = GBLevels.Effects(g.id),
+			fxChart = (list, from) => {
+				let e = list[0], end = Math.max(...list.map(f => f.points[f.points.length - 1].x)), top = Math.max(...e.points.map(p => p.y), 1e-9),
+					ticks = GBLevels.Ticks(0, top, 3);
+				return GBLevels.Chart({
+					x: [from, Math.max(end, from + 1)], title: levelTitle, y: [0, Math.max(ticks[ticks.length - 1], top)], mark: built >= from && built <= end ? built : null, sync: g.id,
+					xTicks: GBLevels.Ticks(from, end, 5, true).map(n => ({ v: n, text: n })),
+					yTicks: ticks.map(n => ({ v: n, text: GBLevels.AxisNum(n) + (e.unit === '%' ? '%' : '') })),
+					lines: list.map(f => ({ name: f.label + (f.unit === '%' ? ' %' : ''), color: f.color, hidden: !f.draw, text: v => GBLevels.FxText(f, f.points.find(p => p.x === v)?.y), points: f.points }))
 				});
-		})() : `<div class="gbl-empty">${t(GBLevels.Bonuses?.gbs?.[g.id] ? 'NoEffectsLeft' : 'NoEffects')}</div>`));
-
-		// a GB not built yet (missing, 20.12.2026): only what it would cost and do
-		if (!g.missing) h.push(chart(`${t('Cost')} <span>FP / ${level}</span><span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: #d8cfc4"></i>${t('CostAll')}</span><span class="gbl-key" ${GBLevels.Title(t('NetDesc'))}><i class="own"></i>${t('CostOwn')}</span>`, costs.length ? GBLevels.Chart({
-			x: x, title: levelTitle, y: [0, max], xTicks: ticks, yTicks: GBLevels.Ticks(0, max, 4).map(n => ({ v: n, text: GBLevels.AxisNum(n) })),
-			lines: [
-				{ name: t('CostAll'), color: '#d8cfc4', text: v => { let x = costs.find(f => f.level === v); return x ? num(x.cost) + ' FP' : null; }, points: costs.map(v => ({ x: v.level, y: v.cost })) },
-				{ name: t('CostOwn'), color: '#338ced', text: at(v => num(v.own) + ' FP'), points: finished.map(v => ({ x: v.level, y: v.own })) }
-			]
-		}) : `<div class="gbl-empty">${t('OpenHint')}</div>`));
-
-		let times = g.missing ? [] : GBLevels.Times(g.id, g.levels), points = GBLevels.Thin(times);
-		if (!g.missing) h.push(chart(`<i style="background: #00a888"></i>${t('OverTime')}`, points.length > 1 ? GBLevels.TimeChart([{ name: g.name, color: '#00a888', text: GBLevels.Last(times, GBLevels.LevelText), points: points.map(p => ({ x: p.t, y: p.value })) }], points[0].t, points[points.length - 1].t, 3, true) : `<div class="gbl-empty">${t('NoTime')}</div>`));
+			},
+			fxTitle = (key, list) => `${t(key)}${list.length ? ` <span><i style="background: ${list[0].color}"></i>${FH.HTML.escapeHtml(list[0].label)}</span>` : ''}`;
+		h.push(chart(fxTitle('Effects', fx.base), fx.base.length ? fxChart(fx.base, 0) : `<div class="gbl-empty">${t(GBLevels.Bonuses?.gbs?.[g.id] ? 'NoEffectsLeft' : 'NoEffects')}</div>`));
+		h.push(chart(fxTitle('Gold', fx.gold), fx.gold.length ? fxChart(fx.gold, 100) : `<div class="gbl-empty">${t('NoGold')}</div>`));
 
 		return `<div class="gbl-open"><div class="gbl-panels">${h.join('')}</div></div>`;
 	},
@@ -808,7 +790,7 @@ let GBLevels = {
 	/**
 	 * Line chart that takes the size of its parent. x, y = [from, to], ticks { v, text }, title(x) = first line of the tooltip, head = behind it,
 	 * lines { name, color, text, points }, points { x, y }, text(x) = value for the tooltip or null,
-	 * mark = x of a pale line. No dots except under the mouse, a line of one point is a dot. Every line
+	 * mark = x of a pale line, sync = key: hover shows cross and dots in every chart with it. No dots except under the mouse, a line of one point is a dot. Every line
 	 * has a pale area below it.
 	 */
 	Chart: (c) => {
@@ -848,6 +830,13 @@ let GBLevels = {
 			dots = c.lines.filter(l => !l.hidden).flatMap(l => l.points.filter(p => p.x === at).map(p => `<i class="gbl-dot gbl-hover" style="left: ${left}%; top: ${100 - (p.y - c.y[0]) / (c.y[1] - c.y[0]) * 100}%; background: ${l.color}"></i>`)),
 			rows = c.lines.map(l => [l, l.text(at)]).filter(r => r[1] !== null);
 		$(el).append(`<div class="gbl-cross gbl-hover" style="left: ${left}%"></div>` + dots.join(''));
+		// the same level in the other charts of the building, without a second tooltip
+		if (c.sync) $(box).find('.gbl-lines[data-chart]').not(el).each(function () {
+			let o = GBLevels.Charts[this.dataset.chart];
+			if (!o || o.sync !== c.sync || at < o.x[0] || at > o.x[1]) return;
+			let l2 = (at - o.x[0]) / (o.x[1] - o.x[0]) * 100;
+			$(this).append(`<div class="gbl-cross gbl-hover" style="left: ${l2}%"></div>` + o.lines.filter(l => !l.hidden).flatMap(l => l.points.filter(p => p.x === at).map(p => `<i class="gbl-dot gbl-hover" style="left: ${l2}%; top: ${100 - (p.y - o.y[0]) / (o.y[1] - o.y[0]) * 100}%; background: ${l.color}"></i>`)).join(''));
+		});
 
 		let sum = c.sum?.(at),
 			sumHtml = sum ? `<div class="gbl-tip-sum"><small>${sum.title}</small>${sum.rows.map(([name, color, n]) => `<div><i style="background: ${color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(name)}</span>: ${GBLevels.Num(n)} FP</div>`).join('')}</div>` : '',
