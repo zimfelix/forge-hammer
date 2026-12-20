@@ -278,3 +278,58 @@
 	opacity: 0.6;
 	font-size: 10px;
 }
+
+/* net bank: bars per layer on hover (investchart, 20.12.2026) */
+#invest-stats .is-tip .is-bank-tip {
+	width: 250px;
+	white-space: normal;
+}
+
+#invest-stats .is-bank-row {
+	display: grid;
+	grid-template-columns: 84px 1fr 46px 30px;
+	align-items: center;
+	gap: 5px;
+	margin-top: 4px;
+	white-space: nowrap;
+}
+
+#invest-stats .is-bank-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#invest-stats .is-bank-bar {
+	height: 8px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+#invest-stats .is-bank-bar i {
+	display: block;
+	width: auto;
+	height: 100%;
+	margin: 0;
+	border-radius: 2px;
+}
+
+#invest-stats .is-bank-row :is(b, em) {
+	text-align: right;
+	font-style: normal;
+}
+
+#invest-stats .is-bank-row em {
+	opacity: 0.7;
+}
+
+#invest-stats .is-bank-desc {
+	font-size: 9.5px;
+	line-height: 1.25;
+	opacity: 0.55;
+}
+
+#invest-stats .is-bank-sum {
+	margin-top: 5px;
+	padding-top: 3px;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}

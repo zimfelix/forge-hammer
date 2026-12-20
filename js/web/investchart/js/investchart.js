@@ -679,6 +679,8 @@ let InvestChart = {
 			time = InvestChart.TimeText(index, axis),
 			lines = series.map(v => `<i style="background:${v.color}"></i>${FH.HTML.escapeHtml(v.name)}: ` + (v.hint?.[index] ? '<b>?</b>' : mode === 'sum' && !v.rate ? `<b>${InvestChart.Text(v.levels[index], v.key)}</b>${v.share?.[index] != null ? ` (${Math.round(v.share[index])} %)` : ''}`
 				: `<b>${InvestChart.Text(v.values[index] ?? (v.rate ? 0 : null), v.key, true)}</b> → ${InvestChart.Text(v.levels[index], v.key)}`));
+		// net bank (wish of the user, 20.12.2026): one horizontal bar per layer with its share, value and meaning
+		if (mode === 'sum' && series.length > 2 && series.every(v => v.share)) return InvestChart.BankTip($tip, panel, chart, x, time, series, index);
 		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.key === 'openUnsafeFp' ? 0 : v.levels[index] ?? 0), 0))}</b>`);
 		for (let v of series) if (InvestChart.Made[v.key] || v.key === 'percent') lines.push(counted(v.key, index));
 		$tip.html([`<strong>${time}</strong>`].concat(lines).join('<br>'));
@@ -688,11 +690,30 @@ let InvestChart = {
 
 
 	/**
+	 * Hover view of the net bank: bars of the same scale (100 % = everything there is), value and share beside them, the meaning
+	 * below in small letters, Σ at the end. Like the hover view of "spent" (FPSpent.TipHtml).
+	 */
+	BankTip: ($tip, panel, chart, x, time, series, index) => {
+		let esc = FH.HTML.escapeHtml, sum = series.reduce((n, v) => n + (v.key === 'openUnsafeFp' ? 0 : v.levels[index] ?? 0), 0),
+			rows = series.slice().reverse().map(v => {
+				let hint = v.hint?.[index], share = hint ? null : v.share[index], width = Math.min(100, Math.max(0, share ?? 0));
+				return `<div class="is-bank-row"><span class="is-bank-name"><i style="background:${v.color}"></i>${esc(v.name)}</span>`
+					+ `<span class="is-bank-bar"><i style="width:${width.toFixed(1)}%;background:${v.color}"></i></span>`
+					+ `<b>${hint ? '?' : InvestChart.Text(v.levels[index], v.key)}</b><em>${share === null ? '' : Math.round(share) + ' %'}</em></div>`
+					+ `<div class="is-bank-desc">${esc(FH.t('Boxes.InvestChart.Desc.' + v.key))}</div>`;
+			});
+		$tip.html(`<div class="is-bank-tip"><strong>${time}</strong>${rows.join('')}`
+			+ `<div class="is-bank-sum">${esc(InvestChart.Label('net'))}: <b>${InvestStats.Num(sum)}</b></div></div>`);
+		InvestChart.PlaceTip($tip, panel, chart.scales.x.getPixelForValue(x));
+	},
+
+
+	/**
 	 * Beside the line, inside of the box, and not on top of the names and values.
 	 */
 	PlaceTip: ($tip, panel, x) => {
 		let box = $('#invest-chart')[0], at = panel.offsetLeft + x, width = $tip.outerWidth();
-		$tip.css({ left: Math.max(4, at + 10 + width > box.clientWidth ? at - 10 - width : at + 10), top: panel.offsetTop + 20 });
+		$tip.css({ left: Math.max(4, at + 10 + width > box.clientWidth ? at - 10 - width : at + 10), top: Math.max(2, Math.min(panel.offsetTop + 20, box.clientHeight - $tip.outerHeight() - 2)) });
 	},
 
 
