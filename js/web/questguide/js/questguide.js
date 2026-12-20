@@ -222,6 +222,10 @@ let QuestGuide = {
 		if (QuestGuide.Wiki) return;
 		QuestGuide.Wiki = { quests: [] };
 		QuestGuide.Wiki = await fetch(FH.extUrl + 'js/web/questguide/data/quests.json').then(r => r.json()).catch(() => ({ quests: [], failed: true }));
+		// own copy only: event quests from todofoe (dev/event-local.py), a local file that is never committed; it goes
+		// before the wiki's events (wish of the user, 20.12.2026)
+		let local = await fetch(FH.extUrl + 'js/web/questguide/data/event-local.json').then(r => r.ok ? r.json() : null).catch(() => null);
+		if (local?.events?.length) QuestGuide.Wiki.events = (QuestGuide.Wiki.events || []).concat(local.events);
 		QuestGuide.Wiki.quests.forEach((quest, i) => {
 			// place in the collection: side quests stand in the order of their links
 			quest.o = i;
@@ -267,7 +271,31 @@ let QuestGuide = {
 			found = (QuestGuide.Titles[QuestGuide.Plain(quest.title)] || QuestGuide.Titles[QuestGuide.Plain(quest.windowTitle)] || [])
 				.filter(q => q.e.length && (!kind || q.k === kind) && !q.z),
 			away = q => Math.min(...q.e.map(e => Math.abs(e - era) + (e > era ? 0.5 : 0)));
+		// the game often names a main quest after the English page ("Der Keil zwischen den Armeen" = Keep the Armies
+		// Apart), the German wiki page has another title: the match by task, kept as alias (bug, 20.12.2026)
+		if (!found.length && quest.wiki) found = (QuestGuide.Names[quest.wiki] || []).filter(q => !q.z);
+		if (!found.length && kind && kind !== 'side') {
+			let q = QuestGuide.ByTask(quest.successConditions ? (quest.successConditions || []).map(c => c.description || '').join(' & ') : quest.task, kind, era);
+			if (q) found = [q];
+		}
 		return found.sort((a, b) => away(a) - away(b))[0];
+	},
+
+
+	/**
+	 * Main or bonus quest of the wiki with the same task (German page), near the age; null when none or not clear.
+	 */
+	ByTask: (task, kind, era) => {
+		let words = text => new Set(String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(w => w.length > 3)),
+			mine = words(task);
+		if (mine.size < 2) return null;
+		let scored = QuestGuide.Wiki.quests.filter(q => q.k === kind && !q.z && q.a && q.e.some(e => Math.abs(e - era) <= 1))
+			.map(q => { let theirs = words(q.a), same = [...mine].filter(w => theirs.has(w)).length; return { q: q, score: same / Math.max(mine.size, theirs.size) }; })
+			.filter(o => o.score >= 0.6).sort((a, b) => b.score - a.score || (b.q.g || 0) - (a.q.g || 0));
+		// two different steps with the same score: not clear, better nothing
+		if (scored[1] && scored[1].score === scored[0].score && (scored[1].q.e[0] + '/' + scored[1].q.i) !== (scored[0].q.e[0] + '/' + scored[0].q.i)
+			&& (scored[1].q.a !== scored[0].q.a || scored[1].q.w !== scored[0].q.w)) return null;
+		return scored[0]?.q || null;
 	},
 
 
@@ -297,6 +325,13 @@ let QuestGuide = {
 		QuestGuide.Events = named.filter(q => /event/i.test(key(q)) && !/rival|challenge/i.test(key(q)));
 		for (let quest of QuestGuide.Others) {
 			data.others[quest.id] ||= { title: quest.title || quest.windowTitle, type: [quest.type, quest.category].filter(Boolean).join('/'), era: FH.CurrentEraID, first: QuestGuide.Raw(quest) };
+			// task and the wiki quest found for it, so a quest the wiki names otherwise stays found after it is done
+			let entry = data.others[quest.id];
+			entry.task ||= (quest.successConditions || []).map(c => c.description || '').join(' & ');
+			if (!entry.wiki && !QuestGuide.Find(quest).length) {
+				let q = QuestGuide.Wiki?.quests?.length ? QuestGuide.Resolve(quest) : null;
+				if (q) entry.wiki = q.n;
+			}
 		}
 		// kept raw to learn how the game names and counts event quests
 		for (let quest of QuestGuide.Events) {
@@ -558,7 +593,7 @@ let QuestGuide = {
 	Needs: (task, types = ['make', 'gather', 'aid']) => {
 		let esc = FH.HTML.escapeHtml,
 			needs = QuestGuide.Prepare(task).filter(n => types.includes(n.type));
-		if (!needs.length) return { html: '', badges: [] };
+		if (!needs.length) return { html: '', badges: [], must: false };
 		let k = x => x.replace(/^(\d+(?:[.,]\d+)?)([KM])\/(.*)\2$/, '$1/$3$2'),
 			badge = n => {
 				let text = n.text,
@@ -577,14 +612,17 @@ let QuestGuide = {
 					rest = QuestGuide.Short(text).replace(/\([^)]*\)/g, ' ').replace(/\S+\/\S+\s*$/, '').replace(new RegExp(unit.source, 'gi'), ' '),
 					count = (rest.match(/(\d+)\s*(?:×|x\b|mal\b|times?\b)/i) || rest.match(/\b(\d+)\b/) || [])[1],
 					words = rest.replace(/\d+\s*(?:×|x\b|mal\b|times?\b)?/gi, ' ')
-						.replace(/\b(?:many|some|mehrmals|einige|an?|the|of|barrels?|in|einer?|einen?|produzier\w*|produce|fertig\w*|finish|abschlie\w*|production|produktion\w*|building|produktionsstätten?|herstellen|-)\b/gi, ' ')
+						.replace(/\b(?:many|some|mehrmals|einige|an?|the|of|barrels?|in|einer?|einen?|produzier\w*|produce|fertig\w*|finish|abschlie\w*|productions?|produktion\w*|buildings?|produktionsstätten?|herstellen|from|your|previous|age|each|option|once|-)\b/gi, ' ')
 						.split(/\s+/).filter(w => w.length > 2 && !/produkt|production|^-/i.test(w)),
 					product = (words.pop() || '').replace(/^\p{Ll}/u, c => c.toUpperCase()).slice(0, 10);
 				return '🔨' + [count && count + '×', product, time].filter(Boolean).join(' ');
 			};
+		// alternative: "?" after the symbol ("🔨?8h"), pale; only needed parts count as something to prepare
+		let mark = n => n.alt ? badge(n).replace(/^(\p{Extended_Pictographic}\uFE0F?)/u, '$1?') : badge(n);
 		return {
-			html: `<span class="qg-needs">${needs.map(n => `<i class="qg-${n.type}">${esc(badge(n))}</i>`).join('')}</span>`,
-			badges: needs.map(badge)
+			html: `<span class="qg-needs">${needs.map(n => `<i class="qg-${n.type}${n.alt ? ' qg-alt' : ''}">${esc(mark(n))}</i>`).join('')}</span>`,
+			badges: needs.map(mark),
+			must: needs.some(n => !n.alt)
 		};
 	},
 
@@ -672,10 +710,12 @@ let QuestGuide = {
 				desc = shown === 'side' ? 'SideDesc' : last ? 'NextDesc' : 'NextUnknown',
 				info = t(desc) + '<br>' + t('Symbols') + '<br><br>' + t('OthersDesc', { date: QuestGuide.Wiki.date || '?' });
 			h.push(`<div><h4 title="${QuestGuide.Tip(info)}">${t('Next_' + shown)}${count}</h4>`);
-			h.push(live[kind].join('') || `<div class="qg-cell qg-now"><span class="qg-task">–</span></div>`);
-			for (let { quest } of next[kind].slice(0, 5)) {
-				h.push(QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(quest.w)), QuestGuide.Later(quest)) + (quest.c ? '⚠️' : ''), QuestGuide.Task(quest), { q: quest, kind: quest.k, keep: QuestGuide.Keep(quest), reward: QuestGuide.Words(quest) }));
+			// #1 = the running quest, then the next ones, up to #5 in every column (wish of the user, 20.12.2026)
+			let cells = live[kind].length ? live[kind] : [`<div class="qg-cell qg-now"><span class="qg-task">–</span></div>`];
+			for (let { quest } of next[kind].slice(0, Math.max(0, 5 - cells.length))) {
+				cells.push(QuestGuide.Cell(quest.n, QuestGuide.Chips(QuestGuide.Boosted(QuestGuide.FromWiki(quest.w)), QuestGuide.Later(quest)) + (quest.c ? '⚠️' : ''), QuestGuide.Task(quest), { q: quest, kind: quest.k, keep: QuestGuide.Keep(quest), reward: QuestGuide.Words(quest) }));
 			}
+			h.push(cells.slice(0, 5).map((c, i) => c.replace('<div class="qg-cell', `<div data-nr="#${i + 1}" class="qg-cell`)).join(''));
 			h.push('</div>');
 			ahead.push(QuestGuide.BuildAhead(kind, kind === 'story' ? offered.story : kind === 'side' ? offered.side : offered.bonus, next[kind]));
 		}
@@ -758,7 +798,14 @@ let QuestGuide = {
 	 * Event quests from the wiki, imported by hand with dev/quest-data.py --event. Only while the game offers event
 	 * quests, the last import counts.
 	 */
-	Event: () => QuestGuide.Events.length && QuestGuide.Wiki?.events?.length ? QuestGuide.Wiki.events[QuestGuide.Wiki.events.length - 1] : null,
+	Event: () => {
+		if (!QuestGuide.Events.length || !QuestGuide.Wiki?.events?.length) return null;
+		// an event with key and end date only while the game offers quests of it and before the end (after the event it
+		// must be updated by hand, dev/event-local.py)
+		let offered = JSON.stringify(QuestGuide.Events.map(q => q.type || '')),
+			fits = e => (!e.until || Date.now() < new Date(e.until + 'T23:59:59').getTime()) && (!e.key || offered.includes(e.key));
+		return QuestGuide.Wiki.events.filter(fits).at(-1) || null;
+	},
 
 
 	/**
@@ -856,7 +903,7 @@ let QuestGuide = {
 			needs = QuestGuide.Needs(o.task, o.types),
 			forced = QuestGuide.Forced(o.task).length ? `<span class="qg-forced">🧪!</span>` : '',
 			tip = QuestGuide.TipGrid({ name: o.name, q: o.q, kind: 'event', when: o.now ? t('InNow') : FH.helper.str.Replacer(t('In'), { steps: o.when.slice(1) }), task: o.task, prepare: o.task, reward: o.reward });
-		return `<div class="qg-ev-row${needs.badges.length || forced ? ' qg-ev-prep' : ''}${o.now ? ' qg-now' : ''}" title="${QuestGuide.Tip(tip)}">`
+		return `<div class="qg-ev-row${needs.must || forced ? ' qg-ev-prep' : ''}${o.now ? ' qg-now' : ''}" title="${QuestGuide.Tip(tip)}">`
 			+ `<div class="qg-ev-top"><b>${o.when}</b><u>${QuestGuide.Number(o.q)}</u>${forced}${needs.badges.length ? needs.html : ''}<span class="qg-chips">${o.chips}</span></div>`
 			+ `<div class="qg-ev-task">${esc(QuestGuide.Brief(o.task) || o.name)}</div></div>`;
 	},
@@ -866,13 +913,14 @@ let QuestGuide = {
 	 * Parts of a task that can be prepared: productions count when they are collected, so they can be started (and
 	 * left) before the quest comes, the same goes for coins, supplies and goods to gather. Aids only count during the
 	 * quest, so they have to be kept.
-	 * @returns {{ type: 'make'|'gather'|'aid', text: string }[]}
+	 * alt = only one of several alternatives (" / "), so not needed (wish of the user, 20.12.2026: shown with "?").
+	 * @returns {{ type: 'make'|'gather'|'aid', text: string, alt: boolean }[]}
 	 */
-	Prepare: (task) => String(task || '').split(/ & | \/ /).map(part => {
+	Prepare: (task) => String(task || '').split(' & ').flatMap(all => all.split(' / ').map((part, i, alts) => [part, alts.length > 1])).map(([part, alt]) => {
 		let aid = /motivi|polier|\baid\b|motivat|polish/i.test(part),
 			make = !aid && (/produzier|\bproduce\b/i.test(part) || (/produktion|production/i.test(part) && /fertig|abschlie|schlie(ß|ss)e|finish|complete/i.test(part))),
 			gather = !aid && !make && /sammel|samml|\bgather\b|\bcollect\b/i.test(part) && !/ereignis|incident|silber|silver/i.test(part);
-		return (aid || make || gather) && { type: aid ? 'aid' : make ? 'make' : 'gather', text: part.trim().replace(/\.$/, '') };
+		return (aid || make || gather) && { type: aid ? 'aid' : make ? 'make' : 'gather', text: part.trim().replace(/\.$/, ''), alt: alt };
 	}).filter(Boolean),
 
 
@@ -1154,7 +1202,7 @@ let QuestGuide = {
 			last = line[position],
 			out = [];
 		for (let q of line.slice(position + 1)) {
-			if (last && step(q) === step(last)) continue;
+			if (last && (step(q) === step(last) || (q.e[0] === last.e[0] && q.a === last.a && q.w === last.w))) continue;
 			last = q;
 			out.push({ quest: q, steps: position < 0 ? null : out.length + 1 });
 		}
@@ -1231,6 +1279,9 @@ let QuestGuide = {
 		$body.find('.qg-others').remove();
 		$body.find('.important-overlay').removeClass('important-overlay').addClass('qg-empty');
 		$body.prepend(QuestGuide.BuildOthers());
+		// the event lookahead takes the height down to the bottom of the box (wish of the user, 20.12.2026)
+		let $ahead = $body.find('.qg-ev-ahead');
+		if ($ahead.length) $ahead.css('max-height', Math.max(120, $body[0].getBoundingClientRect().bottom - $ahead[0].getBoundingClientRect().top - 6) + 'px');
 		// the long table of the recurring quests folds, their way and overview stay visible
 		let $table = $body.find('#recurringTable');
 		if ($table.length && !$table.parent('details').length) $table.wrap('<details class="qg-fold" data-key="recurring"></details>').before(`<summary>${FH.t('Boxes.RecurringQuests.Title')}</summary>`);

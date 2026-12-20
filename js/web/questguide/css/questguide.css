@@ -349,6 +349,12 @@ div#RecurringQuestsBox {
 	color: #9cc8ff;
 }
 
+/* only one of several alternatives ("🔨?24h", 20.12.2026): pale, the row gets no green edge */
+#RecurringQuestsBoxBody .qg-needs .qg-alt {
+	opacity: 0.5;
+	font-weight: normal;
+}
+
 /* tooltip as a table (20.12.2026): thin labels, bold values, research without alternative in orange */
 .qg-tg-head { font-size: 1.1em; }
 .qg-tg-sub { opacity: 0.6; font-size: 0.9em; margin-bottom: 3px; }
@@ -533,6 +539,7 @@ div#RecurringQuestsBox {
 
 /* the lookahead scrolls on its own, the rest of the tab stays */
 #RecurringQuestsBoxBody .qg-others .qg-ev-ahead {
+	/* down to the bottom of the box, set after drawing (FitEvent); 330 px until then */
 	max-height: 330px;
 	overflow-y: auto;
 }
@@ -540,4 +547,20 @@ div#RecurringQuestsBox {
 #RecurringQuestsBoxBody .qg-ev-none {
 	font-size: 10px;
 	opacity: 0.6;
+}
+
+/* #1 = the running quest, #2-#5 the next ones, on the left (wish of the user, 20.12.2026); the number of the wiki only in
+   the tooltip */
+#RecurringQuestsBoxBody .qg-others .qg-columns .qg-cell[data-nr]::before {
+	content: attr(data-nr);
+	flex: none;
+	order: -1;
+	width: 15px;
+	font-size: 9px;
+	line-height: 14px;
+	opacity: 0.6;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-columns .qg-cell u {
+	display: none;
 }
