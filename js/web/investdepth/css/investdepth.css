@@ -782,3 +782,9 @@
 #invest-bp {
 	overflow: hidden;
 }
+
+/* stock never seen */
+.idw .id-unknown {
+	color: rgba(244, 233, 216, 0.45);
+	cursor: help;
+}

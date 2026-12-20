@@ -28,6 +28,8 @@ let InvestDepth = {
 	// exchange costs per great building (last answer)
 	Costs: {},
 	Bookings: [],
+	// bookings as stored by the tracking module, with e = city entity id and g = gold level (for working back the BP)
+	Raw: [],
 
 
 	t: (key, values) => FH.helper.str.Replacer(FH.t('Boxes.InvestDepth.' + key), values || {}),
@@ -77,7 +79,19 @@ let InvestDepth = {
 		for (let r of rows) {
 			let d = r.data;
 			if (r.method === 'getExchangeCosts' && d?.cityEntityId) costs[d.cityEntityId] = { time: r.time, left: d.exchangesLeft, costs: d.costs?.resources || {} };
-			if (r.method !== 'newReward' && r.method !== 'getGreatBuildingInventoryForGreatBuilding') continue;
+			// every answer with a GB and its pieces is a full stock (since 20.12.2026 not only newReward and the inventory, so
+			// unlocking, exchanging or rewards of other kinds count too, if they carry the pieces)
+			// 2:1 exchange (npcTradeIn, seen 20.12.2026): the request names the pieces given, the answer the piece received;
+			// no full stock, so it moves the last stock of that GB
+			if (r.method === 'npcTradeIn' && d?.building_id) {
+				let last = snaps[d.building_id]?.at(-1), tier = p => p?.tier?.value === 'gold' ? 'g' : 'c';
+				if (!last) continue;
+				let next = { time: r.time, c: last.c, g: last.g };
+				for (let p of [].concat(r.request?.[0] || [])) if (p?.building_id === d.building_id) next[tier(p)] -= Number(p.amount) || 0;
+				next[tier(d)] += Number(d.amount) || 0;
+				snaps[d.building_id].push({ time: r.time, c: Math.max(0, next.c), g: Math.max(0, next.g) });
+				continue;
+			}
 			let list = Array.isArray(d?.blueprints) ? d.blueprints : d?.blueprints?.blueprints,
 				gb = d?.cityentity_id || d?.blueprints?.buildingId;
 			if (!gb || !Array.isArray(list)) continue;
@@ -226,6 +240,8 @@ let InvestDepth = {
 		else {
 			let d = ProfitTracker.Load() || ProfitTracker.Empty();
 			InvestDepth.Bookings = await InvestStats.Bookings(d);
+			try { InvestDepth.Raw = typeof Tracking !== 'undefined' && Tracking.db ? await Tracking.db.bookings.toArray() : []; }
+			catch (e) { console.warn('[InvestDepth]', e); }
 		}
 		if (id !== InvestDepth.RenderId) return;
 		// right after the start the database is not open yet
@@ -273,6 +289,13 @@ let InvestDepth = {
 };
 
 
+// a blueprint answer (reward, opening the blueprints of a GB) shows at once, not only with the next minute (20.12.2026);
+// after the tracking module has written it
+FH.proxy.addHandler('BlueprintService', 'all', () => {
+	if ($('#invest-bp').is(':visible') && InvestBP.Menu === null) setTimeout(InvestDepth.Refresh, 1500);
+});
+
+
 let InvestBP = {
 
 	Key: 'InvestBP',
@@ -307,12 +330,14 @@ let InvestBP = {
 			count = 3, shown = order.slice(0, count), bar = '';
 		if (!shown.length) return `<div class="idw"><p class="id-empty">${t('NoBlueprints')}</p></div>`;
 
+		InvestBP.Pasts = Object.fromEntries(Object.keys(snaps).map(gb => [gb, InvestBP.Past(gb)]));
 		let cells = shown.map((gb, i) => InvestBP.Cell(gb, i, s)).join(''),
 			all = Object.values(snaps),
 			gross = key => all.reduce((n, l) => n + InvestBP.Gross(l, key), 0),
-			// before the first stock seen: worked back from the investments (share of gold as seen since then)
-			goldShare = gross('c') + gross('g') ? gross('g') / (gross('c') + gross('g')) : 0,
-			bronzeRows = InvestBP.Before(InvestDepth.Total(all, 'c'), 1 - goldShare), goldAll = InvestBP.Before(InvestDepth.Total(all, 'g'), goldShare),
+			// every GB worked back to the start before its first stock seen (Past), the net curves are their sum
+			lists = Object.keys(snaps).map(gb => InvestBP.Pasts[gb].concat(snaps[gb])),
+			guessed = Math.max(0, ...Object.keys(snaps).filter(gb => InvestBP.Pasts[gb].length).map(gb => snaps[gb][0].time)),
+			bronzeRows = InvestDepth.Total(lists, 'c'), goldAll = InvestDepth.Total(lists, 'g'),
 			bronze = InvestDepth.Series(bronzeRows, s.days),
 			// net gold starts with the first gold blueprint
 			first = goldAll.find(r => r.v > 0), gold = first ? InvestDepth.Series(goldAll.filter(r => r.time >= first.time), s.days) : [],
@@ -336,8 +361,8 @@ let InvestBP = {
 			+ `</div>`;
 
 		return bar + `<div class="idw id-bpw"><div class="id-grid id-n${count}">${cells}</div>${wall}<div class="id-side">`
-			+ InvestBP.Side(t('NetBronze'), bronze, InvestDepth.Bronze, t('NetDesc'), bronzeRows.find(r => !r.est)?.time)
-			+ InvestBP.Side(t('NetGold'), gold, InvestDepth.Gold, t('NetDesc'), goldAll.find(r => !r.est)?.time)
+			+ InvestBP.Side(t('NetBronze'), bronze, InvestDepth.Bronze, t('NetDesc'), guessed)
+			+ InvestBP.Side(t('NetGold'), gold, InvestDepth.Gold, t('NetDesc'), guessed)
 			+ `</div></div>` + (InvestBP.Menu !== null ? InvestBP.MenuHtml(s, order) : '');
 	},
 
@@ -360,20 +385,29 @@ let InvestBP = {
 
 
 	/**
-	 * Rows { time, v } of a net curve, before the first one worked back over the finished investments (wish of the user,
-	 * 20.12.2026: "roughly, renews itself"): at each booking the stock was its blueprints (times share) lower. Spending is
-	 * not known, so it is only near; the rows carry est. Bookings without a number count InvestChart.BpEach each.
+	 * A GB worked back from its first stock seen to Start (wish of the user, 20.12.2026): the blueprints of the investments
+	 * into this GB at their real time (gold for gold levels, g), the rest (quests, gifts, fights, use) evenly, at the rate
+	 * seen since the first stock: received at least minus the investments, per day. Rows { time, c, g, est }; computed anew
+	 * with every drawing, a real stock always wins. Bookings without a number count InvestChart.BpEach each.
 	 */
-	Before: (rows, share) => {
-		if (!rows.length || !share) return rows;
-		let start = rows[0].time, v = rows[0].v, out = [],
-			list = InvestDepth.Bookings.filter(o => o.date && o.date < start).sort((a, b) => b.date - a.date);
-		for (let o of list) {
-			out.unshift({ time: o.date, v: Math.max(0, Math.round(v)), est: 1 });
-			v -= (typeof o.bp === 'number' ? o.bp : (typeof InvestChart !== 'undefined' ? InvestChart.BpEach : 3) * (o.c || 1)) * share;
-		}
-		if (out.length) out.unshift({ time: out[0].time - 1, v: Math.max(0, Math.round(v)), est: 1 });
-		return out.concat(rows);
+	Start: new Date(2026, 11, 16).getTime(),
+	Pasts: {},
+	Past: (gb) => {
+		let list = InvestDepth.Snaps[gb], first = list?.[0], day = InvestStats.Day;
+		if (!first || first.time <= InvestBP.Start) return [];
+		let t1 = first.time, mine = InvestDepth.Raw.filter(o => o.e === gb && o.date),
+			bp = o => typeof o.bp === 'number' ? o.bp : (typeof InvestChart !== 'undefined' ? InvestChart.BpEach : 3) * (o.c || 1),
+			booked = (k, from, to) => mine.filter(o => (o.g ? 'g' : 'c') === k && o.date > from && o.date <= to).reduce((n, o) => n + bp(o), 0),
+			days = Math.max(1, (Date.now() - t1) / day),
+			rest = { c: 0, g: 0 };
+		for (let k of ['c', 'g']) rest[k] = Math.max(0, (InvestBP.Gross(list, k) - first[k] - booked(k, t1, Date.now())) / days);
+		let times = new Set([InvestBP.Start, t1 - 1]);
+		for (let t = InvestBP.Start + day; t < t1; t += day) times.add(t);
+		for (let o of mine) if (o.date > InvestBP.Start && o.date < t1) times.add(o.date);
+		return [...times].sort((a, b) => a - b).map(time => {
+			let v = k => Math.max(0, Math.round(first[k] - booked(k, time, t1) - rest[k] * (t1 - time) / day));
+			return { time: time, c: v('c'), g: v('g'), est: 1 };
+		});
 	},
 
 
@@ -391,9 +425,11 @@ let InvestBP = {
 		let from = Math.max(level, unlocked || 0),
 			sum = (list, a, b) => (list || []).slice(a, b).reduce((n, c) => n + (c || 0), 0), fp = sum(costs, level, to),
 			needC = 9 * sum(data.UnlockCosts?.CopperBlueprints, from, to), needG = 9 * sum(data.UnlockCosts?.GoldBlueprints, from, to),
+			// spent on the levels unlocked already: unlocking moves 9 from the stock to here, the bar keeps its height
+			spentC = 9 * sum(data.UnlockCosts?.CopperBlueprints, 0, from), spentG = 9 * sum(data.UnlockCosts?.GoldBlueprints, 0, from),
 			own = typeof GBLevels !== 'undefined' ? GBLevels.Plan(gb, to).filter(p => p.level > level && p.level <= to).reduce((n, p) => n + p.own, 0) : null;
 		return {
-			to: to, levels: Math.max(to - level, 0), fp: fp, own: own, avg: to > level ? fp / (to - level) : 0, needC: needC, needG: needG,
+			to: to, levels: Math.max(to - level, 0), fp: fp, own: own, avg: to > level ? fp / (to - level) : 0, needC: needC, needG: needG, spentC: spentC, spentG: spentG,
 			// both kinds: bronze below, gold above. Gold levels need bronze too (3 sets + 2 gold sets each in the table), so the
 			// room goes by the blueprints needed, a gold one counting GoldWeight times (wish of the user, 20.12.2026)
 			split: needC && needG ? Math.min(0.85, Math.max(0.15, needC / (needC + needG * InvestBP.GoldWeight))) : null
@@ -410,11 +446,12 @@ let InvestBP = {
 		let t = InvestDepth.t, list = InvestDepth.Snaps[gb] || [], now = list.at(-1) || { c: 0, g: 0 }, color = InvestDepth.Colors[i % InvestDepth.Colors.length],
 			entity = typeof GBLevels !== 'undefined' ? GBLevels.Entity(gb) : null, state = entity ? GBLevels.State(entity) : { level: 0, max: null },
 			goal = InvestBP.Goal(gb, state.level, state.max, s.target[gb]), num = InvestDepth.Num, pct = v => (v * 100).toFixed(1) + '%',
-			need = { c: goal?.needC || 0, g: goal?.needG || 0 },
+			need = { c: goal?.needC || 0, g: goal?.needG || 0 }, spent = { c: goal?.spentC || 0, g: goal?.spentG || 0 },
+			past = InvestBP.Pasts[gb] || [],
 			// what is missing, gold first; bronze when gold is full or not needed (wish of the user, 20.12.2026)
 			key = need.g && (now.g < need.g || now.c >= need.c) ? 'g' : 'c', other = key === 'g' ? 'c' : 'g',
-			points = list.length ? InvestDepth.Series(list.map(r => ({ time: r.time, v: r[key] })), s.days) : [],
-			rateOf = k => list.length ? InvestDepth.Rate(InvestDepth.Series(list.map(r => ({ time: r.time, v: r[k] })), s.days)) : null, fillOf = k => need[k] ? Math.min(1, now[k] / need[k]) : 1;
+			points = list.length ? InvestDepth.Series(past.concat(list).map(r => ({ time: r.time, v: r[key] })), s.days) : [],
+			rateOf = k => list.length ? InvestDepth.Rate(InvestDepth.Series(list.map(r => ({ time: r.time, v: r[k] })), s.days)) : null, fillOf = k => need[k] ? Math.min(1, (now[k] + spent[k]) / (need[k] + spent[k])) : 1;
 
 		// the bar fills up from below in the colour of the curve, bright edge on top
 		let seg = (from, to, c, top) => to > from ? `<div class="id-f${top ? ' id-top' : ''}" style="bottom:${pct(from)};height:${pct(to - from)};`
@@ -426,17 +463,18 @@ let InvestBP = {
 		else if (goal) fill = seg(0, need.g ? fillOf('g') : fillOf('c'), need.g ? InvestDepth.Gold : color, true);
 
 		let tip = !goal ? t('NoGoal') : [t('GoalLevel', { n: goal.to }) + (goal.levels ? ': ' + t('LevelsLeft', { n: goal.levels }) : ' ✓')]
-			.concat([t('BPNeed') + ': ' + [need.c ? num(now.c) + ' / ' + num(need.c) + ' ' + t('Bronze') : '', need.g ? num(now.g) + ' / ' + num(need.g) + ' ' + t('GoldLabel') : ''].filter(Boolean).join(', ') || '✓'])
+			.concat([t('BPNeed') + ': ' + (!need.c && !need.g ? t('NoBPNeeded') : '') + [need.c ? num(now.c) + ' / ' + num(need.c) + ' ' + t('Bronze') : '', need.g ? num(now.g) + ' / ' + num(need.g) + ' ' + t('GoldLabel') : ''].filter(Boolean).join(', ')])
 			.concat(goal.levels ? [t('AvgLevel') + ': ' + num(goal.avg) + ' FP', t('FPLeft') + ': ' + num(goal.fp)] : [])
 			.concat(goal.levels && goal.own !== null ? [t('OwnPart') + ': ≈ ' + num(goal.own)] : []).join('\n');
 		let gauge = `<div class="id-gauge${goal ? '' : ' id-off'}" title="${FH.HTML.Tooltip(tip)}">${fill}</div>`,
 			level = !entity ? t('NotBuilt') : t('Level', { n: state.level }) + (goal ? ` / <b>${goal.to}</b>` : ''),
 			// "94 / 2.000": the goal in blueprints stands out; ✓ once there are enough
 			// goal already unlocked (no blueprints needed any more): ✓ too (bug, 20.12.2026)
-			value = !list.length ? (goal && !need.c && !need.g ? '<span class="id-up">✓</span>' : '–')
+			// stock never seen: "?" with what to do, never 0 (20.12.2026: Arctic Orangery looked "not found")
+			value = !list.length ? `<span class="id-unknown" title="${FH.HTML.Tooltip(t('NoStockDesc'))}">?</span>` + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '')
 				: num(now[key]) + (goal && !need.c && !need.g ? ' <span class="id-up">✓</span>' : '') + (need[key] ? (now[key] >= need[key] ? ' <span class="id-up">✓</span>' : `<span class="id-target"> / ${need[key] >= 10000 ? InvestBP.Compact(need[key]) : num(need[key])}</span>`) : ''),
 			short = InvestBP.Compact,
-			small = now[other] || need[other] ? t(other === 'g' ? 'GoldN' : 'BronzeN', { n: short(now[other]) + (need[other] ? ' / ' + short(need[other]) : '') }) : '',
+			small = !list.length ? t('NoStock') : now[other] || need[other] ? t(other === 'g' ? 'GoldN' : 'BronzeN', { n: short(now[other]) + (need[other] ? ' / ' + short(need[other]) : '') }) : '',
 			// Ø per day of both kinds right above the line, bronze | gold (wish of the user, 20.12.2026)
 			day = k => { let r = rateOf(k); return `<span class="${k === 'g' ? 'id-gold' : 'id-bronze'}">${r === null ? '–' : t('PerDay', { n: InvestDepth.Dec(r) })}</span>`; },
 			rates = `<span class="id-rates">${day('c')}${list.some(r => r.g) || need.g ? '<i></i>' + day('g') : ''}</span>`;
@@ -447,7 +485,7 @@ let InvestBP = {
 			+ `<div class="id-ul"><i style="width:100%;background:${color}"></i></div>`
 			+ `<div class="id-gl"><span class="id-lv">${level}</span><span class="${other === 'g' ? 'id-gold' : 'id-bronze'}">${small}</span></div>`
 			+ `<div class="id-body">${gauge}<div class="id-plot">`
-			+ `<div class="idp" data-mini="1" data-smooth="1" data-points='${JSON.stringify(points)}' data-color="${key === 'g' ? InvestDepth.Gold : color}"></div>`
+			+ `<div class="idp" data-axes="1" data-smooth="1"${past.length ? ` data-real="${list[0].time}"` : ''} data-points='${JSON.stringify(points)}' data-color="${key === 'g' ? InvestDepth.Gold : color}"></div>`
 			+ `</div></div></div>`;
 	},
 
