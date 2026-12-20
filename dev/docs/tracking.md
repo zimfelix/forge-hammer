@@ -17,3 +17,7 @@ Handel, den **andere** annehmen, steht zusätzlich genau im Ereignis-Log (`Event
 ## scores (seit 20.12.2026 genauer)
 
 Eine Zeile je Spieler und Tag (`[player+date]`), Wert = letzter Stand des Tages. `time` ist seit 20.12.2026 die Zeit, zu der das Spiel die Punkte geschickt hat (`FriendsCompass.Points.Seen`: `scoreAt` der Liste oder `scl` aus `PlayerTrace`, der neuere), nicht mehr `lastSeen` der Liste; eigene Stadt mit `selfScoreAt`. Schema unverändert (Version 2). Nutzung und Dauerbetrieb → `friendscompass.md`, „Punkte-Änderung 7 Tage“.
+
+## othergbs (Dexie-Version 9, seit 20.12.2026)
+
+Letzter Stand jedes LG anderer Spieler aus deren LG-Liste (`key` = Spieler_Entity, Stufe, Fortschritt, MAX, eigene FP, Zeit, `fresh`), `othergbslog` eine Zeile, wenn ein LG neu ist, die Stufe wechselt oder MAX erreicht. Schreibt das Modul `opengbs` → `investment.md`.

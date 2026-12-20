@@ -231,6 +231,7 @@ Object.assign(Investment, {
 			<button id="invest-filter-reset" class="btn" title="${FH.t('Boxes.Investment.Filter.Reset')}">✕</button>
 			<span class="return-risk" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.RiskDesc'))}"></span>
 			<span id="invest-filter-count"></span>
+			<button id="invest-player-toggle" class="btn${Investment.PlayerView ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.OpenGBs.Toggle'))}">👥</button>
 			<button id="invest-compass-toggle" class="btn${Investment.ShowCompass ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>
 		</div>`;
 	},
@@ -275,6 +276,9 @@ Object.assign(Investment, {
 		});
 
 		$('#invest-filter-count').on('click', () => Investment.UnCap());
+		// fork: GB list of the player opened last instead of the contributions (opengbs module)
+		$('#invest-player-toggle').on('click', () => OpenGBs.Toggle());
+		if (Investment.PlayerView) OpenGBs.Render();
 		$('#invest-filter-reset').on('click', () => {
 			Investment.ResetFilter();
 			Investment.ApplyFilter();
@@ -438,6 +442,13 @@ Object.assign(Investment, {
 		}
 		let est = typeof PlayerTrace !== 'undefined' ? PlayerTrace.Estimate(playerId) : null;
 		if (!est) return `<td class="is-number text-center activity-cell" data-number="3"></td>`;
+		// guild members: the game shows their activity only with guild rights, so a see-through dot from the own estimate,
+		// green = probably active, red = not (wish of the user, 20.12.2026)
+		let d = FH.Players.Dict?.[playerId];
+		if (d?.IsGuildMember && !d.IsFriend) {
+			let on = est.level >= 2;
+			return `<td class="is-number text-center activity-cell" data-number="${est.level + 0.5}" title="${FH.HTML.escapeHtml(est.title)}"><span class="activity-mark activity-guild ${on ? 'on' : 'off'}">●</span></td>`;
+		}
 		return `<td class="is-number text-center activity-cell" data-number="${est.level + 0.5}" title="${FH.HTML.escapeHtml(est.title)}"><span class="activity-mark activity-est activity-${est.level}">○</span></td>`;
 	},
 
@@ -756,6 +767,18 @@ $(document).on('mousedown', '#InvestmentBody .investment-tabs > ul.horizontal > 
 		Investment.ApplyFilter();
 	}
 	if (left === '#invest-stats' && typeof InvestStats !== 'undefined') InvestStats.Reset();
+});
+
+// unfolding the box by hand counts like entering the town hall: the visit before ends, a new one starts (filters,
+// "all 960", sort back, "New" decides again). Folding changes nothing. Autofold clicks by trigger() and has no
+// originalEvent, so it is not counted (wish of the user, 20.12.2026)
+$(document).on('click', '#Investment .window-minimize', (e) => {
+	if (!e.originalEvent) return;
+	setTimeout(() => {
+		if (!$('#Investment').hasClass('open')) return;
+		Investment.LeaveList();
+		Investment.StartVisit?.();
+	}, 0);
 });
 
 {

@@ -15,6 +15,8 @@
  *  - daily:    one row per day with the latest totals (investments, profit, FP, friends)
  *  - own:      own points, won battles and era, one row per half hour (since 19.12.2026)
  *  - blueprints: every answer of the BlueprintService as it came (since 19.12.2026), evaluated later
+ *  - othergbs: latest state of every GB of other players whose GB list was opened, also without own FP (since
+ *              20.12.2026, opengbs module); othergbslog: one row when a GB is new, levels or reaches MAX
  *  - goodsflow: every change of a good with where it came from (since 20.12.2026): the stock the game sends, minus the
  *              last one, the source from the requests of the same answer (trade, battle, quest, made, research, other)
  * Only copies what the other modules already know, nothing is requested. Goods and units per hour and day are recorded by
@@ -114,6 +116,11 @@ let Tracking = {
 		});
 		db.version(8).stores({
 			goodsflow: 'key,time,good,src'
+		});
+		// GB lists of other players, also the GBs without own FP (opengbs module, 20.12.2026)
+		db.version(9).stores({
+			othergbs: 'key,player,time',
+			othergbslog: '[key+time],time,player'
 		});
 		Tracking.KeepStats();
 		setTimeout(Tracking.Sync, 60000);

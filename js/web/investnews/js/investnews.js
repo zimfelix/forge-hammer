@@ -365,8 +365,8 @@ Object.assign(Investment, {
 				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
 				<span class="news-cat">${Investment.BuildCatChip(k.split('_')[0])}</span>
 				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>(${n.level}→${n.level + 1})</small></span>
-				<span class="news-time">${moment(time).format('DD.MM. HH:mm')}</span>
 				<span class="news-num">${FH.HTML.Format(own || 0)}</span>
+				<span class="news-time">${moment(time).format('DD.MM. HH:mm')}</span>
 				<span></span>
 				<span class="news-num news-reward">${reward}</span>
 				<span class="news-num">${gain}</span>
@@ -378,8 +378,8 @@ Object.assign(Investment, {
 			<span class="news-all" title="${esc(t('All'))}">✓</span>
 			<span class="news-cat"></span>
 			<span class="news-gb"></span>
-			<span class="news-num news-sort${byPlace ? '' : ' sorted'}" data-sort="time" title="${esc(t('SortTime'))}">${t('Time')}</span>
 			<span class="news-num">${FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '')}</span>
+			<span class="news-num news-sort${byPlace ? '' : ' sorted'}" data-sort="time" title="${esc(t('SortTime'))}">${t('Time')}</span>
 			<span></span>
 			<span class="news-num">${t('Reward')}</span>
 			<span class="news-num">${FH.t('Boxes.Investment.Overview.Profit')}</span>
@@ -420,9 +420,12 @@ Object.assign(Investment, {
 			// tab not visible, no widths yet
 			if (!table.offsetWidth || check < 0 || inv < 0) return;
 
-			// #, player | ✓ | category | building, gold, activity | dates, progress, rank | invested | × | ↩ = reward | profit | BP
-			// (column "Left" gone since 20.12.2026, BP since 20.12.2026)
-			let edges = [0, left(check), left(check + 1), left(check + 2), left(check + 5), left(inv), left(inv + 1), left(inv + 2), left(inv + 3), left(inv + 4), left(inv + 5)];
+			// #, player | ✓ | category | building, rank | invested | dates, progress, gold, rest | × | ↩ = reward | profit | BP
+			// (column "Left" gone since 20.12.2026, BP since 20.12.2026; rank and invested left of the progress, gold right
+			// of it, activity at the very right since 20.12.2026)
+			let ratio = ths.findIndex(th => th.classList.contains('gbratio'));
+			if (ratio < 0) return;
+			let edges = [0, left(check), left(check + 1), left(check + 2), left(inv), left(inv + 1), left(ratio), left(ratio + 1), left(ratio + 2), left(ratio + 3), left(ratio + 4)];
 			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
 			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
 		});

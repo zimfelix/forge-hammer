@@ -288,10 +288,10 @@ let Investment = {
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Player') + '</th>' +
 			'<th class="is-number text-center invest-tooltip no-sort check-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.Desc')) + '">✓</th>' +
 			'<th class="is-number text-center invest-tooltip cat-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Cat.Desc')) + '"><span class="inv-cat inv-cat-head"></span></th>' +
-			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>' +
-			'<th class="is-number text-center invest-tooltip gbgold-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Gold')) + '"><span class="gold-tier"></span></th>');
-		// fork: activity right of the gold, left of the progress (wish of the user, 20.12.2026)
-		h.push('<th class="is-number text-center invest-tooltip activity-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Activity.Desc')) + '">' + FH.t('Boxes.Investment.Activity.Short') + '</th>');
+			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>');
+		// fork: rank and invested FP right of the building, left of the progress (wish of the user, 20.12.2026)
+		h.push('<th class="is-number text-center invest-tooltip rank-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RankDesc')) + '">' + FH.t('Boxes.Investment.Overview.RankShort') + '</th>');
+		h.push('<th class="is-number text-center invest-tooltip inv-head" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '') + '</th>');
 
 		if (showEntryDate) {
 			h.push('<th class="is-number invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.EntryTimeDesc')) + '">' + FH.t('Boxes.Investment.Overview.EntryTime') + '</th>');
@@ -301,19 +301,21 @@ let Investment = {
 			h.push('<th class="is-number invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.DateOfIncreaseDesc')) + '">' + FH.t('Boxes.Investment.Overview.DateOfIncrease') + '</th>');
 		}
 
-		h.push('<th class="is-number" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Progress') + '</th>');
+		h.push('<th class="is-number progress-head" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Progress') + '</th>');
+		// fork: gold right of the progress (wish of the user, 20.12.2026)
+		h.push('<th class="is-number text-center invest-tooltip gbgold-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Gold')) + '"><span class="gold-tier"></span></th>');
 
 		if (showRestFp) {
 			h.push('<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RestFPDesc')) + '">' + FH.t('Boxes.Investment.Overview.RestFP') + '</th>');
 		}
 
-		h.push('<th class="is-number text-center" data-type="invest-group">&nbsp;</th>' +
-			'<th class="is-number text-center invest-tooltip inv-head" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.InvestedDesc')) + '">' + FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '') + '</th>' +
-			'<th class="is-number text-center invest-tooltip gbratio" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RatioDesc')) + '">&times;</th>' +
+		h.push('<th class="is-number text-center invest-tooltip gbratio" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RatioDesc')) + '">&times;</th>' +
 			'<th class="is-number text-center invest-tooltip gbback" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.BackDesc')) + '">↩︎</th>' +
 			'<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.ProfitDesc')) + '">' + FH.t('Boxes.Investment.Overview.Profit') + '</th>');
 		h.push('<th class="is-number text-center bp-col" data-type="invest-group"><span class="blueprints" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Blueprints')) + '"></span></th>');
 		h.push('<th class="is-number text-center invest-tooltip" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Status.Desc')) + '"><span class="status-dot status-head"></span></th>');
+		// fork: activity at the very right, right of the status (wish of the user, 20.12.2026)
+		h.push('<th class="is-number text-center invest-tooltip activity-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Activity.Desc')) + '">' + FH.t('Boxes.Investment.Activity.Short') + '</th>');
 		
 		if(showMedals) {
 			h.push('<th class="is-number text-center" data-type="invest-group"><span class="medal" title="' + FH.HTML.Tooltip(FH.t('General.Medals')) + '"></span></th>');
@@ -378,8 +380,8 @@ let Investment = {
 				<td class="is-number text-center check-cell"><span class="invest-check"></span></td>
 				${Investment.BuildCatCell(contribution['playerId'])}`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
-			h.push(`<td class="is-number text-center gbgold" data-number="${isGold ? 1 : 0}">${isGold ? '<span class="gold-tier"></span>' : ''}</td>`);
-			h.push(Investment.BuildActivityCell(activity, contribution['playerId']));
+			h.push(`<td class="is-number text-center gbrank" data-number="${contribution['rank']}"><img class="rank invest-tooltip" data-placement="left" src="${FH.extUrl}js/web/x_img/gb_p${rankImageValue}.png" title="${FH.HTML.Tooltip(Investment.BuildRewardTip(contribution, !!isGold))}" /></td>`);
+			h.push(`<td class="is-number text-center gbinvestment" data-number="${contribution['currentFp']}">${contribution['currentFp']}</td>`);
 			
 			if (showEntryDate) {
 				h.push(`<td class="is-numeric" data-number="${moment(contribution['date']).format('YYMMDDHHmm')}">${moment(contribution['date']).format(FH.t('Date'))}</td>`);
@@ -392,13 +394,12 @@ let Investment = {
 			}
 
 			h.push(`<td class="is-number progress" data-number="${progressWidth}">${progress.html}</td>`);
+			h.push(`<td class="is-number text-center gbgold" data-number="${isGold ? 1 : 0}">${isGold ? '<span class="gold-tier"></span>' : ''}</td>`);
 
 			if (showRestFp) {
 				h.push(`<td class="is-number text-center" data-number="${restFp}">${restFp}</td>`);
 			}
 
-			h.push(`<td class="is-number text-center" data-number="${contribution['rank']}"><img class="rank invest-tooltip" data-placement="left" src="${FH.extUrl}js/web/x_img/gb_p${rankImageValue}.png" title="${FH.HTML.Tooltip(Investment.BuildRewardTip(contribution, !!isGold))}" /></td>`);
-			h.push(`<td class="is-number text-center gbinvestment" data-number="${contribution['currentFp']}">${contribution['currentFp']}</td>`);
 			h.push(Investment.BuildRatioCell(RealProfit, restFp));
 			h.push(`<td class="is-number text-center gbback" data-number="${Profit}">${Profit}</td>`);
 			h.push(`<td class="is-number text-center gbprofit" data-number="${RealProfit}"><b class="${RealProfitClass}">${RealProfit}</b></td>`);
@@ -406,6 +407,7 @@ let Investment = {
 			// second key: position in the game's list (page/row), so equal states stay in the in-game order
 			let posIndex = positions[contribution.playerId + '_' + contribution.entity_id];
 			h.push(`<td class="is-number text-center gbstatus" data-number="${status.sort * 100000 + (posIndex === undefined ? 9999 : posIndex)}">${Investment.BuildStatusDot(status, RealProfit < 0)}</td>`);
+			h.push(Investment.BuildActivityCell(activity, contribution['playerId']));
 			
 			if(showMedals) {
 				h.push(`<td class="is-number text-center gbmedals" data-number="${Medals}"><b class="${isSafe ? 'success' : 'warning'}">${FH.HTML.Format(Medals)}</b></td>`);
