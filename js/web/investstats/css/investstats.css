@@ -282,6 +282,8 @@
 /* net bank: bars per layer on hover (investchart, 20.12.2026) */
 #invest-stats .is-tip .is-bank-tip {
 	width: 250px;
+	margin: -2px -3px;
+	line-height: 1.2;
 	white-space: normal;
 }
 
@@ -290,7 +292,7 @@
 	grid-template-columns: 84px 1fr 46px 30px;
 	align-items: center;
 	gap: 5px;
-	margin-top: 4px;
+	margin-top: 2px;
 	white-space: nowrap;
 }
 
@@ -322,14 +324,18 @@
 	opacity: 0.7;
 }
 
+/* one line each, so the tooltip stays inside of the box (wish of the user, 20.12.2026) */
 #invest-stats .is-bank-desc {
-	font-size: 9.5px;
-	line-height: 1.25;
+	overflow: hidden;
+	font-size: 9px;
+	line-height: 1.15;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 	opacity: 0.55;
 }
 
 #invest-stats .is-bank-sum {
-	margin-top: 5px;
-	padding-top: 3px;
+	margin-top: 3px;
+	padding-top: 2px;
 	border-top: 1px solid rgba(255, 255, 255, 0.12);
 }

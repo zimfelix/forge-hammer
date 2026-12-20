@@ -481,9 +481,15 @@ let Investment = {
 				Investment.CalcFPs();
 			});
 
-			$('.invest-tooltip').tooltip({
+			$('.invest-tooltip').not('.invest-totals .invest-tooltip').tooltip({
 				html: true,
 				container: '#history-wrapper'
+			});
+			// fork: the figures in the tab bar lie outside of #history-wrapper, their tooltip was cut off there and never showed
+			// (wish of the user, 20.12.2026: a short hint on hover)
+			$('.invest-totals .invest-tooltip').tooltip({
+				html: true,
+				container: 'body'
 			});
 
 		});
