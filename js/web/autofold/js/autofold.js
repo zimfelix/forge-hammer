@@ -110,7 +110,7 @@ let AutoFold = {
 	 * friends compass (not removed, not pending).
 	 */
 	IsMate: (pid, player) => {
-		let d = FH.Players.Dict?.[pid], p = typeof FriendsCompass !== 'undefined' ? FriendsCompass.Load().players[pid] : null;
+		let d = FH.Players.Dict?.[pid], p = typeof FriendsCompass !== 'undefined' ? FriendsCompass.PeekPlayers()[pid] : null;
 		return !!(player?.is_friend || player?.is_guild_member || player?.is_neighbor || d?.IsFriend || d?.IsGuildMember || d?.IsNeighbor || (p && !p.removed && !p.pending));
 	},
 

@@ -267,3 +267,30 @@ let Backup = {
 
 
 Backup.Init();
+
+
+/**
+ * Speed (20.12.2026): large stores (friends compass 90 KB, guilds 320 KB, profit tracker 254 KB, InvestmentLook 187 KB)
+ * were parsed again on every read. ForkPeek keeps the parsed value as long as the stored text is the same and gives it
+ * frozen: only for callers that read. Writers keep their own Load (fresh object, changed, saved). Not strict mode, so a
+ * write to the frozen value is dropped like before on the fresh copy. prep: runs once on a fresh parse, tag: part of the
+ * cache key (e.g. a choice prep depends on).
+ */
+const ForkPeek = (() => {
+	const cache = {},
+		freeze = o => {
+			if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+				Object.freeze(o);
+				for (let k in o) freeze(o[k]);
+			}
+			return o;
+		};
+	return (key, prep, tag = '') => {
+		let raw = FH.Storage.getItem(key), c = cache[key + '|' + tag];
+		if (c && c.raw === raw) return c.val;
+		let val = JSON.parse(raw || 'null');
+		if (prep) val = prep(val);
+		cache[key + '|' + tag] = { raw, val: freeze(val) };
+		return val;
+	};
+})();

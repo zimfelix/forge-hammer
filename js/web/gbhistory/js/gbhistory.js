@@ -34,7 +34,7 @@ let GBHistory = {
 
 
 	Load: async (playerId) => {
-		let d = ProfitTracker.Load() || { done: [] }, rows = {};
+		let d = ProfitTracker.Peek() || { done: [] }, rows = {};
 		if (typeof Tracking !== 'undefined' && Tracking.db) {
 			for (let o of await Tracking.db.bookings.where('player').equals(playerId).toArray()) rows[o.key || o.k] = o;
 		}
@@ -96,7 +96,7 @@ let GBHistory = {
 		if (!GBHistory.Lines) return;
 		let gb = FH.Main.CurrentGB, playerId = gb?.Entity?.player_id;
 		if (!gb || gb.isPreviousLevel || !playerId || playerId === FH.Player.ID || typeof ProfitTracker === 'undefined') return;
-		let d = ProfitTracker.Load(), sig = (d?.done?.length || 0) + '|' + (d?.done?.at(-1)?.k || ''),
+		let d = ProfitTracker.Peek(), sig = (d?.done?.length || 0) + '|' + (d?.done?.at(-1)?.k || ''),
 			name = FH.Players.Dict[playerId]?.PlayerName || Calculator.PlayerName,
 			put = html => {
 				if (FH.Main.CurrentGB?.Entity?.player_id !== playerId) return;
@@ -150,14 +150,14 @@ Object.assign(GBHistory, {
 		let $btn = $('#invest-log-toggle');
 		if (!$btn.length) return;
 		let from = Date.now() - GBHistory.LogDays * 864e5,
-			n = (ProfitTracker.Load()?.wait || []).filter(o => (o.t || 0) > from).length;
+			n = (ProfitTracker.Peek()?.wait || []).filter(o => (o.t || 0) > from).length;
 		$btn.find('.gbh-badge').remove();
 		if (n) $btn.append(`<span class="gbh-badge" title="${FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.GBHistory.Log.Waiting'), { n: n }))}">${n}</span>`);
 	},
 
 
 	LogRows: async () => {
-		let d = ProfitTracker.Load() || { done: [], wait: [] }, from = Date.now() - GBHistory.LogDays * 864e5, rows = {};
+		let d = ProfitTracker.Peek() || { done: [], wait: [] }, from = Date.now() - GBHistory.LogDays * 864e5, rows = {};
 		if (typeof Tracking !== 'undefined' && Tracking.db) {
 			for (let o of await Tracking.db.bookings.where('date').above(from).toArray()) rows[o.key || o.k] = o;
 		}

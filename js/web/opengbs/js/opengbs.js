@@ -125,7 +125,7 @@ let OpenGBs = {
 	// category like the chips of the investments: compass category, without one '?', not in the compass (guild,
 	// neighbours, others) '–'
 	SignCat: (pid) => {
-		let p = typeof FriendsCompass !== 'undefined' ? FriendsCompass.Load().players[pid] : null;
+		let p = typeof FriendsCompass !== 'undefined' ? FriendsCompass.PeekPlayers()[pid] : null;
 		if (!p || p.removed || p.pending) return 'stranger';
 		return OpenGBs.SignLetters[p.cat] ? p.cat : 'unknown';
 	},

@@ -333,7 +333,7 @@ let Investment = {
 		let data = CurrentGB;
 		let positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}');
 		let marks = Investment.GetMarks();
-		let look = Investment.GetLook();
+		let look = Investment.PeekLook ? Investment.PeekLook() : Investment.GetLook();
 		let out = Investment.GetOut();
 		Investment.CompassPlayers = null;
 

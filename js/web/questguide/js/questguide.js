@@ -1436,10 +1436,26 @@ let QuestGuide = {
 		QuestGuide.ShowOthers();
 		QuestGuide.Tooltips();
 	};
+	// speed (20.12.2026, rule "collect always, show on demand"): every getUpdates refreshed twice (upstream handler and
+	// the one of the fork), also with the box folded. Folded = only out of date, unfolding draws once; calls in the same
+	// tick become one. The data are collected by the handlers either way.
+	let dirty = false, timer = null, watched = null;
 	Recurring.RefreshGui = () => {
-		refresh();
-		QuestGuide.ShowOthers();
-		QuestGuide.Tooltips();
+		let box = document.getElementById('RecurringQuestsBox');
+		if (box && box !== watched) {
+			watched = box;
+			new MutationObserver(() => { if (dirty && !box.classList.contains('closed')) Recurring.RefreshGui(); })
+				.observe(box, { attributes: true, attributeFilter: ['class'] });
+		}
+		if (box?.classList.contains('closed')) { dirty = true; return; }
+		if (timer) return;
+		timer = setTimeout(() => {
+			timer = null;
+			dirty = false;
+			refresh();
+			QuestGuide.ShowOthers();
+			QuestGuide.Tooltips();
+		}, 0);
 	};
 	Recurring.init = () => {
 		FH.HTML.AddCssFile('questguide');

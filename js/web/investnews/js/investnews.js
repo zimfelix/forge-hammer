@@ -339,9 +339,9 @@ Object.assign(Investment, {
 		let top = $('.invest-news-list').scrollTop() || 0;
 		$('#invest-news').remove();
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
-			booked = Object.fromEntries((typeof ProfitTracker !== 'undefined' && ProfitTracker.Load()?.done || []).map(o => [o.k, o])),
+			booked = Object.fromEntries((typeof ProfitTracker !== 'undefined' && ProfitTracker.Peek()?.done || []).map(o => [o.k, o])),
 			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
-			look = Investment.GetLook(),
+			look = Investment.PeekLook(),
 			byPlace = FH.Storage.getItem('InvestmentNewsSort') !== 'time',
 			list = Object.entries(news).map(([k, n]) => {
 				let id = k.split('_')[0], r = Investment.IsReachable(id);
@@ -471,6 +471,8 @@ Object.assign(Investment, {
 
 
 	GetLook: () => JSON.parse(FH.Storage.getItem('InvestmentLook') || 'null'),
+	// read only, cached and frozen (ForkPeek, speed 20.12.2026)
+	PeekLook: () => ForkPeek('InvestmentLook'),
 
 
 	/**
@@ -568,7 +570,7 @@ Object.assign(Investment, {
 	 */
 	RefreshLook: () => {
 		if (!$('#InvestmentTable').length) return;
-		let look = Investment.GetLook(),
+		let look = Investment.PeekLook(),
 			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
 			count = 0;
 		$('#InvestmentTable tbody tr[data-grown]').each(function () {

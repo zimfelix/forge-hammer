@@ -105,7 +105,7 @@ let GBLevels = {
 	 */
 	Relation: (id, sent) => {
 		let dict = FH.Players.Dict?.[id] || {},
-			compass = typeof FriendsCompass !== 'undefined' ? FriendsCompass.Load()?.players?.[id] : null,
+			compass = typeof FriendsCompass !== 'undefined' ? FriendsCompass.PeekPlayers()[id] : null,
 			friend = compass ? !compass.removed && !compass.pending : !!(sent?.is_friend ?? dict.IsFriend),
 			clan = sent?.clan_id ?? dict.ClanId,
 			rel = {};

@@ -96,7 +96,7 @@ Object.assign(Investment, {
 	 * null = not a friend (stranger, request still open or removed).
 	 */
 	FriendCat: (playerId) => {
-		let p = typeof FriendsCompass !== 'undefined' ? (Investment.CompassPlayers ||= FriendsCompass.Load()?.players || {})[playerId] : null;
+		let p = typeof FriendsCompass !== 'undefined' ? (Investment.CompassPlayers ||= FriendsCompass.PeekPlayers())[playerId] : null;
 		return p && !p.removed && !p.pending ? p.cat || 'open' : null;
 	},
 

@@ -116,6 +116,10 @@ let FriendsCompass = {
 	},
 
 
+	// players, read only, cached and frozen (ForkPeek, speed 20.12.2026)
+	PeekPlayers: () => ForkPeek('FriendsCompass')?.players || {},
+
+
 	Save: (data) => {
 		// shortened by the tracking module, once the old entries are in its database
 		FH.Storage.setItem('FriendsCompass', JSON.stringify(data));
@@ -385,6 +389,9 @@ let FriendsCompass = {
 			}
 			return g;
 		},
+
+		// read only, cached per ranking choice and frozen (ForkPeek, speed 20.12.2026)
+		Peek: () => ForkPeek(FriendsCompass.Guilds.Key, () => FriendsCompass.Guilds.Load(), FriendsCompass.Guilds.Category),
 
 		Save: (g) => {
 			for (let c of Object.values(g.clans)) { delete c.rank; delete c.rankAt; }
@@ -806,7 +813,7 @@ let FriendsCompass = {
 		</tr></thead><tbody>`);
 
 		let origin = FriendsCompass.Origin.Load(),
-			guilds = FriendsCompass.Guilds.Load();
+			guilds = FriendsCompass.Guilds.Peek();
 		for (let p of rows) {
 			let cat = p.cat || '';
 			let date = FriendsCompass.Filter === 'removed' ? p.removed : p.firstSeen;
@@ -1104,7 +1111,7 @@ let FriendsCompass = {
 	SortKey: (col, invest, profits) => {
 		let catOrder = { friend: 1, group: 2, snipe: 3, unknown: 4 };
 		let date = FriendsCompass.Filter === 'removed' ? 'removed' : 'firstSeen',
-			guilds = FriendsCompass.Guilds.Load(),
+			guilds = FriendsCompass.Guilds.Peek(),
 			role = p => { let m = guilds.players[p.id]; return m && m.clanId === p.clanId ? m : null; };
 		return {
 			rank: p => p.rank || null,

@@ -57,6 +57,8 @@ let ProfitTracker = {
 	 * places = final place and time of the level-up, boosts = own boost (copper, gold) since t. wait = levelled, final place unknown. done holds the last bookings only (older ones: tracking module), the sums are complete.
 	 */
 	Load: () => JSON.parse(FH.Storage.getItem(ProfitTracker.Key) || 'null'),
+	// read only, cached and frozen (ForkPeek, speed 20.12.2026)
+	Peek: () => ForkPeek(ProfitTracker.Key),
 	Save: (d) => FH.Storage.setItem(ProfitTracker.Key, JSON.stringify(d)),
 	Empty: () => ({ since: Date.now(), open: {}, wait: [], done: [], places: {}, boosts: [], players: {} }),
 
