@@ -432,32 +432,20 @@
 	opacity: 0.65;
 }
 
-#FriendsCompassBody .fc-table th.fc-bp:not(.fc-bp-g):not(.fc-bp-prio) { color: #d08a4a; }
+/* text in the colour of the kind; the two ◆ heads blue with a line in the colour of the kind (21.12.2026) */
+#FriendsCompassBody .fc-table .fc-bp { color: #d08a4a; }
 #FriendsCompassBody .fc-table .fc-bp-g { color: #f0c040; }
-#FriendsCompassBody .fc-table th.fc-bp-prio { color: #1e90ff; }
-#FriendsCompassBody .fc-table td.fc-bp-prio:not(.fc-bp-g) small { color: #d08a4a; opacity: 0.9; }
+#FriendsCompassBody .fc-table .fc-bp-prio small { opacity: 0.9; }
+#FriendsCompassBody .fc-table th.fc-bp-prio { color: #1e90ff; box-shadow: inset 0 -2px 0 #d08a4a; }
+#FriendsCompassBody .fc-table th.fc-bp-prio.fc-bp-g { box-shadow: inset 0 -2px 0 #f0c040; }
 
-/* ◆ choice and bronze/gold switch next to the search (21.12.2026) */
+/* ◆ choice next to the search (21.12.2026) */
 #FriendsCompassBody .fc-bp-switch {
 	display: inline-flex;
 	align-items: center;
-	gap: 2px;
 	margin-left: 4px;
 	flex-shrink: 0;
 }
-
-#FriendsCompassBody .fc-bp-kind {
-	padding: 0 3px;
-	border-radius: 3px;
-	font-size: 10px;
-	font-weight: bold;
-	line-height: 14px;
-	color: #111;
-	cursor: pointer;
-}
-
-#FriendsCompassBody .fc-bp-kind-b { background: #d08a4a; }
-#FriendsCompassBody .fc-bp-kind-g { background: #f0c040; }
 
 #FriendsCompassBody .fc-bp-special {
 	color: #1e90ff;
@@ -485,6 +473,16 @@
 #FriendsCompassBody .fc-table td {
 	padding: 1px 4px;
 	line-height: 18px;
+}
+
+/* number columns closer together, so the player name keeps more room (21.12.2026, wish of the user) */
+#FriendsCompassBody .fc-table .fc-pts,
+#FriendsCompassBody .fc-table .fc-date,
+#FriendsCompassBody .fc-table .fc-inv,
+#FriendsCompassBody .fc-table .fc-gain,
+#FriendsCompassBody .fc-table .fc-bp {
+	padding-left: 2px;
+	padding-right: 2px;
 }
 
 /* activity column (same colours as the investments box) */

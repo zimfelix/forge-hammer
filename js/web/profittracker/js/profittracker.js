@@ -355,8 +355,6 @@ let ProfitTracker = {
 	// b/g = bronze/gold, pb/pg = of the special GBs (◆, Investment.GetSpecial), miss = bookings without a number (≥)
 	BP: null,
 	// the ◆ column shows bronze or gold of the special GBs, switched next to the search of the compass (21.12.2026)
-	PrioKind: () => FH.Storage.getItem('CompassPrioBP') === 'g' ? 'g' : 'b',
-	SetPrioKind: (k) => FH.Storage.setItem('CompassPrioBP', k),
 	LoadDone: async () => {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return;
 		let d = ProfitTracker.Load() || ProfitTracker.Empty(), all = {}, out = {};
@@ -469,18 +467,26 @@ let ProfitTracker = {
 	 * Blueprints of the booked investments of a player: bronze, gold, special GBs (◆) as "bronze·gold". "≥" when bookings
 	 * without a number are among them (before 19.12.2026 or final place unknown). Nothing is estimated.
 	 */
+	/**
+	 * BP columns of the friends compass that are switched on (settings): bronze, gold, ◆ bronze, ◆ gold (21.12.2026:
+	 * two ◆ columns instead of the switch Br/Au, text in the colour of the kind).
+	 */
+	BPCols: () => [
+		{ key: 'bpBronze', sort: 'bpb', v: 'b', cls: 'fc-bp' },
+		{ key: 'bpGold', sort: 'bpg', v: 'g', cls: 'fc-bp fc-bp-g' },
+		{ key: 'bpSpecBronze', sort: 'bppb', v: 'pb', cls: 'fc-bp fc-bp-prio', special: true },
+		{ key: 'bpSpecGold', sort: 'bppg', v: 'pg', cls: 'fc-bp fc-bp-prio fc-bp-g', special: true }
+	].filter(c => typeof FriendsCompass === 'undefined' || FriendsCompass.GetSetting(c.key)),
+
+
 	BPCells: (id) => {
-		let s = ProfitTracker.BP?.[id];
-		if (!s) return '<td class="fc-bp"></td><td class="fc-bp"></td><td class="fc-bp fc-bp-prio"></td>';
+		let s = ProfitTracker.BP?.[id], cols = ProfitTracker.BPCols();
+		if (!s) return cols.map(c => `<td class="${c.cls}"></td>`).join('');
 		let ge = s.miss ? '≥' : '',
 			n = v => v ? ge + FriendsCompass.ShortNumber(v) : (ge ? '≥0' : ''),
 			tip = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Tip'), { b: FH.HTML.Format(s.b), g: FH.HTML.Format(s.g), pb: FH.HTML.Format(s.pb), pg: FH.HTML.Format(s.pg) })
 				+ (s.re ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Rebuilt'), { n: s.re }) : '')
-				+ (s.miss ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Miss'), { n: s.miss }) : '')),
-			gold = ProfitTracker.PrioKind() === 'g',
-			prio = n(gold ? s.pg : s.pb);
-		return `<td class="fc-bp" title="${tip}"><small>${n(s.b)}</small></td>`
-			+ `<td class="fc-bp fc-bp-g" title="${tip}"><small>${n(s.g)}</small></td>`
-			+ `<td class="fc-bp fc-bp-prio${gold ? ' fc-bp-g' : ''}" title="${tip}"><small>${prio}</small></td>`;
+				+ (s.miss ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Miss'), { n: s.miss }) : ''));
+		return cols.map(c => `<td class="${c.cls}" title="${tip}"><small>${n(s[c.v])}</small></td>`).join('');
 	}
 };

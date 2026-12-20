@@ -717,7 +717,8 @@ let FriendsCompass = {
 		h.push(`<button id="fc-log-toggle" class="btn btn-mid${FriendsCompass.ShowLog ? ' btn-active' : ''}">${FH.t('Boxes.FriendsCompass.Log')}</button>`);
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
 		// special GBs (◆) next to the search: choice and bronze/gold of the ◆ column (wish of the user, 21.12.2026)
-		h.push(`<span class="fc-bp-switch"><span class="fc-bp-special" title="${esc(FH.t('Boxes.ProfitTracker.BP.SpecialPick'))}">◆</span><span class="fc-bp-kind fc-bp-kind-${ProfitTracker?.PrioKind?.() || 'b'}" title="${esc(FH.t('Boxes.ProfitTracker.BP.KindSwitch'))}">${(ProfitTracker?.PrioKind?.() || 'b') === 'g' ? 'Au' : 'Br'}</span></span>`);
+		// two ◆ columns instead of the Br/Au switch (21.12.2026), so only the choice is left here
+		h.push(`<span class="fc-bp-switch"><span class="fc-bp-special" title="${esc(FH.t('Boxes.ProfitTracker.BP.SpecialPick'))}">◆</span></span>`);
 		h.push(`<div class="fc-summary">`);
 		h.push(FriendsCompass.BuildCatStats(members));
 		h.push(FriendsCompass.BuildCapacity(ranked.filter(p => !p.self).length, pendingList.length, members, data.since));
@@ -769,6 +770,8 @@ let FriendsCompass = {
 			sortCol = FriendsCompass.SortCol || (profits && FriendsCompass.Filter === 'snipe' ? 'profit' : null),
 			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : -1;
 		if (!profits && ['stake', 'return', 'profit'].includes(sortCol)) sortCol = null;
+		// the single ◆ column of before (bpp) is gone, a hidden BP column does not sort either
+		if (sortCol === 'bpp' || (sortCol?.startsWith('bp') && !ProfitTracker.BPCols?.().some(c => c.sort === sortCol))) sortCol = null;
 
 		// column sort (click on a header), before working mode so it orders inside the open / sorted blocks
 		if (sortCol) {
@@ -811,9 +814,7 @@ let FriendsCompass = {
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
 			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc'))
-				+ th('bpb', 'fc-bp', FH.t('Boxes.ProfitTracker.BP.Bronze'), false, FH.t('Boxes.ProfitTracker.BP.Desc'))
-				+ th('bpg', 'fc-bp fc-bp-g', FH.t('Boxes.ProfitTracker.BP.Gold'), false, FH.t('Boxes.ProfitTracker.BP.Desc'))
-				+ th('bpp', 'fc-bp fc-bp-prio' + (ProfitTracker.PrioKind() === 'g' ? ' fc-bp-g' : ''), '◆', false, FH.t('Boxes.ProfitTracker.BP.PrioDesc')) : ''}
+				+ ProfitTracker.BPCols().map(c => th(c.sort, c.cls, c.special ? '◆' : FH.t('Boxes.ProfitTracker.BP.Bronze'), false, FH.t(c.special ? 'Boxes.ProfitTracker.BP.PrioDesc' : 'Boxes.ProfitTracker.BP.Desc'))).join('') : ''}
 			${showDate ? th('date', dateCls, (FriendsCompass.Filter === 'removed' ? '' : `<span class="fc-colswap" title="${FH.t('Boxes.FriendsCompass.Points.Swap')}">⇄</span>`) + FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : pts ? 'Boxes.FriendsCompass.Points.Head' + (FriendsCompass.Points.Pct() ? 'Pct' : '') : 'Boxes.FriendsCompass.FirstSeen').replace('__days__', FriendsCompass.Points.Days()), false, pts ? FriendsCompass.Points.T(FriendsCompass.Points.Pct() ? 'DescPct' : 'Desc') : '') : ''}
 		</tr></thead><tbody>`);
 
@@ -841,7 +842,7 @@ let FriendsCompass = {
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 6 : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 3 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 
@@ -950,7 +951,8 @@ let FriendsCompass = {
 	},
 
 
-	SettingsDefaults: { showSinceCol: 1, crownTopOnly: 1 },
+	// the four BP columns can be hidden one by one (wish of the user, 21.12.2026: e.g. bronze no longer relevant)
+	SettingsDefaults: { showSinceCol: 1, crownTopOnly: 1, bpBronze: 1, bpGold: 1, bpSpecBronze: 1, bpSpecGold: 1 },
 
 
 	GetSetting: (key) => {
@@ -965,6 +967,8 @@ let FriendsCompass = {
 
 		c.push(box('showSinceCol', FH.t('Boxes.FriendsCompass.Settings.SinceCol')));
 		c.push(box('crownTopOnly', FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Settings.CrownTopOnly'), { top: FriendsCompass.Guilds.Highlight })));
+		c.push(`<hr /><p><strong>${FH.t('Boxes.FriendsCompass.Settings.BPCols')}</strong></p>`);
+		for (let k of ['bpBronze', 'bpGold', 'bpSpecBronze', 'bpSpecGold']) c.push(box(k, FH.t('Boxes.FriendsCompass.Settings.' + k)));
 		c.push(`<hr /><p><button id="fc-export" class="btn btn-mid" title="${FH.t('Boxes.FriendsCompass.ExportDesc')}">${FH.t('Boxes.FriendsCompass.Export')}</button></p>`);
 		let players = Object.values(FriendsCompass.Load().players).filter(p => !p.removed && !(p.pending && p.incoming));
 		c.push(`<hr /><p title="${FH.t('Boxes.FriendsCompass.GuildsDesc')}"><strong>${FH.t('Boxes.FriendsCompass.Guilds')}</strong></p>`);
@@ -1147,7 +1151,8 @@ let FriendsCompass = {
 			profit: p => { let s = profits[p.id]; return s && s.n ? s.profit : null; },
 			bpb: p => ProfitTracker.BP?.[p.id]?.b || null,
 			bpg: p => ProfitTracker.BP?.[p.id]?.g || null,
-			bpp: p => ProfitTracker.BP?.[p.id]?.[ProfitTracker.PrioKind() === 'g' ? 'pg' : 'pb'] || null,
+			bppb: p => ProfitTracker.BP?.[p.id]?.pb || null,
+			bppg: p => ProfitTracker.BP?.[p.id]?.pg || null,
 			date: p => FriendsCompass.Filter !== 'removed' && FriendsCompass.Points.Mode() === 'pts' ? (c => c ? (FriendsCompass.Points.Pct() ? c.pct : c.d7) : null)(FriendsCompass.Points.Change(p)) ?? null : p[date] || null
 		}[col];
 	},
@@ -1241,12 +1246,7 @@ let FriendsCompass = {
 			}
 		});
 
-		// ◆ in the head of the BP column of the special GBs: the same choice as in the investments (21.12.2026)
-		$('#FriendsCompassBody .fc-bp-kind').on('click', function (e) {
-			e.stopPropagation();
-			ProfitTracker.SetPrioKind(ProfitTracker.PrioKind() === 'g' ? 'b' : 'g');
-			FriendsCompass.BuildBody();
-		});
+		// ◆ next to the search: the same choice of special GBs as in the investments (21.12.2026)
 		$('#FriendsCompassBody .fc-bp-special').on('click', function (e) {
 			e.stopPropagation();
 			if (typeof Investment === 'undefined') return;
