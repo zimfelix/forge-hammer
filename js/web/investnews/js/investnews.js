@@ -80,14 +80,15 @@ Object.assign(Investment, {
 		look = { base: base, cur: cur, seen: seen };
 		// nothing to do where the place is safe or out: ticked off right away, pale until the town hall is closed.
 		// Friends who do not snipe are only pale and further down, never ticked off by themselves (wish of the user,
-		// 20.12.2026: ticked off by hand or ⌥↩ like the others)
+		// 20.12.2026: ticked off by hand or ⌥↩ like the others). Players without any relation (stranger, request still
+		// open) are ticked off: their GBs cannot be opened (wish of the user, 21.12.2026)
 		let out = Investment.GetOut(), keep = {};
 		Investment.CompassPlayers = null;
 		for (let c of list) {
 			let key = c.player.player_id + '_' + c.entity_id;
 			if (!cur[key]) continue;
 			if (out[key] === (Number(cur[key].level) || 0)) keep[key] = out[key];
-			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0)) Investment.SetSeen(look, key);
+			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0) || !Investment.IsReachable(c.player.player_id)) Investment.SetSeen(look, key);
 		}
 		Investment.SaveLook(look);
 		// out only lasts for its level
@@ -171,9 +172,9 @@ Object.assign(Investment, {
 	 */
 	SeeEverything: () => {
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
-			keys = Object.keys(news).filter(k => !news[k].seen),
-			// already ticked off (by hand or by opening the player): gone at once (wish of the user, 20.12.2026)
-			done = Object.keys(news).filter(k => news[k].seen),
+			keys = Object.keys(news).filter(k => !Investment.NewsSeen(news, k)),
+			// already ticked off (by hand, by opening the player or without relation): gone at once (wish of the user, 20.12.2026)
+			done = Object.keys(news).filter(k => Investment.NewsSeen(news, k)),
 			rows = $('#InvestmentTable tbody tr[data-grown]').filter((i, el) => Number(el.dataset.grown) > 0).length;
 		if (!keys.length && !rows && !done.length) {
 			if (Investment.OnlyChanged) $('#invest-look').trigger('click');
@@ -248,7 +249,7 @@ Object.assign(Investment, {
 	 */
 	LeaveList: () => {
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
-			done = Object.keys(news).filter(k => news[k].seen);
+			done = Object.keys(news).filter(k => Investment.NewsSeen(news, k));
 		if (done.length) Investment.CheckNews(done);
 		Investment.NewOrder = null;
 
@@ -303,7 +304,9 @@ Object.assign(Investment, {
 
 
 	/**
-	 * One line per finished GB above the table, newest first or by # (page/row of the other GB, InvestmentNewsSort).
+	 * One line per finished GB above the table, by # (page/row of the other GB) or newest first (InvestmentNewsSort).
+	 * Special buildings (Arc) first, players without any relation ticked off (only shown, not saved, so an accepted
+	 * request counts at once) and at the very bottom (wish of the user, 21.12.2026).
 	 * With the result as soon as the profit tracker has booked it.
 	 */
 	ShowNews: () => {
@@ -313,9 +316,12 @@ Object.assign(Investment, {
 			booked = Object.fromEntries((typeof ProfitTracker !== 'undefined' && ProfitTracker.Load()?.done || []).map(o => [o.k, o])),
 			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
 			look = Investment.GetLook(),
-			byPlace = FH.Storage.getItem('InvestmentNewsSort') === 'place',
-			list = Object.entries(news).map(([k, n]) => ({ k: k, n: n, b: booked[k], t: booked[k]?.d || n.t, p: Investment.GetNewsPlace(k.split('_')[0], positions, look), w: Investment.IsWatched(k.split('_')[0]) }))
-				.sort((a, b) => b.w - a.w || (byPlace ? a.p - b.p : 0) || b.t - a.t),
+			byPlace = FH.Storage.getItem('InvestmentNewsSort') !== 'time',
+			list = Object.entries(news).map(([k, n]) => {
+				let id = k.split('_')[0], r = Investment.IsReachable(id);
+				return { k: k, n: r || n.seen ? n : Object.assign({}, n, { seen: true }), b: booked[k], t: booked[k]?.d || n.t, p: Investment.GetNewsPlace(id, positions, look), w: Investment.IsWatched(id), r: r,
+					s: r && Investment.IsSpecialGB(booked[k]?.e, n.gb) };
+			}).sort((a, b) => b.r - a.r || b.s - a.s || b.w - a.w || (byPlace ? a.p - b.p : 0) || b.t - a.t),
 			esc = FH.HTML.escapeHtml,
 			t = key => FH.t('Boxes.Investment.News.' + key);
 		if (!list.length) return;
@@ -365,7 +371,7 @@ Object.assign(Investment, {
 		$('#invest-news').on('click', '.news-check', function () {
 			Investment.CheckNews([$(this).closest('.invest-news-row').attr('data-key')]);
 		}).on('click', '.news-sort', function () {
-			if ($(this).attr('data-sort') === 'place') FH.Storage.setItem('InvestmentNewsSort', 'place');
+			if ($(this).attr('data-sort') === 'time') FH.Storage.setItem('InvestmentNewsSort', 'time');
 			else FH.Storage.removeItem('InvestmentNewsSort');
 			$('.invest-news-list').scrollTop(0);
 			Investment.ShowNews();
@@ -404,6 +410,13 @@ Object.assign(Investment, {
 		});
 		Investment.NewsObserver.observe(table);
 	},
+
+
+	/**
+	 * Finished GB counts as ticked off: by hand, by opening the player, or the player has no relation (stranger, request
+	 * still open; read anew each time, wish of the user, 21.12.2026).
+	 */
+	NewsSeen: (news, k) => !!news[k]?.seen || !Investment.IsReachable(k.split('_')[0]),
 
 
 	CheckNews: (keys) => {
@@ -511,8 +524,11 @@ Object.assign(Investment, {
 			rows = $('#InvestmentTable tbody tr[data-grown]').toArray().filter(el => Number(el.dataset.grown) || Number(el.dataset.seen)),
 			now = new Map(rows.map((el, i) => [el, i]));
 		for (let el of rows) order[el.dataset.key] ??= positions[el.dataset.key] ?? 9999;
-		let group = el => ({ safe: 2, out: 3 })[el.dataset.status] || (el.dataset.watch === '0' ? 1 : 0);
-		$('#InvestmentTable tbody').prepend(rows.sort((a, b) => group(a) - group(b) || (sorted ? now.get(a) - now.get(b) : order[a.dataset.key] - order[b.dataset.key])));
+		// special buildings (Arc) first, before the status; players without any relation at the very bottom (21.12.2026)
+		let reach = el => Investment.IsReachable(el.dataset.player),
+			first = el => reach(el) && Investment.IsSpecialGB(el.dataset.gb) ? 0 : 1,
+			group = el => !reach(el) ? 4 : ({ safe: 2, out: 3 })[el.dataset.status] || (el.dataset.watch === '0' ? 1 : 0);
+		$('#InvestmentTable tbody').prepend(rows.sort((a, b) => first(a) - first(b) || group(a) - group(b) || (sorted ? now.get(a) - now.get(b) : order[a.dataset.key] - order[b.dataset.key])));
 	},
 
 

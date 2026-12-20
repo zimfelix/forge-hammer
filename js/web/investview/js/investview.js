@@ -106,9 +106,34 @@ Object.assign(Investment, {
 
 
 	/**
-	 * Worth a look: snipes and strangers. Friends of the other categories do not snipe, their changes need no look.
+	 * Worth a look: snipes and strangers whose GBs can be opened (guild, neighbour). Friends of the other categories do
+	 * not snipe, their changes need no look.
 	 */
-	IsWatched: (playerId) => ['snipe', null].includes(Investment.FriendCat(playerId)),
+	IsWatched: (playerId) => {
+		let cat = Investment.FriendCat(playerId);
+		return cat === 'snipe' || (cat === null && Investment.IsReachable(playerId));
+	},
+
+
+	/**
+	 * GBs of the player can be opened: friend in the compass or in the game, guild member or neighbour. Read anew for
+	 * every table, so an accepted request counts at once. Without any of these (stranger, request still open) nothing
+	 * can be done there: ticked off and at the very bottom (wish of the user, 21.12.2026).
+	 */
+	IsReachable: (playerId) => {
+		if (Investment.FriendCat(playerId) !== null) return true;
+		let d = FH.Players.Dict?.[playerId];
+		return !!(d && (d.IsFriend || d.IsGuildMember || d.IsNeighbor));
+	},
+
+
+	/**
+	 * Special building (blue, by default the Arc): always first in "New" and in the finished GBs, if it can be reached.
+	 */
+	IsSpecialGB: (gb, name) => {
+		let ids = Investment.GetSpecial();
+		return ids.includes(gb) || (!!name && ids.some(id => FH.Main.CityEntities?.[id]?.name === name));
+	},
 
 
 	CatOrder: { snipe: 0, stranger: 1, unknown: 2, group: 3, friend: 4, open: 5 },
