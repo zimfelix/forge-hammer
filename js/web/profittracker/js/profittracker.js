@@ -357,9 +357,17 @@ let ProfitTracker = {
 	// the ◆ column shows bronze or gold of the special GBs, switched next to the search of the compass (21.12.2026)
 	LoadDone: async () => {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return;
-		let d = ProfitTracker.Load() || ProfitTracker.Empty(), all = {}, out = {};
+		// only when something changed (perfprobe 21.12.2026: every drawing of the compass read and summed everything again,
+		// 1.4 s of long tasks in 4 min): same stored tracker and same number of bookings → the sums are still right
+		let raw = FH.Storage.getItem(ProfitTracker.Key) + '|' + FH.Storage.getItem('InvestmentSpecial'), count; // ◆ choice changes the sums too
+		try { count = await Tracking.db.bookings.count(); }
+		catch (e) { return console.warn('[ProfitTracker]', e); }
+		if (raw === ProfitTracker.DoneRaw && count === ProfitTracker.DoneCount && ProfitTracker.BP) return;
+		let d = ProfitTracker.Peek() || ProfitTracker.Empty(), all = {}, out = {};
 		try { for (let o of await Tracking.db.bookings.toArray()) all[o.key] = o; }
 		catch (e) { return console.warn('[ProfitTracker]', e); }
+		ProfitTracker.DoneRaw = raw;
+		ProfitTracker.DoneCount = count;
 		for (let o of d.done) if (o.k) all[o.k] = Object.assign({ player: o.p }, o);
 		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
 		let bp = {}, table = ProfitTracker.BPTable(Object.values(all).concat(Object.values(d.open), d.wait || []));

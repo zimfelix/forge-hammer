@@ -62,7 +62,8 @@ let OpenGBs = {
 			let key = pid + '_' + x.entity_id,
 				old = cache[key],
 				level = Number(x.level) || 0,
-				maxed = !x.max_progress || (!!x.maxLevel && level >= x.maxLevel),
+				// "Warten" (fully paid, waiting for the owner to level up) counts like MAX (wish of the user, 21.12.2026)
+				maxed = !x.max_progress || (!!x.maxLevel && level >= x.maxLevel) || (Number(x.current_progress) || 0) >= Number(x.max_progress),
 				gold = x.currentTier ? x.currentTier.value === 'gold' : (typeof GreatBuildings !== 'undefined' && !!GreatBuildings.IsGoldTier?.(x.city_entity_id, level)),
 				row = {
 					key: key, player: pid, name: x.player.name, gb: x.city_entity_id, gbName: x.name,
@@ -85,6 +86,12 @@ let OpenGBs = {
 			if (log.length) await Tracking.db.othergbslog.bulkPut(log);
 		});
 
+		// the sign lives in the GB calculator: right after the start no GB was opened yet, so the calculator is not there;
+		// open it empty like the game would for a GB (wish of the user, 21.12.2026), the sign follows at once
+		if (!$('#OwnPartBox').length && typeof Parts !== 'undefined') {
+			Parts.View = 'calculator';
+			Parts.Show();
+		}
 		// the sign follows the list that is open (rule: collect always, show only what is seen)
 		OpenGBs.Sign();
 	},

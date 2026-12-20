@@ -99,10 +99,9 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 3. Neues Issue mit Screenshots: Interesse an einer Freundesliste?
 4. Erst nach Zusage `pr/friends-list` auf `upstream/main` anlegen, abgespeckt. Vorschlag: **hinein** Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen; **nicht hinein** Kategorie Snipe und Snipe-Vorschlag, Verknüpfung mit Investitionen, Backup, Hotkeys, Box-Layout, Aktivitäts-Schätzung.
 
-**Offene Tests:**
+**Offene Tests** (bereinigt 21.12.2026; Arche-Tausch und Gold-Stufen im Rechner bestanden, alle anderen vom Nutzer abgehakt, nicht mehr ansprechen):
 
-- **Auf- und Zuklappen** (`autofold`, gemeldet 20.12.2026, im Hinterkopf): klappt nur manchmal bzw. setzt zurück, vor allem ohne Rathaus im Hintergrund. Noch nicht untersucht.
-- **Arche-Bonus live**: abgeschlossen 20.12.2026 (Bonus 32 % ab 20.12. 20:19 richtig verbucht, offene Werte ohne Neuladen gestiegen). Offen: Gold-Stufen mit g = 0 (ohne Arche-Bonus?) an einem Gold-LG im Rechner prüfen (→ `dev/docs/profittracker.md`).
+- **perfprobe** für den Auslöser `newEvent` (fertige LGs live, 21.12.2026).
 
 **Diagnose:** `js/web/perfprobe/` (Messung der Bremsen, `copy(FHPerf())` in der Konsole) liegt nur lokal (`.git/info/exclude`), **nie committen**. Seit 20.12.2026 nicht geladen (Messung abgeschlossen, Nutzer: „Ruckeln passt“); für eine Messung nach der Regel oben den Eintrag `perfprobe` in `js/internal.json` vorübergehend ergänzen und vor dem Commit wieder entfernen. Ebenso `js/web/wsprobe/` und der Eintrag `wsprobe` (seit 20.12.2026: schickt das Spiel per WebSocket etwas, wenn andere in LGs einzahlen? `copy(FHWs())`).
 
