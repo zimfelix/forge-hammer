@@ -717,6 +717,8 @@ let FriendsCompass = {
 		h.push(`<button id="fc-log-toggle" class="btn btn-mid${FriendsCompass.ShowLog ? ' btn-active' : ''}">${FH.t('Boxes.FriendsCompass.Log')}</button>`);
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
 		// special GBs (◆) next to the search: choice and bronze/gold of the ◆ column (wish of the user, 21.12.2026)
+		// dots per page (◉) on or off like in the investments, off by default (wish of the user, 21.12.2026)
+		h.push(`<button id="fc-compass-toggle" class="btn${FriendsCompass.ShowDots() ? ' btn-active' : ''}" title="${esc(FH.t('Boxes.FriendsCompass.DotsToggle'))}">◉</button>`);
 		// two ◆ columns instead of the Br/Au switch (21.12.2026), so only the choice is left here
 		h.push(`<span class="fc-bp-switch"><span class="fc-bp-special" title="${esc(FH.t('Boxes.ProfitTracker.BP.SpecialPick'))}">◆</span></span>`);
 		h.push(`<div class="fc-summary">`);
@@ -731,7 +733,8 @@ let FriendsCompass = {
 			return;
 		}
 
-		// compass: one dot per friend, 5 per page like the social bar
+		// compass: one dot per friend, 5 per page like the social bar; only drawn when switched on (◉)
+		if (FriendsCompass.ShowDots()) {
 		h.push(`<div id="fc-compass" class="dark-bg">`);
 		let pages = ranked.length ? ranked[ranked.length - 1].page : 0;
 		for (let page = 1; page <= pages; page++) {
@@ -751,6 +754,7 @@ let FriendsCompass = {
 			h.push(`</div>`);
 		}
 		h.push(`</div>`);
+		}
 
 		if (FriendsCompass.ShowLog) {
 			h.push(FriendsCompass.BuildLog(data));
@@ -952,6 +956,10 @@ let FriendsCompass = {
 
 
 	// the four BP columns can be hidden one by one (wish of the user, 21.12.2026: e.g. bronze no longer relevant)
+	// dots per page (◉), off unless switched on (21.12.2026)
+	ShowDots: () => FH.Storage.getItem('FriendsCompassDots') === '1',
+
+
 	SettingsDefaults: { showSinceCol: 1, crownTopOnly: 1, bpBronze: 1, bpGold: 1, bpSpecBronze: 1, bpSpecGold: 1 },
 
 
@@ -1280,6 +1288,11 @@ let FriendsCompass = {
 
 		$('#fc-working').on('click', function () {
 			FriendsCompass.Working = !FriendsCompass.Working;
+			FriendsCompass.BuildBody();
+		});
+
+		$('#fc-compass-toggle').on('click', function () {
+			FH.Storage.setItem('FriendsCompassDots', FriendsCompass.ShowDots() ? '0' : '1');
 			FriendsCompass.BuildBody();
 		});
 

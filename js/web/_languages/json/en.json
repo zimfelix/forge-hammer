@@ -1011,6 +1011,7 @@
   "Boxes.BoxLayout.Save": "Save position and size as default",
   "Boxes.BoxLayout.Restore": "Restore default",
   "Boxes.FriendsCompass.PagePosDesc": "Page/position in the social bar",
+  "Boxes.FriendsCompass.DotsToggle": "Show/hide dots per page, click on a dot jumps to the row",
   "Boxes.FriendsCompass.Settings.BPCols": "Blueprint columns",
   "Boxes.FriendsCompass.Settings.bpBronze": "BP bronze",
   "Boxes.FriendsCompass.Settings.bpGold": "BP gold",

@@ -1009,6 +1009,7 @@
   "Boxes.BoxLayout.Save": "Position und Größe als Standard speichern",
   "Boxes.BoxLayout.Restore": "Standard wiederherstellen",
   "Boxes.FriendsCompass.PagePosDesc": "Seite/Platz in der Freundesleiste",
+  "Boxes.FriendsCompass.DotsToggle": "Punkte je Spielseite ein-/ausblenden, Klick auf einen Punkt springt zur Zeile",
   "Boxes.FriendsCompass.Settings.BPCols": "Blaupausen-Spalten",
   "Boxes.FriendsCompass.Settings.bpBronze": "BP Bronze",
   "Boxes.FriendsCompass.Settings.bpGold": "BP Gold",

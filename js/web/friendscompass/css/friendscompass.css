@@ -12,8 +12,9 @@
 	container-type: inline-size;
 }
 
+/* filter and search half as wide (21.12.2026, wish of the user), room for ◉ */
 #FriendsCompassBody #fc-filter {
-	width: 88px;
+	width: 46px;
 }
 
 #FriendsCompassBody .fc-bar {
@@ -281,7 +282,13 @@
 
 /* live search */
 #FriendsCompassBody #fc-search {
-	width: 68px;
+	width: 46px;
+}
+
+#FriendsCompassBody #fc-compass-toggle {
+	flex-shrink: 0;
+	padding: 0 4px;
+	line-height: 18px;
 }
 
 #FriendsCompassBody #fc-search.fc-nohit {
@@ -425,7 +432,7 @@
 #FriendsCompassBody .fc-table .fc-bp {
 	width: 1%;
 	white-space: nowrap;
-	text-align: right;
+	text-align: center;
 }
 
 #FriendsCompassBody .fc-table .fc-bp small {
@@ -436,8 +443,21 @@
 #FriendsCompassBody .fc-table .fc-bp { color: #d08a4a; }
 #FriendsCompassBody .fc-table .fc-bp-g { color: #f0c040; }
 #FriendsCompassBody .fc-table .fc-bp-prio small { opacity: 0.9; }
-#FriendsCompassBody .fc-table th.fc-bp-prio { color: #1e90ff; box-shadow: inset 0 -2px 0 #d08a4a; }
-#FriendsCompassBody .fc-table th.fc-bp-prio.fc-bp-g { box-shadow: inset 0 -2px 0 #f0c040; }
+/* the line under the ◆ heads as its own element: a box-shadow replaced the shadow of the upstream heads (grey box) */
+#FriendsCompassBody .fc-table th.fc-bp-prio { color: #1e90ff; }
+#FriendsCompassBody .fc-table th.fc-bp-prio::after {
+	content: '';
+	position: absolute;
+	left: 3px;
+	right: 3px;
+	bottom: 0;
+	height: 2px;
+	border-radius: 1px;
+	background: #d08a4a;
+}
+#FriendsCompassBody .fc-table th.fc-bp-prio.fc-bp-g::after { background: #f0c040; }
+/* BP heads and numbers centred (21.12.2026, wish of the user) */
+#FriendsCompassBody .fc-table .fc-bp { text-align: center; }
 
 /* ◆ choice next to the search (21.12.2026) */
 #FriendsCompassBody .fc-bp-switch {
@@ -475,6 +495,9 @@
 	line-height: 18px;
 }
 
+/* activity right next to the name (21.12.2026) */
+#FriendsCompassBody .fc-table td.fc-name { padding-right: 1px; }
+
 /* number columns closer together, so the player name keeps more room (21.12.2026, wish of the user) */
 #FriendsCompassBody .fc-table .fc-pts,
 #FriendsCompassBody .fc-table .fc-date,
@@ -487,7 +510,7 @@
 
 /* activity column (same colours as the investments box) */
 #FriendsCompassBody .fc-table td.fc-activity {
-	padding-left: 1px;
+	padding-left: 0;
 	padding-right: 1px;
 }
 
