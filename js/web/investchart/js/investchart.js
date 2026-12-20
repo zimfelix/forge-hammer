@@ -72,9 +72,11 @@ let InvestChart = {
 	Charts: [],
 	// recorded states, loaded with every refresh
 	Rows: [],
-	// data of the drawn chart and the point under the mouse
+	// data of the drawn chart and the time under the mouse (since 20.12.2026 a time, not an index: the net bank has its own axis)
 	Data: null,
 	Active: null,
+	// the net bank shows only the last days and moves along (wish of the user, 20.12.2026, chart setting netDays): old states
+	// squeezed the recent changes into a thin strip. A shorter period of the chart wins.
 	Observer: null,
 	// view of the button: { chart, points, active }, pinned = stays open until the next click
 	Open: null,
@@ -91,8 +93,9 @@ let InvestChart = {
 	Timer: null,
 
 
-	// net: view of the net bank, 'share' (100 %) or 'fp' (stacked FP), switched in the gear (20.12.2026)
-	Defaults: { metrics: ['net', 'profit', 'percent', 'out', 'spent'], mode: 'sum', arc: true, design: 9, net: 'share' },
+	// net: view of the net bank, 'share' (100 %) or 'fp' (stacked FP); netDays: its own window in days, 0 = the period of the
+	// chart. Both switched in the gear (20.12.2026)
+	Defaults: { metrics: ['net', 'profit', 'percent', 'out', 'spent'], mode: 'sum', arc: true, design: 9, net: 'share', netDays: 3 },
 
 
 	Color: (metric) => InvestChart.Colors[InvestChart.Metrics[metric].color],
@@ -645,9 +648,9 @@ let InvestChart = {
 	 * Names of the values in the line above the plot; with the mouse over a chart their values at that time.
 	 */
 	Heads: () => {
-		let i = InvestChart.Active, data = InvestChart.Data;
+		let data = InvestChart.Data;
 		$('#invest-chart .is-panel').each((n, panel) => {
-			let series = InvestChart.Charts[n].investSeries;
+			let series = InvestChart.Charts[n].investSeries, i = InvestChart.At(InvestChart.Charts[n].investAxis.xs);
 			// short names where two share a head, so the Arc label keeps its room
 			$(panel).children('span').html(series.map(x => `<i style="background:${x.color}"></i>${i === null ? FH.HTML.escapeHtml(InvestChart.HeadNames.includes(x.key) ? FH.t('Boxes.InvestChart.Head.' + x.key) : x.name)
 				// net bank: the share (100 % surface since 20.12.2026), the tooltip has the FP
@@ -662,17 +665,18 @@ let InvestChart = {
 	/**
 	 * Same time in all panels, details next to the mouse. index = null: mouse is gone
 	 */
-	Hover: (index, panel) => {
-		if (!InvestChart.Data || index === null && InvestChart.Active === null) return;
-		InvestChart.Active = index;
+	Hover: (at, panel) => {
+		if (!InvestChart.Data || at === null && InvestChart.Active === null) return;
+		InvestChart.Active = at;
 		InvestChart.Heads();
 		for (let chart of InvestChart.Charts) chart.draw();
-		let $tip = $('#invest-chart .is-tip').toggle(index !== null);
-		if (index === null) return;
+		let $tip = $('#invest-chart .is-tip').toggle(at !== null);
+		if (at === null) return;
 
-		let { axis, mode, counted } = InvestChart.Data, n = $(panel).index('#invest-chart .is-panel'), chart = InvestChart.Charts[n], series = chart.investSeries,
+		let { mode, counted } = InvestChart.Data, n = $(panel).index('#invest-chart .is-panel'), chart = InvestChart.Charts[n], series = chart.investSeries,
+			axis = chart.investAxis, index = InvestChart.At(axis.xs),
 			x = axis.xs[index],
-			time = InvestChart.TimeText(index),
+			time = InvestChart.TimeText(index, axis),
 			lines = series.map(v => `<i style="background:${v.color}"></i>${FH.HTML.escapeHtml(v.name)}: ` + (v.hint?.[index] ? '<b>?</b>' : mode === 'sum' && !v.rate ? `<b>${InvestChart.Text(v.levels[index], v.key)}</b>${v.share?.[index] != null ? ` (${Math.round(v.share[index])} %)` : ''}`
 				: `<b>${InvestChart.Text(v.values[index] ?? (v.rate ? 0 : null), v.key, true)}</b> → ${InvestChart.Text(v.levels[index], v.key)}`));
 		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.key === 'openUnsafeFp' ? 0 : v.levels[index] ?? 0), 0))}</b>`);
@@ -707,7 +711,9 @@ let InvestChart = {
 		fan = fan.filter(x => x.n).map(x => x.open ? Object.assign({}, x, { rw: 0 }) : x);
 		// Outcome: net and return on the right instead of what came back
 		let net = fan.some(x => x.open !== undefined),
-			w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], gap = 2, left = 38, right = w - 44,
+						// no values on the left (wish of the user, 20.12.2026): the bands start at the edge, the values on the right are
+			// short, their mark lies above them
+			w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], gap = 2, left = 2, right = w - (net ? 32 : 28),
 			// same height as the plot of the other panels
 			top = near?.chartArea?.top ?? 15, bottom = h - (near?.chartArea ? near.height - near.chartArea.bottom : 15), zero = Math.round(bottom) - 0.5,
 			sum = key => fan.reduce((n, x) => n + x[key], 0),
@@ -723,27 +729,33 @@ let InvestChart = {
 			a = column('fp'), b = column('rw'), mid = (left + right) / 2,
 			// marks and values show the details as well, a thin band is hard to hit
 			text = (x, y, value, anchor, band = '', cls = '') => `<text${band !== '' ? ` data-band="${band}"` : ''}${cls ? ` class="${cls}"` : ''} x="${x}" y="${y.toFixed(1)}" text-anchor="${anchor}">${value}</text>`,
-			mark = (x, y, color, band) => `<line data-band="${band}" x1="${x}" x2="${x + 5}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="3"/>`,
+			mark = (x, y, color, band) => `<line data-band="${band}" x1="${x}" x2="${x + 14}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="2"/>`,
 			short = v => (v > 0 ? '+' : v < 0 ? '−' : '') + InvestChart.Short(Math.abs(Math.round(v)), 1);
 		box.innerHTML = `<svg width="${w}" height="${h}"><defs><linearGradient id="is-open-fade"><stop offset="0" stop-color="#d28e05"/><stop offset="1" stop-color="#d28e05" stop-opacity="0.05"/></linearGradient></defs>` + fan.map((x, i) => {
 			let [a0, a1] = a[i], [b0, b1] = b[i], y = top + (bottom - top) * (i + 0.5) / fan.length, m = ((+b0 + +b1) / 2).toFixed(1), end = right - 14,
 				// the outcome of the open ones is not known: the band runs out
 				path = x.open ? `M${left},${a0} C${mid},${a0} ${mid},${m} ${end},${m} C${mid},${m} ${mid},${a1} ${left},${a1}Z`
 					: `M${left},${a0} C${mid},${a0} ${mid},${b0} ${right},${b0} L${right},${b1} C${mid},${b1} ${mid},${a1} ${left},${a1}Z`,
-				outText = !net ? text(right + 12, y + 3, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
+				tx = right + 3,
+				// first line of the values, the mark lies above it
+				first = !net ? y + 3 : x.open ? y : y - 6,
+				outText = !net ? text(tx, y + 3, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
 					// the open ones have no outcome yet: how many are running and with how much
-					: x.open ? text(right + 12, y, '⧗ ' + InvestChart.Short(x.n, 1), 'start', i) + text(right + 12, y + 9, '⧗ ' + InvestChart.Short(Math.round(x.fp), 1), 'start', i, 'is-sub')
+					: x.open ? text(tx, y, '⧗ ' + InvestChart.Short(x.n, 1), 'start', i) + text(tx, y + 9, '⧗ ' + InvestChart.Short(Math.round(x.fp), 1), 'start', i, 'is-sub')
 					// three figures (wish of the user, 20.12.2026; replaces the decision of 19.12.): what came back (= width of the
 					// band on the right), the profit, the return
-					: text(right + 12, y - 6, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
-						+ text(right + 12, y + 3, short(x.profit), 'start', i, x.profit < 0 ? 'is-loss' : '')
-						+ (x.fp ? text(right + 12, y + 12, InvestStats.Signed(x.profit / x.fp * 100) + '%', 'start', i, 'is-sub') : '');
+					: text(tx, y - 6, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
+						+ text(tx, y + 3, short(x.profit), 'start', i, x.profit < 0 ? 'is-loss' : '')
+						+ (x.fp ? text(tx, y + 12, InvestStats.Signed(x.profit / x.fp * 100) + '%', 'start', i, 'is-sub') : '');
 			return `<path data-band="${i}" fill="${x.open ? 'url(#is-open-fade)' : x.color}" d="${path}"/>`
-				+ mark(left - 9, y, x.color, i) + text(left - 12, y + 3, InvestChart.Short(Math.round(x.fp), 1), 'end', i)
-				+ mark(right + 4, y, x.color, i) + outText;
+				+ mark(tx, first - 9, x.color, i) + outText;
 		}).join('') + `<line x1="${left}" x2="${right}" y1="${zero}" y2="${zero}" stroke="rgba(255,255,255,0.2)"/>`
 			// output: the width of a band is FP, not profit (the user read it as profit, 19.12.2026)
-			+ text(left, bottom + 11, FH.t('Boxes.InvestChart.' + (net ? 'Flow.In' : 'Fan.In')), 'start') + text(right, bottom + 11, FH.t('Boxes.InvestChart.' + (net ? 'Flow.Out' : 'Fan.Out')), 'end') + '</svg>';
+			// the label of the right side runs to the edge; the left one only if both fit (20.12.2026: they ran into each other)
+			+ (() => {
+				let inText = FH.t('Boxes.InvestChart.' + (net ? 'Flow.In' : 'Fan.In')), outText = FH.t('Boxes.InvestChart.' + (net ? 'Flow.Out' : 'Fan.Out'));
+				return ((inText.length + outText.length) * 4.6 + 8 < w ? text(left, bottom + 11, inText, 'start') : '') + text(w - 1, bottom + 11, outText, 'end');
+			})() + '</svg>';
 	},
 
 
@@ -772,8 +784,18 @@ let InvestChart = {
 	},
 
 
-	TimeText: (index) => {
-		let { axis, mode } = InvestChart.Data, x = axis.xs[index];
+	/**
+	 * Index of the time under the mouse on an axis, null if none or outside of it (the net bank has a shorter one).
+	 */
+	At: (xs) => {
+		let t = InvestChart.Active;
+		if (t === null || !xs?.length || t < xs[0] || t > xs.at(-1)) return null;
+		return xs.reduce((best, x, i) => Math.abs(x - t) < Math.abs(xs[best] - t) ? i : best, 0);
+	},
+
+
+	TimeText: (index, axis = InvestChart.Data.axis) => {
+		let { mode } = InvestChart.Data, x = axis.xs[index];
 		// the points are the ends of the steps: midnight belongs to the day before
 		return mode === 'sum' ? moment(x - (axis.days && index ? 1 : 0)).format(axis.days ? 'DD.MM.YYYY' : 'DD.MM.YYYY HH:mm')
 			: moment(x).format('DD.MM.YYYY') + (mode === 'week' ? ' – ' + moment(axis.ends[index]).format('DD.MM.YYYY') : '');
@@ -970,10 +992,24 @@ let InvestChart = {
 		}
 		$box.html(parts.join('') + '<div class="is-tip"></div>');
 		InvestChart.Fit();
-		if (data.mode === 'sum' && panels[0]?.[0].kind === 'bank') InvestChart.Stack(panels[0], data.axis.xs, s.chart.net);
+		// net bank: only the last NetDays on its own axis, moving along (20.12.2026)
+		let netAxis = null;
+		if (data.mode === 'sum' && panels[0]?.[0].kind === 'bank') {
+			let own = s.chart.netDays || 0, days = own && (!s.days || own < s.days) ? own : s.days;
+			netAxis = data.axis;
+			if (days !== s.days) {
+				let net = InvestChart.Series(all, InvestChart.Rows, d, Object.assign({}, s, { days: days, chart: Object.assign({}, s.chart, { metrics: ['net'] }) }));
+				panels[0] = net.series.filter(x => x.group === 'bank');
+				netAxis = net.axis;
+			}
+			InvestChart.Stack(panels[0], netAxis.xs, s.chart.net);
+			netAxis = Object.assign({}, netAxis, { net: days });
+		}
 		panels.forEach((p, i) => {
-			let chart = new Chart($box.find('canvas')[i], InvestChart.Config(data.axis, p, s.chart, d.boosts || [], i === labels));
+			let axis = i === 0 && netAxis ? netAxis : data.axis,
+				chart = new Chart($box.find('canvas')[i], InvestChart.Config(axis, p, s.chart, d.boosts || [], i === labels));
 			chart.investSeries = p;
+			chart.investAxis = axis;
 			InvestChart.Charts.push(chart);
 		});
 		// now the height of the plots is known
@@ -1011,8 +1047,19 @@ let InvestChart = {
 	/**
 	 * Evenly spaced times, as many as fit.
 	 */
-	TimeTicks: (axis) => {
-		let span = axis.max - axis.min,
+	FewDays: (span) => span > InvestStats.Day && span <= 4 * InvestStats.Day,
+
+
+	TimeTicks: (axis, net) => {
+		let span = axis.max - axis.min;
+		if (InvestChart.FewDays(span)) {
+			// every midnight; in the net bank not under its label at the right end
+			let ticks = [];
+			for (let m = moment(axis.min).startOf('day').add(1, 'day'); +m <= axis.max; m.add(1, 'day')) ticks.push(+m);
+			axis.ticks = ticks.filter(x => !net || (axis.max - x) / span * axis.width > 46).map(x => ({ value: x }));
+			return;
+		}
+		let
 			unit = span > 3 * InvestStats.Day ? 'day' : 'hour',
 			n = Math.max(2, Math.floor(axis.width / 80)),
 			times = Array.from({ length: n }, (x, i) => +moment(axis.min + span * (i + 0.5) / n).startOf(unit));
@@ -1040,7 +1087,7 @@ let InvestChart = {
 
 
 	// labels = with the labels of the Arc marks
-	Config: ({ xs, days }, series, c, boosts, labels) => {
+	Config: ({ xs, days, net }, series, c, boosts, labels) => {
 		let sum = c.mode === 'sum',
 			// never more than MaxSteps, so the bars of a total do not get thinner and thinner
 			rate = sum && series[0].rate,
@@ -1056,7 +1103,7 @@ let InvestChart = {
 		if (pct) pct.axis = strip ? 'pct' : 'y';
 		let datasets = series.map((x, n) => {
 				let data = xs.map((t, i) => ({ x: t, y: (x.drawn ?? x.values)[i] })), axis = x.axis ?? 'y';
-				if (bars) return { type: 'bar', data: data, yAxisID: axis, grouped: !strip, backgroundColor: ctx => x.color + (InvestChart.Active === null || ctx.dataIndex === InvestChart.Active ? 'ff' : 'b0'), borderRadius: 2, barThickness: rate ? 'flex' : undefined, maxBarThickness: 16, categoryPercentage: 0.8, barPercentage: 0.9 };
+				if (bars) return { type: 'bar', data: data, yAxisID: axis, grouped: !strip, backgroundColor: ctx => x.color + (InvestChart.Active === null || ctx.dataIndex === InvestChart.At(xs) ? 'ff' : 'b0'), borderRadius: 2, barThickness: rate ? 'flex' : undefined, maxBarThickness: 16, categoryPercentage: 0.8, barPercentage: 0.9 };
 				if (stack) return {
 					// 100 %: straight between the points, curves of neighbouring layers could cross (20.12.2026)
 					type: 'line', data: data, borderColor: '#2d2825', borderWidth: 1, spanGaps: true, ...(share ? { tension: 0 } : { cubicInterpolationMode: 'monotone' }),
@@ -1113,16 +1160,43 @@ let InvestChart = {
 				scales: {
 					x: {
 						type: 'time', min: start, max: xs[xs.length - 1], offset: bars,
-						afterBuildTicks: InvestChart.TimeTicks,
-						ticks: { color: ink, font: { size: 9 }, padding: 2, maxRotation: 0, autoSkip: false, callback: v => moment(v).format(xs.at(-1) - start > 300 * InvestStats.Day ? 'MM.YY' : days || xs.at(-1) - start > 3 * InvestStats.Day ? 'DD.MM.' : 'HH:mm') },
+						afterBuildTicks: axis => InvestChart.TimeTicks(axis, net !== undefined),
+						// 1–4 days: the days with weekday at midnight (net bank, 20.12.2026: the hours alone were unclear)
+						ticks: { color: ink, font: { size: 9 }, padding: 2, maxRotation: 0, autoSkip: false, callback: v => moment(v).format(xs.at(-1) - start > 300 * InvestStats.Day ? 'MM.YY'
+							: InvestChart.FewDays(xs.at(-1) - start) ? 'dd D.' : days || xs.at(-1) - start > 3 * InvestStats.Day ? 'DD.MM.' : 'HH:mm') },
 						grid: { display: false, drawTicks: false }, border: { display: false }
 					},
 					...scales
 				}
 			},
-			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(strip ? [InvestChart.StripBack()] : [], share ? [InvestChart.Frame()] : [], c.arc && labels ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
+			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(strip ? [InvestChart.StripBack()] : [], share ? [InvestChart.Frame()] : [], net !== undefined ? [InvestChart.NetLabel(net, series, share)] : [], c.arc && labels ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
 		};
 	},
+
+
+	/**
+	 * Net bank: what the x axis shows ("net · 3d") at its right end, like the labels below the outcome; in shares also the
+	 * size of the 100 % at the top (all layers, at the mouse or now), so the growth is not lost (wish of the user, 20.12.2026).
+	 */
+	NetLabel: (days, series, share) => ({
+		id: 'investNet',
+		afterDatasetsDraw: (chart) => {
+			let a = chart.chartArea, ctx = chart.ctx, i = InvestChart.At(chart.investAxis?.xs) ?? series[0].levels.length - 1,
+				total = series.reduce((sum, x) => sum + Math.max(x.levels[i] ?? 0, 0), 0);
+			ctx.save();
+			ctx.font = '9px sans-serif';
+			ctx.fillStyle = 'rgba(216,207,196,0.75)';
+			ctx.textAlign = 'right';
+			ctx.textBaseline = 'top';
+			ctx.fillText(FH.t('Boxes.InvestChart.NetAxis') + (days ? ' · ' + FH.helper.str.Replacer(FH.t('Boxes.InvestChart.NetAxisDays'), { n: days }) : ''), a.right, a.bottom + 3);
+			if (share && total) {
+				ctx.textAlign = 'left';
+				ctx.fillStyle = 'rgba(255,255,255,0.85)';
+				ctx.fillText(InvestChart.Short(Math.round(total), 1), a.left + 3, a.top + 3);
+			}
+			ctx.restore();
+		}
+	}),
 
 
 	/**
@@ -1147,7 +1221,7 @@ let InvestChart = {
 	Crosshair: (xs, series) => ({
 		id: 'investCrosshair',
 		afterDatasetsDraw: (chart) => {
-			let i = InvestChart.Active;
+			let i = InvestChart.At(xs);
 			if (i === null) return;
 			let x = chart.scales.x.getPixelForValue(xs[i]), ctx = chart.ctx;
 			InvestChart.VLine(chart, x, 'rgba(255,255,255,0.4)', []);
@@ -1230,11 +1304,12 @@ let InvestChart = {
 				if (metrics.length) InvestChart.Set({ metrics: Object.keys(InvestChart.Metrics).filter(x => metrics.includes(x)) });
 			})
 			.on('mousemove', '.is-panel', function (e) {
-				let chart = InvestChart.Charts[$(this).index('#invest-chart .is-panel')], xs = InvestChart.Data?.axis.xs;
+				let chart = InvestChart.Charts[$(this).index('#invest-chart .is-panel')], xs = chart?.investAxis?.xs;
 				if (!chart || !xs) return;
 				let time = chart.scales.x.getValueForPixel(e.clientX - chart.canvas.getBoundingClientRect().left),
 					near = xs.reduce((best, x, i) => Math.abs(x - time) < Math.abs(xs[best] - time) ? i : best, 0);
-				InvestChart.Hover(near, this);
+				// the time of the nearest point of this panel, the other panels show their point nearest to it
+				InvestChart.Hover(xs[near], this);
 			})
 			.on('mouseleave', '#invest-chart', () => InvestChart.Hover(null))
 			.on('click', '[data-chart-ratio]', function () {
@@ -1284,12 +1359,17 @@ let InvestChart = {
 	let show = Investment.ShowInvestmentSettings;
 	Investment.ShowInvestmentSettings = () => {
 		if (!$('.investment-tabs .horizontal li.active').hasClass('tab-stats')) return show();
-		let t = key => FH.t('Boxes.InvestChart.' + key), net = InvestStats.Load().chart.net;
+		let t = key => FH.t('Boxes.InvestChart.' + key), c = InvestStats.Load().chart;
 		$('#InvestmentSettingsBox').html(`<p>${t('NetView')}:</p><p class="ic-net-view">`
-			+ ['share', 'fp'].map(v => `<button class="btn btn-slim${net === v ? ' btn-active' : ''}" data-net-view="${v}" title="${FH.HTML.escapeHtml(t('NetView.' + v + 'Desc'))}">${t('NetView.' + v)}</button>`).join(' ') + '</p>');
+			+ ['share', 'fp'].map(v => `<button class="btn btn-slim${c.net === v ? ' btn-active' : ''}" data-net-view="${v}" title="${FH.HTML.escapeHtml(t('NetView.' + v + 'Desc'))}">${t('NetView.' + v)}</button>`).join(' ')
+			+ '</p><p class="ic-net-days">'
+			+ [3, 0].map(v => `<button class="btn btn-slim${(c.netDays || 0) === v ? ' btn-active' : ''}" data-net-days="${v}" title="${FH.HTML.escapeHtml(t('NetDays.' + v + 'Desc'))}">${v ? FH.helper.str.Replacer(FH.t('Boxes.InvestChart.NetAxisDays'), { n: v }) : t('NetDays.0')}</button>`).join(' ') + '</p>');
 	};
 	$(document).on('click', '#InvestmentSettingsBox [data-net-view]', function () {
 		$(this).addClass('btn-active').siblings().removeClass('btn-active');
 		InvestChart.Set({ net: this.dataset.netView });
+	}).on('click', '#InvestmentSettingsBox [data-net-days]', function () {
+		$(this).addClass('btn-active').siblings().removeClass('btn-active');
+		InvestChart.Set({ netDays: Number(this.dataset.netDays) });
 	});
 }
