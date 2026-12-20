@@ -979,6 +979,7 @@
   "Boxes.FriendsCompass.Points.Swap": "Umschalten: Seit (erstmals erfasst) ⇄ Punkte-Änderung 7 Tage",
   "Boxes.FriendsCompass.Points.Head": "7 T",
   "Boxes.FriendsCompass.Points.Desc": "Punkte-Zuwachs der letzten 7 Tage. Start einmalig aus ForgeDB, danach im Spiel mitgelesen",
+  "Boxes.FriendsCompass.Points.Est": "Geschätzt: Zwischen den bekannten Punkteständen um den Beginn der 7 Tage liegen mehr als 2 Tage (z. B. Startwerte aus ForgeDB oder Tage ohne Spiel), dazwischen gerade gerechnet",
   "Boxes.FriendsCompass.Points.None": "Für 7 Tage zurück ist kein Punktestand bekannt",
   "Boxes.FriendsCompass.Points.Tip": "Punkte in 7 Tagen: __n__ (Stand __date__)",
   "Boxes.FriendsCompass.CapacitySent": "→ __out__ angenommen + ⧗ __open__ offen = __sent__ Anfragen von dir",

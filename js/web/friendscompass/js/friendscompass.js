@@ -68,10 +68,12 @@ FH.proxy.addHandler('FriendService', 'deleteFriend', (data, postData) => {
 });
 
 // the user accepted a request in the game: the answer is the new friend (accepted: true, incoming: true, no score)
+// the score is the one the game sent last for this player, with the time it was seen (not now)
 FH.proxy.addHandler('FriendService', 'acceptInvitation', (data) => {
 	let p = data.responseData;
 	if (typeof p?.player_id !== 'number' || p.accepted !== true) return;
-	FriendsCompass.UpdateFromList([Object.assign({ score: FH.Players.Dict?.[p.player_id]?.Score }, p)], false);
+	let t = typeof PlayerTrace !== 'undefined' ? PlayerTrace.Load()[p.player_id] : null;
+	FriendsCompass.UpdateFromList([Object.assign(t?.sc !== undefined ? { score: t.sc, scoreAt: t.scl } : { score: FH.Players.Dict?.[p.player_id]?.Score, scoreAt: 0 }, p)], false);
 });
 
 // guild profile opened in the game (own or other guild): ranking place and member roles of that guild
@@ -140,6 +142,7 @@ let FriendsCompass = {
 			if (p.is_self) {
 				data.selfId = id;
 				data.selfScore = p.score;
+				if (p.score !== undefined) data.selfScoreAt = now;
 				data.selfName = p.name;
 				continue;
 			}
@@ -192,7 +195,11 @@ let FriendsCompass = {
 			if (p.incoming === true) entry.incoming = true;
 			else if (flagged) delete entry.incoming;
 			if (p.name !== undefined) entry.name = p.name;
-			if (p.score !== undefined) entry.score = p.score;
+			// scoreAt = when the game sent this score; lastSeen also moves without a new score (7-day change, 20.12.2026)
+			if (p.score !== undefined) {
+				entry.score = p.score;
+				entry.scoreAt = 'scoreAt' in p ? p.scoreAt : now;
+			}
 			if (p.clan_id !== undefined) {
 				entry.clanId = p.clan_id || null;
 				entry.clanName = p.clan?.name || '';
@@ -251,10 +258,14 @@ let FriendsCompass = {
 		delete entry.incoming;
 		entry.pending = true;
 		if (p.PlayerName) entry.name = p.PlayerName;
-		if (p.Score !== undefined) entry.score = p.Score;
+		if (p.Score !== undefined) {
+			let t = typeof PlayerTrace !== 'undefined' ? PlayerTrace.Load()[id] : null;
+			entry.score = p.Score;
+			entry.scoreAt = t?.sc === p.Score ? t.scl : 0;
+		}
 		if (p.ClanId !== undefined) { entry.clanId = p.ClanId || null; entry.clanName = p.ClanName || ''; }
 		if (answer.name) entry.name = answer.name;
-		if (answer.score !== undefined) entry.score = answer.score;
+		if (answer.score !== undefined) { entry.score = answer.score; entry.scoreAt = now; }
 		if (answer.clan_id !== undefined) { entry.clanId = answer.clan_id || null; entry.clanName = answer.clan?.name || ''; }
 		entry.lastSeen = now;
 		data.log.push({ date: now, type: 'pending', id: id, name: entry.name || ('#' + id) });
@@ -970,13 +981,17 @@ let FriendsCompass = {
 	 * Value to sort a table row by; null = empty, always last.
 	 */
 	/**
-	 * Point change of the last 7 days per friend (wish of the user, 20.12.2026). Start values imported once from ForgeDB
+	 * Point change of the last 7 days per friend (wish of the user, 20.12.2026): rolling window, points of the latest
+	 * value minus the points 7 days before it (a sum, not a daily average). Start values imported once from ForgeDB
 	 * (foestats.com, data/forgedb-start.json, local only, exception in AGENTS.md): points then, 1, 7 and 30 days before.
-	 * From then on only the points the game sends anyway (tracking table scores, the list itself). Between two known
-	 * values straight, nothing before the first one. 1 day, 30 days and % are only kept, the column shows 7 days.
+	 * They only count before the first own value of a player, so after 7 days of own values only the points the game
+	 * sends anyway are used (tracking table scores, the list, PlayerTrace). Between two known values straight, nothing
+	 * before the first one; a gap of more than 2 days around the start of the window is marked as estimate.
 	 */
 	Points: {
 		Day: 86400000,
+		// longer gap between two known values around the start of the window: shown as estimate
+		EstGap: 2 * 86400000,
 		Start: undefined,
 		Rows: {},
 		Mode: () => FH.Storage.getItem('FriendsCompassDateCol') === 'pts' ? 'pts' : 'since',
@@ -992,39 +1007,56 @@ let FriendsCompass = {
 			for (let r of rows) if (typeof r.score === 'number' && r.time) (P.Rows[r.player] ||= []).push({ t: r.time, v: r.score });
 		},
 
+		/**
+		 * Latest score the game sent for a player and the time it was sent: { v, t } or null.
+		 * scoreAt 0 = time unknown (score taken from an older list), entries without scoreAt are from before 20.12.2026.
+		 */
+		Seen: (p, id) => {
+			let t = typeof PlayerTrace !== 'undefined' ? PlayerTrace.Load()[id ?? p.id] : null,
+				at = p.scoreAt === undefined ? p.lastSeen : p.scoreAt,
+				own = typeof p.score === 'number' && at ? { v: p.score, t: at } : null;
+			if (typeof t?.sc === 'number' && t.scl > (own?.t || 0)) return { v: t.sc, t: t.scl };
+			return own;
+		},
+
 		Known: (p) => {
-			let P = FriendsCompass.Points, s = P.Start?.players?.[p.id], list = (P.Rows[p.id] || []).slice();
+			let P = FriendsCompass.Points, s = P.Start?.players?.[p.id], list = (P.Rows[p.id] || []).slice(), seen = P.Seen(p);
+			if (seen) list.push(seen);
+			// ForgeDB only before the own values: ForgeDB and game can differ a little at the same time (20.12.2026: 128 of 140
+			// equal, ForgeDB time about 20-40 min later than the real state), that difference must not count as change
+			let first = list.reduce((m, x) => Math.min(m, x.t), Infinity);
 			if (s && typeof s.points === 'number') {
 				let u = Date.parse(s.upd);
-				if (u) list.push({ t: u - 30 * P.Day, v: s.points - s.d30 }, { t: u - 7 * P.Day, v: s.points - s.d7 }, { t: u - P.Day, v: s.points - s.d1 }, { t: u, v: s.points });
+				if (u) list.push(...[{ t: u - 30 * P.Day, v: s.points - s.d30 }, { t: u - 7 * P.Day, v: s.points - s.d7 }, { t: u - P.Day, v: s.points - s.d1 }, { t: u, v: s.points }].filter(x => x.t < first));
 			}
-			if (typeof p.score === 'number' && p.lastSeen) list.push({ t: p.lastSeen, v: p.score });
 			return list.filter(x => typeof x.v === 'number' && !isNaN(x.v)).sort((a, b) => a.t - b.t);
 		},
 
+		// value at time t: { v, gap } (gap = time between the two known values used), null before the first one
 		At: (list, t) => {
 			if (!list.length || t < list[0].t) return null;
 			for (let i = list.length - 1; i >= 0; i--) {
 				if (list[i].t > t) continue;
 				let a = list[i], b = list[i + 1];
-				return !b || b.t === a.t ? a.v : a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t);
+				return !b || b.t === a.t || a.t === t ? { v: a.v, gap: 0 } : { v: a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t), gap: b.t - a.t };
 			}
 			return null;
 		},
 
-		// { d7, pct, t } or null when nothing is known from 7 days before the last value
+		// { d7, pct, t, est } or null when nothing is known from 7 days before the last value
 		Change: (p) => {
 			let P = FriendsCompass.Points, list = P.Known(p), last = list[list.length - 1];
 			if (!last) return null;
 			let from = P.At(list, last.t - 7 * P.Day);
-			return from === null ? null : { d7: Math.round(last.v - from), pct: from ? (last.v - from) / from * 100 : null, t: last.t };
+			return from === null ? null : { d7: Math.round(last.v - from.v), pct: from.v ? (last.v - from.v) / from.v * 100 : null, t: last.t, est: from.gap > P.EstGap };
 		},
 
 		Cell: (p, cls) => {
 			let c = FriendsCompass.Points.Change(p);
 			if (!c) return `<td class="${cls} fc-pts" title="${FH.t('Boxes.FriendsCompass.Points.None')}"><small>–</small></td>`;
 			let sign = c.d7 > 0 ? '+' : c.d7 < 0 ? '−' : '';
-			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}" title="${FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)), date: moment(c.t).format('DD.MM. HH:mm') }))}"><small>${c.d7 ? sign + FriendsCompass.ShortNumber(Math.abs(c.d7)) : '0'}</small></td>`;
+			let tip = FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)), date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FH.t('Boxes.FriendsCompass.Points.Est') : '');
+			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}${c.est ? ' fc-pts-est' : ''}" title="${FH.HTML.escapeHtml(tip)}"><small>${c.d7 ? sign + FriendsCompass.ShortNumber(Math.abs(c.d7)) : '0'}</small></td>`;
 		}
 	},
 

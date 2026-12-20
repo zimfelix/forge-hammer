@@ -180,21 +180,20 @@ let Tracking = {
 	 * game has not shown leaves a gap instead of a made-up value. The row of a day keeps its latest value.
 	 */
 	SyncScores: async () => {
+		// time = when the game sent the score (list or any other player list via PlayerTrace), not when the list was
+		// last seen: lastSeen also moves without a new score (7-day change in the compass, 20.12.2026)
 		let data = FriendsCompass.Load(),
-			traces = typeof PlayerTrace !== 'undefined' ? PlayerTrace.Load() : {},
-			rows = [], listSeen = 0,
-			add = (player, score, time) => {
-				if (typeof score === 'number' && time) rows.push({ player: Number(player), date: moment(time).format('YYYY-MM-DD'), score: score, time: time });
+			rows = [],
+			add = (player, seen) => {
+				if (seen && typeof seen.v === 'number' && seen.t) rows.push({ player: Number(player), date: moment(seen.t).format('YYYY-MM-DD'), score: seen.v, time: seen.t });
 			};
 		for (let id in data.players) {
-			let p = data.players[id], t = traces[id];
+			let p = data.players[id];
 			if (p.removed || p.pending) continue;
-			listSeen = Math.max(listSeen, p.lastSeen || 0);
-			if (t?.sc !== undefined && t.scl > (p.lastSeen || 0)) add(id, t.sc, t.scl);
-			else add(id, p.score, p.lastSeen);
+			add(id, FriendsCompass.Points.Seen(p, id));
 		}
 		// the own points come with the friends list
-		if (data.selfId) add(data.selfId, data.selfScore, listSeen);
+		if (data.selfId && data.selfScoreAt) add(data.selfId, { v: data.selfScore, t: data.selfScoreAt });
 		await Tracking.db.scores.bulkPut(rows);
 	},
 
