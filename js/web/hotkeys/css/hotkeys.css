@@ -48,13 +48,31 @@
 	white-space: normal;
 }
 
-/* hotkey hints in box headers (right aligned, before the header buttons) */
+/* hotkey hints in box headers (right aligned, before the header buttons). They only take the free room (width 0, so they
+   never make a box wider); too little room: the text wraps into the second line, which is cut off */
 .window-head .hk-hints {
-	margin-left: auto;
-	margin-right: 8px;
+	display: flex;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	width: 0;
+	min-width: 0;
+	height: 1rem;
+	margin: 0 8px;
+	overflow: hidden;
 	font-size: 0.75rem;
-	font-weight: normal;
+	line-height: 1rem;
 	opacity: 0.55;
-	white-space: nowrap;
 	letter-spacing: 0.5px;
+}
+
+/* fills the first line, so a text that is too wide goes to the second */
+.window-head .hk-hints i {
+	flex: 1 0 1px;
+	height: 1rem;
+}
+
+.window-head .hk-hints b {
+	font-weight: normal;
+	white-space: nowrap;
 }

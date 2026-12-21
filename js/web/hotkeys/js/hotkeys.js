@@ -33,9 +33,6 @@ let Hotkeys = {
 
 	Recording: null,
 
-	// boxes with room in the header: show the hotkeys there for practice
-	HintBoxes: ['FriendsCompass', 'Investment'],
-
 
 	Init: () => {
 		// capture phase on window: runs before the game sees the key
@@ -132,24 +129,30 @@ let Hotkeys = {
 
 
 	/**
-	 * Short hotkey list ("⌥K ⌥W ⌥O ⌥L ⌥↩") in the header, right aligned before the header buttons.
+	 * Short hotkey list ("⌥K ⌥W ⌥O ⌥L") in the header of every box, right aligned before the header buttons. Whether there
+	 * is enough room is decided by the CSS alone (it wraps into a cut off line), so resizing needs no code.
+	 * @param force write the texts again (a key was changed)
 	 */
 	AddHints: (force) => {
-		let config = Hotkeys.GetConfig();
+		let boxes = $('.window-box').filter(function () {
+			return this.id && !Hotkeys.Skip.includes(this.id) && (force || !$(this).find('> .window-head > .hk-hints').length);
+		});
+		if (!boxes.length) return;
 
-		for (let id of Hotkeys.HintBoxes) {
-			let text = Object.keys(Hotkeys.Actions).filter(a => config[a] && (!Hotkeys.Actions[a].boxes || Hotkeys.Actions[a].boxes.includes(id)))
+		let config = Hotkeys.GetConfig();
+		FH.HTML.AddCssFile('hotkeys');
+
+		boxes.each(function () {
+			let $head = $(this).children('.window-head'),
+				$buttons = $head.children('.box-buttons'),
+				$hint = $head.children('.hk-hints');
+			if (!$buttons.length) return;
+			if (!$hint.length) $hint = $('<span class="hk-hints"><i></i><b></b></span>').insertBefore($buttons);
+
+			let text = Object.keys(Hotkeys.Actions).filter(a => config[a] && (!Hotkeys.Actions[a].boxes || Hotkeys.Actions[a].boxes.includes(this.id)))
 				.map(a => Hotkeys.Label(config[a]).replace(/ /g, '')).join(' ');
-			let $buttons = $('#' + id + 'Buttons');
-			if (!$buttons.length) continue;
-			let $hint = $('#' + id + 'Header .hk-hints');
-			if ($hint.length && !force) continue;
-			if (!$hint.length) {
-				FH.HTML.AddCssFile('hotkeys');
-				$hint = $('<span class="hk-hints" />').insertBefore($buttons);
-			}
-			$hint.text(text).attr('title', FH.t('Boxes.Hotkeys.Title'));
-		}
+			$hint.children('b').text(text).attr('title', FH.t('Boxes.Hotkeys.Title'));
+		});
 	},
 
 
@@ -227,7 +230,8 @@ let Hotkeys = {
 			auto_close: true,
 			dragdrop: true,
 			minimize: true,
-			resize: true
+			resize: true,
+			minSize: {w: 300, h: 130}
 		});
 		FH.HTML.AddCssFile('hotkeys');
 
