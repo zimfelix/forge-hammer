@@ -8,6 +8,33 @@ A case study from the [main project](README.md). Less fun, more numbers. As of 2
 question ──► decision ──► metric ──► what do the data allow? ──► only then: the chart
 ```
 
+## The idea: the list and the chart improve each other
+
+![Friends compass and Stats tab side by side: the list on the left, the result on the right](dev/docs/img/compass-stats.png)
+
+The friends compass (left) is where I decide. The Stats tab (right) shows whether the decisions were any good. Neither works alone: a list without a result is an address book, and a chart without a list has nothing you could change.
+
+```mermaid
+flowchart LR
+    L["Friends list<br/>who is on it, which category"] -->|"all friends, also the silent ones"| M["Metric<br/>net profit per friend and day"]
+    I["Finished investments"] --> M
+    M --> C["Chart<br/>is it getting better?"]
+    C -->|"no: look closer"| D["Columns per friend<br/>profit, blueprints, safe running profit"]
+    D -->|"swap a friend"| L
+```
+
+**It went back and forth for days.** Each view raised a question the data could not answer yet, so the recording had to grow first:
+
+| Day | The question | What was missing | What it became |
+|---|---|---|---|
+| 18 Dec, night | What does a friend bring me? | the outcome per friend | a ledger of finished investments, then profit and return in the list |
+| 18 Dec, evening | Which stakes pay off? | a view across all friends | the first version of the Stats tab |
+| 19–20 Dec | What if blueprints matter more than FP? | blueprints per investment | exact recording, one day later as columns per friend |
+| 21 Dec | Is the *list* getting better? | the size of the list at any past moment | date added and removed per friend became the denominator |
+| 21 Dec | A friend shows no profit yet. Useless? | profit that is certain but not paid out | the column ⧗, right next to the profit |
+
+The date a friend joined was recorded from the first version on, for the log of new and lost friends. Days later it turned out to be half of the most important metric.
+
 ## The data
 
 | | |
@@ -36,6 +63,19 @@ Reconstructed rows are marked in the database, and recorded rows are never overw
 | A few friends carry the list | top 5 = 44% of the snipe profit | 41 of 109 snipe friends had brought nothing yet |
 | One category loses | boost group, risky places: median −72%, −1,163 FP in total | the only clearly negative group |
 
+## Can the numbers be trusted?
+
+Four problems that no chart would have shown. Each of them looked like a normal number.
+
+| Trap | What went wrong | Fix |
+|---|---|---|
+| **The final place** | 1 FP on place 1 looks like a huge profit, until somebody overtakes you | booked only when the place is certain or the game reports it. Never estimated |
+| **The moving bonus** | my Arc raises every reward. After an upgrade, old investments would have been booked with the new bonus | the bonus at the time of the level-up is stored, and a booked row never changes |
+| **The wrong clock** | "last seen" was stored as the time of a score, although the score was older. The growth landed on the wrong day | a score only gets a time if the game really sent it |
+| **The rounded zero** | about 0.04 gold blueprints per friend and day was displayed as 0 | small rates keep two significant digits |
+
+**Filling gaps, but checked:** older investments had no blueprint count. In 1,017 readings the number depended only on place, level and gold, never on the building. So a missing value is filled in only if the nearest known levels above and below agree. Tested on 383 rows with a known answer: **383 right, 0 wrong**. Where they disagree, a safe lower bound is used, and the tooltip says so.
+
 ## The metric
 
 **Net profit per friend and day** = (rewards − stakes of the investments finished in the last 24 hours) / all friends at that time
@@ -62,6 +102,10 @@ Reconstructed rows are marked in the database, and recorded rows are never overw
 | Bars per day | too coarse to see a change in the list |
 | **Smoothed curve per friend, last 24 hours** | **stayed.** The dashed line shows safe places only, without the lucky hits |
 
+**One chart was read the wrong way.** In "Outcome", the width of a band is the FP paid in. I read it as profit, although I had asked for the chart. The tooltip now starts with what the width means. If the person who ordered a chart misreads it, the chart is the problem.
+
+**Drafts for a future that has not happened yet:** with four real days, nobody can judge how a chart will look after two weeks. So 14 days were simulated for the draft by drawing real days from friends of the same category. This was only used to choose the form. No simulated value is in the game or on this page.
+
 ## Result
 
 On 21 December: between **+160 and +200 FP** and about **4 blueprints** per friend and day.
@@ -79,6 +123,8 @@ On 21 December: between **+160 and +200 FP** and about **4 blueprints** per frie
 2. **Try drafts in their real size with real data.** Many ideas die at 150 pixels, and that is cheap
 3. **For "is it getting better?", show a course over time**, never a snapshot
 4. **Keep outliers visible as their own group** instead of filtering them away
+5. **Record more than the current question needs.** A chart can be added later, a missing day cannot
+6. **Test a reconstruction on rows with a known answer** before using it
 
 The same approach fits any list with a long tail: customers, sales areas, subscriptions. Value per head and day over *all* heads, including the silent ones.
 
