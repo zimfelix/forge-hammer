@@ -1648,7 +1648,8 @@ let InvestChart = {
 			.on('click', '[data-chart-ratio]', function () {
 				let kind = this.dataset.chartRatio;
 				InvestChart.Pinned = InvestChart.Pinned === kind ? false : kind;
-				$('#invest-stats [data-chart-ratio]').each((i, el) => el.classList.toggle('btn-active', el.dataset.chartRatio === InvestChart.Pinned));
+				// braces: toggle returns false and that would end each() after the first one
+				$('#invest-stats [data-chart-ratio]').each((i, el) => { el.classList.toggle('btn-active', el.dataset.chartRatio === InvestChart.Pinned); });
 				if (InvestChart.Pinned) InvestChart.ShowRatio(kind);
 				else InvestChart.HideRatio();
 			})

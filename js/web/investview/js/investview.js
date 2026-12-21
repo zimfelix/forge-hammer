@@ -629,7 +629,8 @@ Object.assign(Investment, {
 		});
 		$search.on('input', () => {
 			let q = $search.val().trim().toLowerCase();
-			$list.find('label').each((i, el) => el.classList.toggle('hide', !!q && !el.dataset.search.includes(q)));
+			// braces: toggle returns false and that would end each() after the first one
+			$list.find('label').each((i, el) => { el.classList.toggle('hide', !!q && !el.dataset.search.includes(q)); });
 			focus(0);
 		}).on('keydown', e => {
 			let $v = visible(), i = $v.index($v.filter('.active'));
