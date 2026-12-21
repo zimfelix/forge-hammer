@@ -168,7 +168,7 @@ let Investment = {
 		let easy_animate_start_values = {
 			investsto: Investment.Einsatz,
 			rewardsto: Investment.Ertrag,
-			totalsto: (StrategyPoints.AvailableFP + (Investment.SafeFp || 0) + (Investment.SafeProfit || 0)),
+			totalsto: (StrategyPoints.AvailableFP + (Investment.Einsatz || 0) + (Investment.SafeProfit || 0)),
 			returnsto: ((Investment.SafeFp || 0) + (Investment.SafeProfit || 0)),
 			medalssto: Investment.Medals
 		}
@@ -235,7 +235,6 @@ let Investment = {
 		let removeUnsafeCalc = (InvestmentSettings && InvestmentSettings.removeUnsafeCalc !== undefined) ? InvestmentSettings.removeUnsafeCalc : 0;
 		let showStock = (InvestmentSettings && InvestmentSettings.showStock !== undefined) ? InvestmentSettings.showStock : 1;
 		let showProfitPercent = (InvestmentSettings && InvestmentSettings.showProfitPercent !== undefined) ? InvestmentSettings.showProfitPercent : 1;
-		let showDailyFp = (InvestmentSettings && InvestmentSettings.showDailyFp !== undefined) ? InvestmentSettings.showDailyFp : 1;
 		let showReturn = (InvestmentSettings && InvestmentSettings.showReturn !== undefined) ? InvestmentSettings.showReturn : 1;
 
 		// fork: skeleton (totals, filter bar, compass) only for a full build
@@ -246,11 +245,9 @@ let Investment = {
 		if (showStock === 1) {
 			t.push(`<div id="stock-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.StockDesc'))}">${FH.t('Boxes.Investment.Short.Stock')} <strong class="stock-storage">0</strong></div>`);
 		}
-		if (showDailyFp === 1) {
-			let dailyFp = Investment.GetDailyFP();
-			t.push(`<div id="daily-fp-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.DailyFPDesc'))}">${FH.t('Boxes.Investment.Short.DailyFP')} <strong class="daily-fp">${dailyFp > 0 ? FH.HTML.Format(dailyFp) : '–'}</strong></div>`);
-		}
-		t.push(`<div id="invest-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Invested'))}">${FH.t('Boxes.Investment.Short.Invested')} <strong class="invest-storage">0</strong></div>`);
+		// fork (wish of the user, 21.12.2026): safe and unsafe FP apart instead of the sum and the FP per day
+		t.push(`<div id="invest-bar" class="invest-tooltip">${FH.t('Boxes.Investment.Short.Safe')} <strong class="invest-safe">0</strong></div>`);
+		t.push(`<div id="unsafe-bar" class="invest-tooltip">${FH.t('Boxes.Investment.Short.Unsafe')} <strong class="invest-unsafe">0</strong></div>`);
 		// fork: no profit figure (wish of the user, 20.12.2026): it is in ↩ and Σ and in the tab "statistics"
 		if (showProfitPercent === 1) {
 			t.push(`<div id="profit-percent-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ProfitPercentDesc'))}">${FH.t('Boxes.Investment.Short.ProfitPercent')} <strong class="profit-percent">–</strong></div>`);
@@ -552,7 +549,6 @@ let Investment = {
 			removeUnsafeCalc = (InvestmentSettings && InvestmentSettings.removeUnsafeCalc !== undefined) ? InvestmentSettings.removeUnsafeCalc : 0,
 			showStock = (InvestmentSettings && InvestmentSettings.showStock !== undefined) ? InvestmentSettings.showStock : 1,
 			showProfitPercent = (InvestmentSettings && InvestmentSettings.showProfitPercent !== undefined) ? InvestmentSettings.showProfitPercent : 1,
-			showDailyFp = (InvestmentSettings && InvestmentSettings.showDailyFp !== undefined) ? InvestmentSettings.showDailyFp : 1,
 			showReturn = (InvestmentSettings && InvestmentSettings.showReturn !== undefined) ? InvestmentSettings.showReturn : 1,
 			showinvestmentsautomatically = Settings.GetSetting('ShowInvestments');
 
@@ -562,7 +558,6 @@ let Investment = {
 		c.push(`<input id="showmedals" name="showmedals" value="1" type="checkbox" ${(showMedals === 1) ? ' checked="checked"':''} /> <label for="showmedals">${FH.t('General.Medals')}</label><br>`);
 		c.push(`<hr /><p>${FH.t('Boxes.Investment.Overview.SettingsTopBar')}:</p><input id="showstock" name="showstock" value="1" type="checkbox" ${(showStock === 1) ? ' checked="checked"':''} /> <label for="showstock">${FH.t('Boxes.Investment.StockDesc')}</label><br>`);
 		c.push(`<input id="showprofitpercent" name="showprofitpercent" value="1" type="checkbox" ${(showProfitPercent === 1) ? ' checked="checked"':''} /> <label for="showprofitpercent">${FH.t('Boxes.Investment.ProfitPercentDesc')}</label><br>`);
-		c.push(`<input id="showdailyfp" name="showdailyfp" value="1" type="checkbox" ${(showDailyFp === 1) ? ' checked="checked"':''} /> <label for="showdailyfp">${FH.t('Boxes.Investment.DailyFPDesc')}</label><br>`);
 		c.push(`<input id="showreturn" name="showreturn" value="1" type="checkbox" ${(showReturn === 1) ? ' checked="checked"':''} /> <label for="showreturn">${FH.t('Boxes.Investment.ReturnDesc')}</label><br>`);
 		c.push(`<input id="removeunsafecalc" name="removeunsafecalc" value="1" type="checkbox" ${(removeUnsafeCalc === 1) ? ' checked="checked"':''} /> <label for="removeunsafecalc">${FH.t('Boxes.Investment.Overview.SettingsUnsafeCalc')}</label>`);
 		c.push(`<hr /><p class="activity-legend">${FH.t('Boxes.Investment.Activity.Legend')}<br>${FH.t('Boxes.PlayerTrace.Legend')}</p>`);
@@ -860,7 +855,6 @@ let Investment = {
 		value['showInvestmentIncreaseDate'] = 0;
 		value['showStock'] = $("#showstock").is(':checked') ? 1 : 0;
 		value['showProfitPercent'] = $("#showprofitpercent").is(':checked') ? 1 : 0;
-		value['showDailyFp'] = $("#showdailyfp").is(':checked') ? 1 : 0;
 		value['showReturn'] = $("#showreturn").is(':checked') ? 1 : 0;
 
 		if ($("#showentrydate").is(':checked'))
@@ -921,13 +915,15 @@ let Investment = {
 			$('#hidden-bar').addClass('hide');
 		}
 
-		let investstart = (startvalues.investsto !== Einsatz) ? startvalues.investsto : 0;
-
-		$('.invest-storage').easy_number_animate({
-			start_value: investstart,
-			end_value: Einsatz,
-			duration: 750
-		});
+		// fork (wish of the user, 21.12.2026): 3 digits with K / M, only Σ in full; the full numbers are in the tooltips
+		let short = n => n ? FriendsCompass.ShortNumber(n) : '0', full = n => n ? FH.HTML.Format(n) : '0',
+			// the tooltip may already have taken the title over
+			title = (id, text) => {
+				text = FH.HTML.Tooltip(text);
+				$(id).attr({ 'title': text, 'data-original-title': text, 'data-bs-original-title': text });
+			};
+		$('.invest-safe').text(short(Investment.SafeFp));
+		$('.invest-unsafe').text(short(Einsatz - Investment.SafeFp));
 
 		let rewardstart = (startvalues.rewardsto !== Ertrag) ? startvalues.rewardsto : 0;
 
@@ -937,36 +933,23 @@ let Investment = {
 			duration: 750
 		});
 
-		$('.stock-storage').text(FH.HTML.Format(StrategyPoints.AvailableFP));
+		$('.stock-storage').text(short(StrategyPoints.AvailableFP));
+		title('#stock-bar', full(StrategyPoints.AvailableFP) + ' FP<br>' + FH.t('Boxes.Investment.StockDesc'));
 		let percent = Investment.Counted > 0 ? Math.round(Ertrag / Investment.Counted * 100) : null;
 		$('.profit-percent').text(percent === null ? '–' : (percent > 0 ? '+' : '') + (percent === 0 ? '0' : FH.HTML.Format(percent)) + '%');
 
-		// fork (wish of the user, 20.12.2026): back and total only count what comes back for sure. With "only safe"
+		// fork (wish of the user, 20.12.2026): back only counts what comes back for sure. With "only safe"
 		// (removeUnsafeCalc) the FP in unsafe places are left out, Inv still shows all of them
 		let sumReturn = Investment.SafeFp + Investment.SafeProfit;
 		// fork: FP in unsafe places right now, in the filter bar left of the count (wish of the user, 20.12.2026: no room in
 		// the top bar, only visible on the tab Contributions)
 		let risk = Einsatz - Investment.SafeFp;
 		$('.return-risk').text(risk > 0 ? '⧗ ' + FH.HTML.Format(risk) : '');
-		// the tooltip may already have taken the title over
-		let investTitle = FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.Invested') + '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.InvestedSplit'), { safe: FH.HTML.Format(Investment.SafeFp), unsafe: FH.HTML.Format(Einsatz - Investment.SafeFp) }));
-		$('#invest-bar').attr({ 'title': investTitle, 'data-original-title': investTitle, 'data-bs-original-title': investTitle });
-		let returnstart = (startvalues.returnsto !== sumReturn) ? startvalues.returnsto : 0;
+		for (let [id, n, key] of [['#invest-bar', Investment.SafeFp, 'SafeDesc'], ['#unsafe-bar', risk, 'RiskDesc'], ['#return-bar', sumReturn, 'ReturnDesc']]) title(id, full(n) + ' FP<br>' + FH.t('Boxes.Investment.' + key));
+		$('.return-storage').text(short(sumReturn));
 
-		$('.return-storage').easy_number_animate({
-			start_value: returnstart,
-			end_value: sumReturn,
-			duration: 750
-		});
-
-		let sumTotal = StrategyPoints.AvailableFP + sumReturn;
-		let totalstart = (startvalues.totalsto !== sumTotal) ? startvalues.totalsto : 0;
-
-		$('.total-storage-invest').easy_number_animate({
-			start_value: totalstart,
-			end_value: sumTotal,
-			duration: 750
-		});
+		// fork (wish of the user, 21.12.2026): the own FP in unsafe places count too, a reward only where the place is safe
+		$('.total-storage-invest').text(full(StrategyPoints.AvailableFP + Einsatz + Investment.SafeProfit));
 
 		let medalsstart = (startvalues.medalssto !== Medals) ? startvalues.medalssto : 0;
 

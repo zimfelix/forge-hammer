@@ -5,7 +5,7 @@
  * Fork module: charts of the statistics tab (investstats). Two sources:
  *  - bookings: finished investments with their time
  *  - states:   free FP, running investments and their safe profit, one per half hour (before 19.12.2026 one per day), the
- *              last point is the current state. net = all three together = Σ of the top bar
+ *              last point is the current state. net = all together = Σ of the top bar
  * Every value has a level at any time. "Total" draws these levels on a limited number of steps that grow with the recorded
  * time (hours, days, weeks, months), "day" / "week" draw how much the level has changed in each of them. All panels share
  * the same times, so the line under the mouse shows the same moment everywhere.
@@ -25,7 +25,8 @@ let InvestChart = {
 		// now, same as in the top bar: one panel with free, running and safe profit on top of each other = Σ
 		net: { kind: 'bank', color: 4, state: true },
 		openFp: { kind: 'bank', panel: 'net', color: 3, state: true, sized: true, hidden: true },
-		// since 20.12.2026 (wish of the user) the running FP are split: safe ones count in Σ, unsafe ones lie on top, outside Σ
+		// since 20.12.2026 (wish of the user) the running FP are split; both count in Σ since 21.12.2026 (wish of the user: Σ fell
+		// with every FP paid into an unsafe place), the unsafe ones only with the own FP, never with a reward
 		openSafeFp: { kind: 'bank', panel: 'net', color: 0, state: true, sized: true, hidden: true },
 		openUnsafeFp: { kind: 'bank', panel: 'net', color: 3, state: true, sized: true, hidden: true },
 		openSafeProfit: { kind: 'bank', panel: 'net', color: 6, state: true, sized: true, signed: true, hidden: true },
@@ -170,6 +171,13 @@ let InvestChart = {
 
 
 	/**
+	 * Where the bars stand: the running step is drawn up to its end, so the last bar is as wide as the others (wish of the
+	 * user, 21.12.2026). Only the drawing, its time and value stay the ones of now.
+	 */
+	BarPlaces: (axis) => axis.step && axis.xs.length > 1 ? axis.xs.slice(0, -1).concat(+moment(axis.xs.at(-2)).add(...axis.step)) : axis.xs,
+
+
+	/**
 	 * Bars of the spent FP: { n, max, step, next } as text, e.g. 34 of at most 45, 4h each, 6h next. With more than MaxSteps all
 	 * bars are drawn again with the next step; from then on it is about 21 to 34 bars, growing to 45.
 	 */
@@ -232,6 +240,18 @@ let InvestChart = {
 
 
 	/**
+	 * After a break the stock already has the rewards of what was finished meanwhile, but the running ones are still those of
+	 * the last list, so their FP count twice until the town hall sends a new one: a peak that never was (21.12.2026, 18:59,
+	 * 10,659 FP too much). Such a state is kept in the database but not drawn. Rows from before the time of the list was
+	 * recorded: a break and exactly the same safe FP and profit as before it.
+	 */
+	StaleTime: 2 * 3600000,
+	Stale: (row, before) => typeof row.list === 'number' ? row.time - row.list > InvestChart.StaleTime
+		: !!before && row.time - before.time > InvestChart.StaleTime && typeof row.openSafeFp === 'number' && typeof row.openSafeProfit === 'number'
+			&& row.openSafeFp === before.openSafeFp && row.openSafeProfit === before.openSafeProfit,
+
+
+	/**
 	 * Recorded states, oldest first: one per half hour, before the first of them one per day.
 	 */
 	States: async (d, all) => {
@@ -241,16 +261,17 @@ let InvestChart = {
 		// rows (every 5 min, one per half hour) stay as they are, so the past is never written over by it
 		let live = typeof Tracking.WealthRow === 'function' ? await Tracking.WealthRow().catch(() => null) : null;
 		if (live && live.time > (wealth.at(-1)?.time || 0)) wealth = wealth.concat([live]);
+		wealth = wealth.filter((r, i) => !InvestChart.Stale(r, wealth[i - 1]));
 		let rows = (await Tracking.db.daily.toArray()).filter(r => r.time < from).concat(wealth)
 			.map(r => Object.assign({}, r, { free: r.fp }));
 		if (typeof FPSpent !== 'undefined') rows = FPSpent.Fill(rows, d, all);
 		rows = InvestChart.Estimate(rows.sort((a, b) => a.time - b.time), all);
-		// after Estimate: older states get their safe part there. Σ = free + safe FP + their profit (20.12.2026)
+		// after Estimate: older states get their safe part there. Σ = free + all running FP + the profit of the safe ones
 		for (let r of rows) {
 			let num = v => typeof v === 'number';
 			if (num(r.openFp) && num(r.openSafeFp)) r.openUnsafeFp = Math.max(0, r.openFp - r.openSafeFp);
 			if (num(r.openFpSmall) && num(r.openSafeFpSmall)) r.openUnsafeFpSmall = Math.max(0, r.openFpSmall - r.openSafeFpSmall);
-			r.net = num(r.fp) && num(r.openSafeFp) ? r.fp + r.openSafeFp + (r.openSafeProfit || 0) : null;
+			r.net = num(r.fp) && num(r.openFp) ? r.fp + r.openFp + (r.openSafeProfit || 0) : null;
 		}
 		return rows;
 	},
@@ -460,8 +481,8 @@ let InvestChart = {
 		return {
 			openFp: chosen.fp, openN: chosen.n, free: isFinite(stock) ? stock : null, openSafeProfit: chosen.safe.profit, openSafeN: chosen.safe.n, openSafeFp: chosen.safe.fp,
 			openUnsafeFp: chosen.fp - chosen.safe.fp,
-			// same as Σ in the top bar: only what comes back for sure
-			net: isFinite(stock) ? stock + all.safe.fp + all.safe.profit : null,
+			// same as Σ in the top bar: free, all own running FP, profit only of the safe ones
+			net: isFinite(stock) ? stock + all.fp + all.safe.profit : null,
 			spent: typeof FPSpent !== 'undefined' && FPSpent.Now ? FPSpent.Now.total : null
 		};
 	},
@@ -789,7 +810,7 @@ let InvestChart = {
 				: `<b>${InvestChart.Text(v.values[index] ?? (v.rate ? 0 : null), v.key, true)}</b> → ${InvestChart.Text(v.levels[index], v.key)}`));
 		// net bank (wish of the user, 20.12.2026): one horizontal bar per layer with its share, value and meaning
 		if (mode === 'sum' && series.length > 2 && series.every(v => v.share)) return InvestChart.BankTip($tip, panel, chart, x, time, series, index);
-		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.key === 'openUnsafeFp' ? 0 : v.levels[index] ?? 0), 0))}</b>`);
+		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.levels[index] ?? 0), 0))}</b>`);
 		for (let v of series) if (InvestChart.Made[v.key] || v.key === 'percent') lines.push(counted(v.key, index));
 		$tip.html([`<strong>${time}</strong>`].concat(lines).join('<br>'));
 
@@ -802,7 +823,7 @@ let InvestChart = {
 	 * below in small letters, Σ at the end. Like the hover view of "spent" (FPSpent.TipHtml).
 	 */
 	BankTip: ($tip, panel, chart, x, time, series, index) => {
-		let esc = FH.HTML.escapeHtml, sum = series.reduce((n, v) => n + (v.key === 'openUnsafeFp' ? 0 : v.levels[index] ?? 0), 0),
+		let esc = FH.HTML.escapeHtml, sum = series.reduce((n, v) => n + (v.levels[index] ?? 0), 0),
 			rows = series.slice().reverse().map(v => {
 				let hint = v.hint?.[index], share = hint ? null : v.share[index], width = Math.min(100, Math.max(0, share ?? 0));
 				return `<div class="is-bank-row"><span class="is-bank-name"><i style="background:${v.color}"></i>${esc(v.name)}</span>`
@@ -1238,7 +1259,7 @@ let InvestChart = {
 			netAxis = Object.assign({}, netAxis, { net: days, places: InvestChart.Places(netAxis.xs) });
 		}
 		panels.forEach((p, i) => {
-			let axis = i === 0 && netAxis ? netAxis : data.axis,
+			let axis = i === 0 && netAxis ? netAxis : data.mode === 'sum' && p[0].rate ? Object.assign({}, data.axis, { places: InvestChart.BarPlaces(data.axis) }) : data.axis,
 				chart = new Chart($box.find('canvas')[i], InvestChart.Config(axis, p, s.chart, d.boosts || [], i === labels));
 			chart.investSeries = p;
 			chart.investAxis = axis;

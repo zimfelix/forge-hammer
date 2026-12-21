@@ -194,6 +194,8 @@ let ProfitTracker = {
 		if (!full && (playerId === undefined || playerId === FH.Player.ID)) return;
 		// an empty answer while a lot is running is more likely an error than everything levelled at once
 		if (full && !list.length && Object.keys(d.open).length >= 5) return;
+		// when all running ones were last sent: older than the stock = finished ones still count as running (InvestChart.Stale)
+		if (full) d.listAt = Date.now();
 
 		for (let gb of list) {
 			if (!gb.player || gb.player.player_id === FH.Player.ID || !gb.forge_points) continue;
@@ -300,7 +302,7 @@ let ProfitTracker = {
 		FH.Storage.setItem(ProfitTracker.Key, json);
 		// only the time a running one was last seen (t) changed: saved, but nothing drawn again (21.12.2026, perfprobe: every
 		// friend with an own investment rebuilt the statistics, ~2.8 s of long tasks per minute). No view shows t of a running one
-		let view = JSON.stringify(d, (k, v) => k === 't' ? undefined : v);
+		let view = JSON.stringify(d, (k, v) => k === 't' || k === 'listAt' ? undefined : v);
 		if (view === ProfitTracker.ViewSig) return;
 		ProfitTracker.ViewSig = view;
 		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();

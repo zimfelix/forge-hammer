@@ -218,6 +218,8 @@ let Tracking = {
 		return Object.assign({
 			slot: Math.floor(now / Tracking.WealthEvery) * Tracking.WealthEvery,
 			time: now,
+			// when the game last sent all running investments (InvestChart.Stale)
+			list: d.listAt || null,
 			fp: fp,
 			openFp: open.reduce((s, o) => s + o.fp, 0),
 			openSafeProfit: open.reduce((s, o) => s + (o.safe ? o.rw - o.fp : 0), 0),

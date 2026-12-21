@@ -160,20 +160,6 @@ Object.assign(Investment, {
 	BuildCatCell: (playerId) => `<td class="is-number text-center cat-cell" data-number="${Investment.CatOrder[Investment.FriendCat(playerId) || 'stranger']}">${Investment.BuildCatChip(playerId)}</td>`,
 
 
-	/**
-	 * Daily FP production of the own city, computed locally from the city data
-	 * (same value as in the player profile, no server request).
-	 */
-	GetDailyFP: () => {
-		try {
-			if (!Productions.ProfileDataLoaded) Productions.CalculateProfileData();
-		} catch (e) {
-			return 0;
-		}
-		return Math.round(Profile.fpProduction || 0);
-	},
-
-
 	// page compass: off after every start, switching it on only lasts until then
 	ShowCompass: false,
 
