@@ -233,7 +233,10 @@ let ProfitTracker = {
 			let time = live ? Date.now() : +(typeof EventHandler !== 'undefined' && EventHandler.ParseDate(e.date) || 0) || null;
 			places.push([ProfitTracker.EventKey(e.other_player.player_id, e.great_building_name, e.level), { r: e.rank, t: time }]);
 		}
-		d.places = Object.fromEntries(places.slice(-ProfitTracker.DoneLimit));
+		// the last ones, and those a booking without bp still needs for its rebuilt blueprints (BPRebuild, 21.12.2026: they are
+		// never stored, a dropped place would turn them back into "≥"); not known yet (LoadDone did not run) → drop nothing
+		let need = ProfitTracker.NeedPlaces, from = places.length - ProfitTracker.DoneLimit;
+		d.places = Object.fromEntries(need ? places.filter(([k], i) => i >= from || need.has(k)) : places);
 		ProfitTracker.Settle(d);
 	},
 
@@ -351,9 +354,11 @@ let ProfitTracker = {
 	 * in one booking). Taken back ones are running again. Loaded when the compass shows the column.
 	 */
 	Done: null,
-	// blueprints per player from the booked investments (wish of the user, 21.12.2026): { id: { b, g, pb, pg, miss } },
-	// b/g = bronze/gold, pb/pg = of the special GBs (◆, Investment.GetSpecial), miss = bookings without a number (≥)
+	// blueprints per player from the booked investments (wish of the user, 21.12.2026): { id: { b, g, pb, pg, miss, re, mb, mg, mpb, mpg } },
+	// b/g = bronze/gold, pb/pg = of the special GBs (◆, Investment.GetSpecial), miss = bookings without an exact number, m* = of them per column (≥, lower bound counted)
 	BP: null,
+	// event keys of the final places that bookings without bp need (set by LoadDone, null before), kept by SeeEvents
+	NeedPlaces: null,
 	// the ◆ column shows bronze or gold of the special GBs, switched next to the search of the compass (21.12.2026)
 	LoadDone: async () => {
 		if (typeof Tracking === 'undefined' || !Tracking.db) return;
@@ -374,22 +379,31 @@ let ProfitTracker = {
 		ProfitTracker.DoneRaw = raw;
 		for (let o of d.done) if (o.k) all[o.k] = Object.assign({ player: o.p }, o);
 		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
-		let bp = {}, table = ProfitTracker.BPTable(Object.values(all).concat(Object.values(d.open), d.wait || []));
+		let bp = {}, need = new Set(), table = ProfitTracker.BPTable(Object.values(all).concat(Object.values(d.open), d.wait || []));
 		for (let o of Object.values(all)) {
 			let id = o.player ?? o.p;
 			if (id === undefined || id === null) continue;
 			out[id] = (out[id] || 0) + (o.c || 1);
-			let s = bp[id] ||= { b: 0, g: 0, pb: 0, pg: 0, miss: 0, re: 0 };
-			if (typeof o.bp !== 'number') {
-				let v = ProfitTracker.BPRebuild(o, d, table);
-				if (v === null) { s.miss++; continue; }
-				o = Object.assign({}, o, { bp: v });
-				s.re++;
+			let s = bp[id] ||= { b: 0, g: 0, pb: 0, pg: 0, miss: 0, re: 0, mb: 0, mg: 0, mpb: 0, mpg: 0 },
+				special = typeof Investment !== 'undefined' && Investment.IsSpecialGB?.(o.e, o.n),
+				v = o.bp;
+			if (typeof v !== 'number') {
+				// its final place must stay in places (SeeEvents)
+				if (!o.rf && o.l !== undefined) need.add(ProfitTracker.EventKey(id, o.n, o.l + 1));
+				v = ProfitTracker.BPRebuild(o, d, table);
+				if (v === null) {
+					// "≥" only in the columns of this booking, with the safe lower bound (wish of the user, 21.12.2026)
+					v = ProfitTracker.BPRebuild(o, d, table, true);
+					s.miss++;
+					s[o.g ? 'mg' : 'mb']++;
+					if (special) s[o.g ? 'mpg' : 'mpb']++;
+				}
+				else s.re++;
 			}
-			let special = typeof Investment !== 'undefined' && Investment.IsSpecialGB?.(o.e, o.n);
-			if (o.g) { s.g += o.bp; if (special) s.pg += o.bp; }
-			else { s.b += o.bp; if (special) s.pb += o.bp; }
+			if (o.g) { s.g += v; if (special) s.pg += v; }
+			else { s.b += v; if (special) s.pb += v; }
 		}
+		ProfitTracker.NeedPlaces = need;
 		let changed = JSON.stringify([out, bp]) !== JSON.stringify([ProfitTracker.Done, ProfitTracker.BP]);
 		ProfitTracker.Done = out;
 		ProfitTracker.BP = bp;
@@ -416,19 +430,23 @@ let ProfitTracker = {
 	 * the event (GBHistory.Place), blueprints of that place from the readings of the same place and kind. Exact only when
 	 * the next readings below and above the level give the same number (they never fall with the level; tested leaving
 	 * each level out: 383 right, 0 wrong), else null and the "≥" stays. Beyond the paid places 0. Never stored.
+	 * floor: instead of null the safe lower bound (21.12.2026, wish of the user): the reading below the level with the boost,
+	 * 0 without a final place or a reading below; counted with "≥", nothing estimated.
 	 */
-	BPRebuild: (o, d, table) => {
-		let r = typeof GBHistory !== 'undefined' ? GBHistory.Place(o, d) : (o.rf || 0);
-		if (!r || o.l === undefined) return null;
+	BPRebuild: (o, d, table, floor) => {
+		let r = typeof GBHistory !== 'undefined' ? GBHistory.Place(o, d) : (o.rf || 0),
+			none = floor ? 0 : null;
+		if (!r || o.l === undefined) return none;
 		if (r > ProfitTracker.Paid(o)) return 0;
 		let m = table[`${!!o.g}|${r}`];
-		if (!m) return null;
+		if (!m) return none;
 		let lo = null, hi = null;
 		for (let l of Object.keys(m).map(Number)) {
 			if (l <= o.l && (lo === null || l > lo)) lo = l;
 			if (l >= o.l && (hi === null || l < hi)) hi = l;
 		}
-		if (lo === null || hi === null || m[lo] !== m[hi]) return null;
+		if (lo === null) return none;
+		if (!floor && (hi === null || m[lo] !== m[hi])) return null;
 		let boost = typeof o.a === 'number' ? o.a : ProfitTracker.BoostAt(d, o.d || o.date || Date.now(), o.g);
 		return FH.Main.round(m[lo] * (1 + boost / 100));
 	},
@@ -494,11 +512,13 @@ let ProfitTracker = {
 	BPCells: (id) => {
 		let s = ProfitTracker.BP?.[id], cols = ProfitTracker.BPCols();
 		if (!s) return cols.map(c => `<td class="${c.cls}"></td>`).join('');
-		let ge = s.miss ? '≥' : '',
-			n = v => v ? ge + FriendsCompass.ShortNumber(v) : (ge ? '≥0' : ''),
-			tip = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Tip'), { b: FH.HTML.Format(s.b), g: FH.HTML.Format(s.g), pb: FH.HTML.Format(s.pb), pg: FH.HTML.Format(s.pg) })
+		// "≥" per column: only where a booking of that kind has no exact number (21.12.2026)
+		let ge = v => s['m' + v] ? '≥' : '',
+			n = v => s[v] ? ge(v) + FriendsCompass.ShortNumber(s[v]) : (ge(v) ? '≥0' : ''),
+			f = v => ge(v) + FH.HTML.Format(s[v]),
+			tip = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Tip'), { b: f('b'), g: f('g'), pb: f('pb'), pg: f('pg') })
 				+ (s.re ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Rebuilt'), { n: s.re }) : '')
 				+ (s.miss ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Miss'), { n: s.miss }) : ''));
-		return cols.map(c => `<td class="${c.cls}" title="${tip}"><small>${n(s[c.v])}</small></td>`).join('');
+		return cols.map(c => `<td class="${c.cls}" title="${tip}"><small>${n(c.v)}</small></td>`).join('');
 	}
 };

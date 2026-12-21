@@ -959,7 +959,7 @@
   "Boxes.FriendsCompass.Points.Swap": "Umschalten: 3 T % → 7 T % → 3 T Punkte → 7 T Punkte → Seit",
   "Boxes.FriendsCompass.Points.Head": "__days__T",
   "Boxes.ProfitTracker.BP.Rebuilt": "davon __n__ aus Endplatz (Ereignisse) nachgerechnet",
-  "Boxes.ProfitTracker.BP.Miss": "__n__ Buchungen ohne BP-Zahl (≥)",
+  "Boxes.ProfitTracker.BP.Miss": "__n__ Buchungen ohne genaue BP-Zahl (≥: sichere Untergrenze mitgezählt)",
   "Boxes.ProfitTracker.BP.Tip": "BP Bronze __b__ · Gold __g__\nSpezial-LGs ◆: Bronze __pb__ · Gold __pg__",
   "Boxes.ProfitTracker.BP.SpecialPick": "Spezial-LGs wählen (wie ◆ in den Investitionen)",
   "Boxes.ProfitTracker.BP.PrioDesc": "Blaupausen aus den Spezial-LGs (◆, Standard Arche): links Bronze, rechts Gold. Klick sortiert; die LGs wählt ◆ neben der Suche, Spalten ein-/ausblenden im Zahnrad",

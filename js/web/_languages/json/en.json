@@ -961,7 +961,7 @@
   "Boxes.FriendsCompass.Points.Swap": "Switch: 3 d % → 7 d % → 3 d points → 7 d points → since",
   "Boxes.FriendsCompass.Points.Head": "__days__d",
   "Boxes.ProfitTracker.BP.Rebuilt": "__n__ of them rebuilt from the final place (events)",
-  "Boxes.ProfitTracker.BP.Miss": "__n__ bookings without a BP number (≥)",
+  "Boxes.ProfitTracker.BP.Miss": "__n__ bookings without an exact BP number (≥: safe lower bound counted)",
   "Boxes.ProfitTracker.BP.Tip": "BP bronze __b__ · gold __g__\nSpecial GBs ◆: bronze __pb__ · gold __pg__",
   "Boxes.ProfitTracker.BP.SpecialPick": "Choose special GBs (like ◆ in the investments)",
   "Boxes.ProfitTracker.BP.PrioDesc": "Blueprints from the special GBs (◆, default Arc): left bronze, right gold. Click sorts; ◆ next to the search chooses the GBs, show/hide columns in the gear menu",
