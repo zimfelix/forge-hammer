@@ -21,6 +21,11 @@ Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12
   - **Kennzahl-Ideen:** FP je BP (Bronze/Gold), BP je 100 FP nach Einsatzgröße oder Platz, Gesamtwert FP-Gewinn + BP × Kurs (Kurs festlegen, z. B. aus dem BP-Tausch), an BP gebundene FP.
   - Offen: Bindungsdauer (Einzahlzeitpunkt nur aus `investhistory` der Sicherungen rekonstruierbar, ≥, ab 18.12.), Gewinn je Tag als Freund, sobald die Freundschaften unterschiedlich lang sind. Vorgehen → `datascience.md`.
 
+- **Friends compass: gute Freunde erkennen und finden** (N, 21.12.2026, zurückgestellt): Ziel ist ein Netzwerk aus sehr aktiven Freunden mit Goldarche. Zahlen aus der Sicherung vom 21.12., 09:14, 121 Freunde.
+  - **Befund:** Die Activity-Spalte trennt kaum (119 von 121 mit ●). Die Stufe der Arche ist über `othergbs` schon gespeichert, aber nicht im Kompass zu sehen: 70 Goldarchen (ab Stufe 100), 32 darunter, 19 unbekannt. Prozent-Zuwachs benachteiligt Große (7 Tage, Median: kleinstes Drittel 3,1 %, größtes 1,6 %). Gewinn je Freund sagt noch wenig, kein Freund ist länger als 4 Tage erfasst.
+  - **Auswerten:** Spalte **Arc** (Stufe, Gold hervorgehoben, Datum im Tooltip) statt Activity; Zuwachs im Vergleich zu ähnlich großen Freunden; Filter **Check** = schwacher Zuwachs (unteres Drittel der Größe) und keine Goldarche, derzeit 7. Nachteil: Die Stufe ist nur so aktuell wie der letzte Besuch.
+  - **Finden:** Filter **Candidates** = Nicht-Freunde mit Goldarche, deren LG-Liste offen war, derzeit 57 (auch Gilde und Nachbarn möglich). Der Zuwachs braucht dafür erst mitgeschriebene Punkte dieser Spieler. Nur passiv gelesene Daten, nie Upstream (hilft beim Snipen).
+
 ## Kleinere Ideen
 
 - **Zeit in „Ausgang“** (19.12.2026, „Return by stake“ steckt seit 21.12. darin): Die Bänder sehen sonst immer gleich aus. Ideen gesucht, z. B. Verlauf der Rendite je Band.
