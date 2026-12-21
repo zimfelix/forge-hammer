@@ -70,7 +70,7 @@ Bei einem Upstream-Merge sind nur diese Dateien konfliktgefährdet. Aktuelle Lis
 |---|---|
 | `js/web/investment/` | Spalten, Kennzahlen, Tabs, Einbindung der Fork-Module |
 | `js/web/calculator/` | Spalte „Sicher“, alle Plätze und Belohnungen |
-| `js/web/_helper/js/_helper.js`, `css/boxes.css` | Boxen an den Rändern ziehbar |
+| `js/web/_helper/js/_helper.js`, `css/boxes.css` | Boxen an den Rändern ziehbar, Mindestgröße je Box (`minSize: {w, h}` in `FH.HTML.Box`, ohne Angabe 220 × 100 px). Die Randgriffe brauchen die Klasse `ui-resizable-<Richtung>`, sonst zieht jeder wie die rechte untere Ecke |
 | `js/web/_menu/js/_menu.js` | Menüpunkte Freunde-Kompass und Hotkeys |
 | `js/web/gbCalc/`, `js/web/greatbuildings/`, `js/web/part-calc/` | kleine Korrekturen (neue LGs ohne Stufe, Werte, Boxgröße) |
 | `js/web/_languages/json/de.json`, `en.json` | neue Texte |
