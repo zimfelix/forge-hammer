@@ -4,13 +4,16 @@ Freunde-Kompass (`js/web/friendscompass/`): Freundesliste, Kategorien, offene An
 
 ## Layout
 
-- **Maßgeblich 633 × 294 px** (Fenster des Nutzers): Kopf in einer Zeile, Gilde stark gekürzt (voller Name im Tooltip), der Spielername bekommt die restliche Breite (die Zahlen gehen vor), schmaler fallen unwichtige Spalten weg (`@container`). Punkte, Inv, Gewinn und BP mit 2 px Abstand, „Akt.“ direkt am Namen (1 px).
+- **Maßgeblich 633 × 294 px** (Fenster des Nutzers): Kopf in einer Zeile, Gilde stark gekürzt (voller Name im Tooltip), der Spielername bekommt die restliche Breite (die Zahlen gehen vor), schmaler fallen unwichtige Spalten weg (`@container`). Punkte, Inv, Gewinn und BP mit 2 px Abstand, „Arc“ direkt am Namen (1 px).
 - **Leiste:** Filter-Auswahl und Suche je 46 px; rechts daneben die Auswahl der Spezial-LGs ◆ (**dieselbe** wie in den Investitionen, `Investment.ToggleSpecialList($button)`, schwebend; N: keine eigene Liste) und ◉ (Punkte je Spielseite `#fc-compass` wie ◉ in den Investitionen, **Standard aus**, `FriendsCompassDots`; aus = Block gar nicht gebaut).
 - **Zahlen kompakt** in K-Schreibweise wie die Punkte (`FriendsCompass.ShortNumber`); Σ in ganzen K („12K“), genauer Wert im Tooltip. Fertige und laufende Investments sehen gleich aus (grau).
 - **Einheiten der Punkte** (N, 21.12., Punkte und Punkte-Änderung, `UnitHtml`): K grau, M und B heller; Zahl und Buchstabe immer in derselben Farbe (kein Gold, kein Fett). Blass heißt nur noch K; Geschätztes ist deshalb nur kursiv.
 - **Gewinn:** nur verbuchter in der Zelle, Sortierung „Gewinn“ nur nach verbuchtem. Σ zählt laufende FP mit, % und Gewinn nur fertige.
 - **Spalte ⧗** (N, 21.12.: „was aktuell drin ist“, entscheidet, ob ein Snipe-Freund seinen Platz wert ist): Gewinn der laufenden **sicheren** Invests (steht fest, `openProfit`), etwas blasser; Zahl und FP aller laufenden, auch unsicherer, im Tooltip. Sortierbar (`run`).
 - **Köpfe kurz** (N, 21.12.: „Namen sonst nicht lesbar“): Änderungsspalte nur „3T“/„7T“ (Prozent erkennt man an der Nachkommastelle, Punkte am K; Tooltip des Kopfs nennt es), „Seit“ heißt „ab“, ⇄ ohne Abstand.
+
+- **Spalte „Arc“** (N, 21.12., statt Activity, die fast überall ● zeigte; `Arcs`, `BuildArcCell`): Stufe der Arche aus `othergbs`, gold ab Stufe 100, „–“ = Liste gesehen, keine Arche, „?“ = Liste nie geöffnet; Datum im Tooltip. Weniger aktive behalten ihr farbiges „!“, die Aktivität steht im Tooltip. Neu gezeichnet nur, wenn sich die Arche ändert (`OpenGBs.Save`).
+- **Filter „Check“** (N, 21.12.; `Points.Weak`, `CheckDays` = 7): Zuwachs im unteren Drittel der Größengruppe **und** keine Goldarche, schwächste zuerst. Mit unbekannter Arche **nie in der Liste**, nur mit Namen darunter.
 
 ## BP-Spalten
 
@@ -53,4 +56,6 @@ Spielerlisten (Freundesliste, Social-Bar, jede andere Liste)
 
 ## Punkteverlauf je Freund
 
-**Klick auf eine Freundeszeile** klappt darunter drei Kurven auf, 3 · 7 · 30 Tage (`FriendsCompass.ShowDetail`, `Points.Series`), rechts je Zuwachs und Prozent (grün/rot). Erneuter Klick schließt, immer nur ein Freund offen, bleibt beim Neuzeichnen offen. Kurve über `InvestDepth.Plot` mit `data-linear` (gerade zwischen bekannten Werten statt Treppe, sonst erschien der Zuwachs zwischen zwei ForgeDB-Stützpunkten als Sprung); vor dem ersten eigenen Wert gestrichelt (`data-dash`, `data-real`), „≈“ und Datum im Tooltip. Klicks auf Link, Kategorie-Chip und Richtung öffnen nichts. Höhe 64 px.
+**Klick auf eine Freundeszeile** klappt darunter drei Kurven auf, 3 · 7 · 30 Tage (`FriendsCompass.ShowDetail`, `Points.Series`), rechts je Prozent (fett) und Zuwachs in Punkten (grün/rot). Erneuter Klick schließt, immer nur ein Freund offen, bleibt beim Neuzeichnen offen. Kurve über `InvestDepth.Plot` mit `data-linear` (gerade zwischen bekannten Werten statt Treppe, sonst erschien der Zuwachs zwischen zwei ForgeDB-Stützpunkten als Sprung); vor dem ersten eigenen Wert gestrichelt (`data-dash`, `data-real`), „≈“ und Datum im Tooltip. Klicks auf Link, Kategorie-Chip und Richtung öffnen nichts. Höhe 84 px (N, 21.12.: mehr Luft).
+
+**Vergleich** (N, 21.12.: „Sind 6,1 % gut?“; `Points.Compare`): Rechts unter dem Strich **fett der Rang** `n / Gruppe` (1 = stärkster), darunter orange ohne Beschriftung der Median des Zuwachses gleich großer Freunde (N, 21.12.: Prozent und Rang sind die wichtigen Werte, gleiches Format). Orange Linie im Graf (`data-ref`) = Stand bei Median-Zuwachs. „Punkte n T“ steht nur noch im Tooltip. **Drei feste Gruppen** nach heutigen Punkten (`Groups`: unter 100M, bis 1B, ab 1B; Zustimmung N), weil der Zuwachs mit der Größe abflacht (117 Freunde, 30 Tage, Median 23 / 10 / 7 %; über 1B kein weiterer Abfall). Median statt Durchschnitt, einzelne Freunde mit +100 % verzerren. Unter 5 Freunden kein Vergleich.

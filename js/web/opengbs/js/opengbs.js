@@ -57,6 +57,8 @@ let OpenGBs = {
 		let now = Date.now(),
 			before = Object.values(cache).filter(r => r.player === pid),
 			known = before.length > 0,
+			arc = () => { let a = Object.values(cache).find(r => r.player === pid && r.gb === 'X_FutureEra_Landmark1'); return a ? a.level + '|' + a.gold : ''; },
+			arcBefore = known ? arc() : null,
 			rows = [], log = [], keep = new Set();
 		list.forEach((x, idx) => {
 			let key = pid + '_' + x.entity_id,
@@ -79,6 +81,8 @@ let OpenGBs = {
 		});
 		let gone = before.map(r => r.key).filter(k => !keep.has(k));
 		for (let k of gone) delete cache[k];
+		// column Arc of the friends compass, only if it changed
+		if (arc() !== arcBefore && typeof FriendsCompass !== 'undefined' && FriendsCompass.PeekPlayers()[pid]) FriendsCompass.RefreshIfOpen();
 
 		await Tracking.db.transaction('rw', Tracking.db.othergbs, Tracking.db.othergbslog, async () => {
 			await Tracking.db.othergbs.bulkPut(rows);

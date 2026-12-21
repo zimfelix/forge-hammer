@@ -700,6 +700,12 @@ let FriendsCompass = {
 			counts[p.cat || 'open']++;
 		}
 
+		// points and Arcs are needed for the filter "Check" and the column Arc
+		if (FriendsCompass.Points.Start === undefined) await FriendsCompass.Points.Load();
+		let arcs = await FriendsCompass.Arcs(), weak = FriendsCompass.Points.Weak(FriendsCompass.CheckDays),
+			weakList = ranked.filter(p => !p.self && weak[p.id]).sort((a, b) => weak[b.id] - weak[a.id]),
+			check = weakList.filter(p => arcs?.[p.id] && !arcs[p.id].gold), unsure = weakList.filter(p => !arcs?.[p.id]);
+
 		// several categories: only the closed list shows it, its entries stay the same
 		let multi = FriendsCompass.Filter.includes('+') ? FriendsCompass.Filter.split('+') : null;
 		let option = (value, label) => `<option value="${value}"${FriendsCompass.Filter === value ? ' selected' : ''}>${label}</option>`;
@@ -710,6 +716,7 @@ let FriendsCompass = {
 			${option('open', FH.t('Boxes.FriendsCompass.Cat.Open') + ` (${counts.open})`)}
 			${Object.keys(FriendsCompass.Categories).map(c => option(c, FH.t('Boxes.FriendsCompass.Cat.' + FriendsCompass.Categories[c]) + ` (${counts[c]})`)).join('')}
 			${multi ? `<option value="${FriendsCompass.Filter}" selected hidden>${FH.t('Boxes.FriendsCompass.Filter.Multi')} (${multi.reduce((sum, c) => sum + counts[c], 0)})</option>` : ''}
+			${option('check', FH.t('Boxes.FriendsCompass.Filter.Check') + ` (${check.length})`)}
 			${option('pending', FH.t('Boxes.FriendsCompass.Filter.Pending') + ` (${pendingList.length})`)}
 			${option('removed', FH.t('Boxes.FriendsCompass.Filter.Removed'))}
 		</select>`);
@@ -765,6 +772,8 @@ let FriendsCompass = {
 			? Object.keys(data.players).map(id => Object.assign({ id: Number(id) }, data.players[id])).filter(p => p.removed).sort((a, b) => b.removed - a.removed)
 			: FriendsCompass.Filter === 'pending'
 			? pendingList
+			: FriendsCompass.Filter === 'check'
+			? check
 			: members.filter(p => FriendsCompass.Filter === 'all' || FriendsCompass.HasCat(p.cat || 'open'));
 
 		// stake, return and profit per player in every view; the snipe list starts with the best profit
@@ -779,7 +788,7 @@ let FriendsCompass = {
 
 		// column sort (click on a header), before working mode so it orders inside the open / sorted blocks
 		if (sortCol) {
-			let key = FriendsCompass.SortKey(sortCol, invest, profits),
+			let key = FriendsCompass.SortKey(sortCol, invest, profits, arcs),
 				dir = sortDir;
 			rows = rows.slice().sort((a, b) => {
 				let x = key(a), y = key(b);
@@ -805,7 +814,7 @@ let FriendsCompass = {
 		h.push(`<table class="foe-table fc-table"><thead><tr>
 			${th('rank', '', '#')}
 			${th('name', 'fc-name', FH.t('Boxes.FriendsCompass.Player'))}
-			${th('activity', 'text-center', FH.t('Boxes.Investment.Activity.Short'), false, FH.t('Boxes.Investment.Activity.Desc'))}
+			${th('arc', 'text-center fc-arc', FH.t('Boxes.FriendsCompass.Arc'), false, FH.t('Boxes.FriendsCompass.ArcDesc'))}
 			${th('role', 'text-center fc-role', '👑', false, FH.t('Boxes.FriendsCompass.RoleDesc'))}
 			${th('grank', 'text-center fc-grank', FH.t('Boxes.FriendsCompass.GuildRankShort'), false, FH.t('Boxes.FriendsCompass.GuildRankDesc'))}
 			${th('guild', 'fc-guild', FH.t('Boxes.FriendsCompass.Guild'))}
@@ -828,7 +837,7 @@ let FriendsCompass = {
 			h.push(`<tr id="fc-row-${p.id}" data-name="${esc(FriendsCompass.Normalize(p.name))}" class="fc-cat-${cat || 'open'}${p.pending ? ' fc-pending' : ''}">
 				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
 				<td class="fc-name">${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '', p.note)}</td>
-				${FriendsCompass.BuildActivityCell(p)}
+				${FriendsCompass.BuildArcCell(p, arcs)}
 				${gc.role}
 				${gc.rank}
 				${gc.guild}
@@ -844,6 +853,9 @@ let FriendsCompass = {
 			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
+		// never guessed: weak friends whose Arc is not known are only counted
+		if (FriendsCompass.Filter === 'check') h.push(`<div class="fc-check-note">${FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.CheckDesc'), { days: FriendsCompass.CheckDays })}`
+			+ (unsure.length ? '<br>' + FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.CheckUnsure'), { n: unsure.length, names: esc(unsure.map(p => p.name).join(', ')) }) : '') + '</div>');
 
 		// keep typing in the search field when new game data rebuilds the box
 		let searchFocus = document.activeElement?.id === 'fc-search' ? document.activeElement.selectionStart : null;
@@ -937,16 +949,36 @@ let FriendsCompass = {
 	},
 
 
+	// days of the growth for the filter "Check"
+	CheckDays: 7,
+
+
 	/**
-	 * Activity like in the investments box, plus the date the level was first seen.
+	 * Level of the Arc per player whose GB list was opened { id: { level, gold, time } }, level 0 = no Arc in the list;
+	 * null while the database is not open yet (it draws the box again).
+	 */
+	Arcs: async () => {
+		let cache = typeof OpenGBs !== 'undefined' ? await OpenGBs.Load().catch(() => null) : null, res = {};
+		if (!cache) return null;
+		for (let r of Object.values(cache)) {
+			let arc = r.gb === 'X_FutureEra_Landmark1';
+			if (arc || !res[r.player]) res[r.player] = { level: arc ? r.level : 0, gold: arc && !!r.gold, time: r.time };
+		}
+		return res;
+	},
+
+
+	/**
+	 * Level of the Arc, gold from level 100 (wish of the user, 21.12.2026, instead of the activity: nearly all friends had
+	 * ●). Less active ones still get their coloured "!", the activity and since when it is so are in the tooltip.
 	 * (The game has no online status for friends: its own menu only says "last activity: within the last 2 days".)
 	 */
-	BuildActivityCell: (p) => {
-		if (p.activity === undefined || p.self) return `<td></td>`;
-		let a = Math.max(0, Math.min(2, p.activity)),
-			title = FH.t('Boxes.Investment.Activity.' + a);
-		if (p.activitySince) title += ' · ' + FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.ActivitySince'), { date: moment(p.activitySince).format('DD.MM.YY') });
-		return `<td class="text-center fc-activity" title="${FH.HTML.escapeHtml(title)}"><span class="fc-act fc-act-${a}">${a >= 2 ? '●' : '!'}</span></td>`;
+	BuildArcCell: (p, arcs) => {
+		if (p.self) return `<td></td>`;
+		let arc = arcs?.[p.id], act = p.activity === undefined ? null : Math.max(0, Math.min(2, p.activity)),
+			title = !arc ? FH.t('Boxes.FriendsCompass.ArcUnknown') : FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.' + (arc.level ? 'ArcTip' : 'ArcNone')), { level: arc.level, date: moment(arc.time).format('DD.MM.YY') });
+		if (act !== null) title += '\n' + FH.t('Boxes.Investment.Activity.' + act) + (p.activitySince ? ' · ' + FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.ActivitySince'), { date: moment(p.activitySince).format('DD.MM.YY') }) : '');
+		return `<td class="text-center fc-arc" title="${FH.HTML.escapeHtml(title)}"><span class="${arc?.gold ? 'fc-arc-gold' : 'fc-arc-low'}">${!arc ? '?' : arc.level || '–'}</span>${act !== null && act < 2 ? `<span class="fc-act fc-act-${act}">!</span>` : ''}</td>`;
 	},
 
 
@@ -1120,6 +1152,49 @@ let FriendsCompass = {
 			return { points: points, d: d, pct: points[0].y ? d / points[0].y * 100 : null, est: real > points[0].x, real: real };
 		},
 
+		// friends grow the less in percent the more points they have (117 friends, 21.12.2026: median of 30 days 23 % below
+		// 100M, 10 % up to 1B, 7 % above; no more drop from there on), so a friend is only compared with his group
+		Groups: [1e8, 1e9],
+		GroupMin: 5,
+		GroupOf: (score) => FriendsCompass.Points.Groups.filter(x => score >= x).length,
+
+		/**
+		 * Growth in percent beside the friends of the same size (wish of the user, 21.12.2026: "is 6.1 % good?"):
+		 * { days: { med, rank, n, all, allN } }, rank 1 = strongest. Median, because single friends with +100 % pull the
+		 * average up. Friends without points at the start of the window do not count.
+		 */
+		Compare: (p, windows) => {
+			let P = FriendsCompass.Points, list = P.KnownAll(p.id), res = {};
+			for (let days of windows) {
+				let all = P.Growth(list, days), me = all.find(x => x.id === String(p.id)), group = me ? all.filter(x => x.group === me.group) : [];
+				if (group.length < P.GroupMin) continue;
+				let v = group.map(x => x.pct).sort((a, b) => a - b), m = v.length >> 1, rank = l => 1 + l.filter(x => x.pct > me.pct).length;
+				res[days] = { med: v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2, group: me.group, rank: rank(group), n: group.length, all: rank(all), allN: all.length };
+			}
+			return res;
+		},
+
+		// known points of all friends (also = one more who is none any more)
+		KnownAll: (also) => Object.entries(FriendsCompass.PeekPlayers()).filter(([id, x]) => String(id) === String(also) || (!x.removed && !x.pending))
+			.map(([id, x]) => { let known = FriendsCompass.Points.Known(Object.assign({}, x, { id: Number(id) || id })); return { id: String(id), known: known, last: known.at(-1)?.v }; }).filter(x => x.last),
+
+		Growth: (list, days) => {
+			let P = FriendsCompass.Points, from = Date.now() - days * P.Day;
+			return list.map(x => { let a = P.At(x.known, from)?.v; return a ? { id: x.id, group: P.GroupOf(x.last), pct: (x.last - a) / a * 100 } : null; }).filter(Boolean);
+		},
+
+		/**
+		 * Friends in the weakest third of their group { id: share }, share = place / group, 1 = weakest (filter "Check").
+		 */
+		Weak: (days) => {
+			let P = FriendsCompass.Points, all = P.Growth(P.KnownAll(), days), res = {};
+			for (let x of all) {
+				let group = all.filter(y => y.group === x.group), share = (1 + group.filter(y => y.pct > x.pct).length) / group.length;
+				if (group.length >= P.GroupMin && share > 2 / 3) res[x.id] = share;
+			}
+			return res;
+		},
+
 		Cell: (p, cls) => {
 			let c = FriendsCompass.Points.Change(p);
 			if (!c) return `<td class="${cls} fc-pts" title="${FriendsCompass.Points.T('None')}"><small>–</small></td>`;
@@ -1133,7 +1208,7 @@ let FriendsCompass = {
 	},
 
 
-	SortKey: (col, invest, profits) => {
+	SortKey: (col, invest, profits, arcs) => {
 		let catOrder = { friend: 1, group: 2, snipe: 3, unknown: 4 };
 		let date = FriendsCompass.Filter === 'removed' ? 'removed' : 'firstSeen',
 			guilds = FriendsCompass.Guilds.Peek(),
@@ -1144,7 +1219,8 @@ let FriendsCompass = {
 			guild: p => FriendsCompass.Normalize(p.clanName) || null,
 			grank: p => (p.clanId && guilds.clans[p.clanId]?.rank) || null,
 			role: p => FriendsCompass.Guilds.ShowCrown(role(p)?.perm || 0, guilds.clans[p.clanId]) ? 1 : null,
-			activity: p => p.activity === undefined ? null : p.activity,
+			// unknown ones at the end
+			arc: p => arcs?.[p.id]?.level ?? null,
 			score: p => p.score || 0,
 			cat: p => catOrder[p.cat] || 9,
 			invest: p => (profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || 0,
@@ -1338,7 +1414,8 @@ let FriendsCompass = {
 
 	/**
 	 * Points of one friend below his row: three curves (3, 7, 30 days) side by side, the change and its percent right of
-	 * each. Only values the game sent plus the ForgeDB start values; the estimated part dashed with ≈. Stays open while the
+	 * each, below the line the median of the friends of the same size and the rank there (Compare; orange line in the graph =
+	 * where the median would have led). Only values the game sent plus the ForgeDB start values; the estimated part dashed with ≈. Stays open while the
 	 * box is drawn again, one friend at a time.
 	 */
 	Detail: null,
@@ -1353,15 +1430,20 @@ let FriendsCompass = {
 		$('#FriendsCompassBody tr.fc-detail').remove();
 		let p = Object.assign({}, FriendsCompass.Load().players[id] || {}, { id: Number(id) || id }),
 			esc = FH.HTML.escapeHtml,
+			compare = P.Compare(p, [3, 7, 30]),
 			cells = [3, 7, 30].map(days => {
 				let s = P.Series(p, days), label = FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.Graph'), { n: days });
 				if (!s) return `<div class="fc-graph"><div class="fc-graph-none">${label}: ${FH.t('Boxes.Investment.OpenGBs.NoPoints')}</div></div>`;
 				let sign = s.d > 0 ? '+' : s.d < 0 ? '−' : '', color = s.d > 0 ? '#2fc84a' : s.d < 0 ? '#e04848' : '#a99f93',
-					tip = FH.t('Boxes.Investment.OpenGBs.GraphDesc') + (s.est ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.GraphEst'), { date: moment(s.real).format('DD.MM. HH:mm') }) : '');
+					c = s.pct === null ? null : compare[days], num = v => Math.abs(v).toFixed(1).replace('.', FH.t('Boxes.FriendsCompass.Points.Dec')),
+					t = (key, o) => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.' + key), o),
+					tip = label + '\n' + (c ? t('CompareDesc', { group: t('Group' + c.group, {}), n: c.n, med: num(c.med), rank: c.rank, all: c.all, alln: c.allN }) + '\n' : '') + FH.t('Boxes.Investment.OpenGBs.GraphDesc') + (s.est ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.GraphEst'), { date: moment(s.real).format('DD.MM. HH:mm') }) : '');
 				return `<div class="fc-graph" title="${esc(tip)}">`
-					+ `<div class="idp" data-axes="1" data-smooth="1" data-linear="1"${s.est ? ` data-real="${s.real}" data-dash="1"` : ''} data-points='${JSON.stringify(s.points)}' data-color="${color}"></div>`
-					+ `<div class="fc-graph-val"><small>${label}</small><b style="color:${color}">${s.est ? '≈ ' : ''}${sign}${FriendsCompass.ShortNumber(Math.abs(s.d))}</b>`
-					+ `<span style="color:${color}">${s.pct === null ? '' : sign + Math.abs(s.pct).toFixed(1).replace('.', ',') + ' %'}</span></div></div>`;
+					+ `<div class="idp" data-axes="1" data-smooth="1" data-linear="1"${s.est ? ` data-real="${s.real}" data-dash="1"` : ''}${c ? ` data-ref="${s.points[0].y * (1 + c.med / 100)}"` : ''} data-points='${JSON.stringify(s.points)}' data-color="${color}"></div>`
+					// percent and rank are what counts: bold, each with its smaller value below (wish of the user, 21.12.2026)
+					+ `<div class="fc-graph-val"><b style="color:${color}">${s.pct === null ? '–' : sign + num(s.pct) + ' %'}</b>`
+					+ `<span style="color:${color}">${s.est ? '≈ ' : ''}${sign}${FriendsCompass.ShortNumber(Math.abs(s.d))}</span>`
+					+ (c ? `<b class="fc-graph-rank">${c.rank} / ${c.n}</b><span class="fc-graph-med">${num(c.med)} %</span>` : '') + '</div></div>';
 			}).join('');
 		$row = $('#fc-row-' + id).addClass('fc-open');
 		$row.after(`<tr class="fc-detail"><td colspan="${$row.children().length}"><div class="fc-graphs">${cells}</div></td></tr>`);

@@ -187,6 +187,9 @@ let InvestDepth = {
 		let L = mini || (smooth && !axes) ? 2 : 26, B = mini ? 2 : 11, T = mini ? 3 : 5, R = mini ? 4 : 6,
 			ys = points.map(p => p.y), min = Math.min(...ys), max = Math.max(...ys);
 		if (goal !== null && goal <= max * 1.6) max = Math.max(max, goal);
+		// data-ref: value at the end of a straight orange line from the first point, for comparison (friends compass, 21.12.2026)
+		let ref = el.dataset.ref ? Number(el.dataset.ref) : null;
+		if (ref !== null) { min = Math.min(min, ref); max = Math.max(max, ref); }
 		let room = ((max - min) || Math.max(1, max * 0.1)) * InvestChart.Room, x0 = points[0].x, x1 = points.at(-1).x || x0 + 1;
 		min -= room; max += room;
 		let x = v => L + (x1 > x0 ? (v - x0) / (x1 - x0) : 1) * (w - L - R), y = v => T + (h - T - B) * (1 - (v - min) / (max - min)),
@@ -220,6 +223,7 @@ let InvestDepth = {
 		}
 		svg += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="0.35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`
 			+ `<path d="${d} L${x(x1)},${h - B} L${L},${h - B} Z" fill="url(#${id})"/>`;
+		if (ref !== null) svg += `<line x1="${x(x0)}" y1="${y(points[0].y)}" x2="${x(x1)}" y2="${y(ref)}" stroke="#e0962f" stroke-opacity="0.7" stroke-width="1.2"/>`;
 		// data-dash with data-real: the part before it is an estimate, dashed (points of a player in 👥, 20.12.2026)
 		let line = `<path d="${d}" fill="none" stroke="${color}" stroke-width="${mini ? 1.5 : 2}" stroke-linejoin="round"`;
 		if (dash > x0 && !mini) {

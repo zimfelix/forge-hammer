@@ -514,8 +514,11 @@
 	padding-right: 2px;
 }
 
-/* activity column (same colours as the investments box) */
-#FriendsCompassBody .fc-table td.fc-activity {
+/* level of the Arc, gold from 100; "!" = less active (same colours as the investments box) */
+#FriendsCompassBody .fc-arc-gold { color: #f0c04a; }
+#FriendsCompassBody .fc-arc-low { opacity: 0.55; }
+#FriendsCompassBody .fc-check-note { padding: 4px 6px; font-size: 0.9em; opacity: 0.75; }
+#FriendsCompassBody .fc-table .fc-arc {
 	padding-left: 0;
 	padding-right: 1px;
 }
@@ -689,9 +692,9 @@
 /* fork: points of one friend below his row, 3 / 7 / 30 days (20.12.2026, was in 👥 of the investments box) */
 #FriendsCompassBody .fc-table tbody tr[data-name] { cursor: pointer; }
 #FriendsCompassBody .fc-table tbody tr.fc-open td { border-bottom-color: transparent; background: rgba(255, 255, 255, 0.06); }
-#FriendsCompassBody tr.fc-detail td { padding: 2px 4px 4px; background: rgba(0, 0, 0, 0.25); }
+#FriendsCompassBody tr.fc-detail td { padding: 5px 4px 6px; background: rgba(0, 0, 0, 0.25); }
 #FriendsCompassBody .fc-graphs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-#FriendsCompassBody .fc-graph { display: flex; align-items: stretch; gap: 4px; height: 64px; min-width: 0; }
+#FriendsCompassBody .fc-graph { display: flex; align-items: stretch; gap: 4px; height: 84px; min-width: 0; }
 #FriendsCompassBody .fc-graph .idp { position: relative; flex: 1; min-width: 0; }
 #FriendsCompassBody .fc-graph .idp svg { position: absolute; inset: 0; font-size: 9px; }
 #FriendsCompassBody .fc-graph .idp-hv { pointer-events: none; }
@@ -708,7 +711,10 @@
 	pointer-events: none;
 }
 #FriendsCompassBody .fc-graph-val { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; white-space: nowrap; font-size: 10px; line-height: 13px; }
-#FriendsCompassBody .fc-graph-val b { font-size: 11px; }
+#FriendsCompassBody .fc-graph-val b { font-size: 12px; line-height: 15px; }
+/* below the line: rank among the friends of the same size and their median, orange like its line in the graph (21.12.2026) */
+#FriendsCompassBody .fc-graph-val .fc-graph-rank { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(216, 207, 196, 0.35); color: var(--text-bright); }
+#FriendsCompassBody .fc-graph-med { color: #e0962f; }
 #FriendsCompassBody .fc-graph-none { align-self: center; opacity: 0.6; font-size: 10px; }
 
 /* head of the change column as short as possible: "3T", % or points shows in the values (21.12.2026) */
