@@ -118,13 +118,26 @@ Object.assign(Investment, {
 	/**
 	 * GBs of the player can be opened: friend in the compass or in the game, guild member or neighbour. Read anew for
 	 * every table, so an accepted request counts at once. Without any of these (stranger, request still open) nothing
-	 * can be done there: ticked off and at the very bottom (wish of the user, 21.12.2026).
+	 * can be done there: at the very bottom (wish of the user, 21.12.2026), ticked off only if safe (AutoSeen).
 	 */
 	IsReachable: (playerId) => {
 		if (Investment.FriendCat(playerId) !== null) return true;
 		let d = FH.Players.Dict?.[playerId];
 		return !!(d && (d.IsFriend || d.IsGuildMember || d.IsNeighbor));
 	},
+
+
+	/**
+	 * Friend in the compass or in the game, request still open = no.
+	 */
+	IsFriend: (playerId) => Investment.FriendCat(playerId) !== null || !!FH.Players.Dict?.[playerId]?.IsFriend,
+
+
+	/**
+	 * The only case that is ticked off by itself (wish of the user, 21.12.2026): not a friend (any more) and the place is
+	 * safe. Everything else stays until it is ticked off or opened: safe at a friend, out, unsafe at a stranger.
+	 */
+	AutoSeen: (playerId, safe) => !!safe && !Investment.IsFriend(playerId),
 
 
 	/**

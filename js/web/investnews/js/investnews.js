@@ -49,7 +49,7 @@ Object.assign(Investment, {
 	 * Changes the player has not seen yet, remembered per GB: { base, cur, seen }, keys are player_entity.
 	 * base = state when the GB was seen last (t = time), everything on top of it is orange. cur = latest state.
 	 * A GB is seen when it is opened in the game or ticked off (column ✓, its header ticks all), never by time: what was not looked at stays.
-	 * Safe places are ticked off as soon as the list comes.
+	 * Safe places of players who are no friends are ticked off as soon as the list comes (AutoSeen).
 	 * seen = { all, own, from, t }: FP that were seen since the town hall was opened, shown pale until it is closed.
 	 */
 	SeeList: async (list) => {
@@ -58,7 +58,8 @@ Object.assign(Investment, {
 			cur = {};
 		for (let c of list) {
 			if (c.player.player_id === FH.Player.ID || c.forge_points === undefined) continue;
-			cur[c.player.player_id + '_' + c.entity_id] = { level: c.level, p: c.current_progress, own: c.forge_points, player: c.player.name, gb: c.name };
+			cur[c.player.player_id + '_' + c.entity_id] = { level: c.level, p: c.current_progress, own: c.forge_points, player: c.player.name, gb: c.name,
+				safe: c.forge_points >= c.max_progress - (c.current_progress || 0) };
 		}
 		// an empty answer while a lot is running is more likely an error than everything levelled at once
 		if (!Object.keys(cur).length && Object.keys(look?.cur || {}).length >= 5) return;
@@ -80,18 +81,15 @@ Object.assign(Investment, {
 			if (look.seen?.[k] && old && (old.level || 0) === (cur[k].level || 0)) seen[k] = look.seen[k];
 		}
 		look = { base: base, cur: cur, seen: seen };
-		// nothing to do where the place is safe or out: ticked off right away, pale until the town hall is closed.
-		// Friends who do not snipe are only pale and further down, never ticked off by themselves (wish of the user,
-		// 20.12.2026: ticked off by hand or ⌥↩ like the others). Players without any relation (stranger, request still
-		// open) are ticked off: their GBs cannot be opened (wish of the user, 21.12.2026), except special buildings (Arc):
-		// there a jump of the FP must not be missed
+		// ticked off by itself only where the player is no friend and the place is safe, pale until the town hall is closed
+		// (AutoSeen, wish of the user, 21.12.2026; before also safe ones of friends, out and all of strangers)
 		let out = Investment.GetOut(), keep = {};
 		Investment.CompassPlayers = null;
 		for (let c of list) {
 			let key = c.player.player_id + '_' + c.entity_id;
 			if (!cur[key]) continue;
 			if (out[key] === (Number(cur[key].level) || 0)) keep[key] = out[key];
-			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0) || (!Investment.IsReachable(c.player.player_id) && !Investment.IsSpecialGB(c.city_entity_id, c.name))) Investment.SetSeen(look, key);
+			if (Investment.AutoSeen(c.player.player_id, cur[key].safe)) Investment.SetSeen(look, key);
 		}
 		Investment.SaveLook(look);
 		// out only lasts for its level
@@ -241,7 +239,7 @@ Object.assign(Investment, {
 				let c = look.cur[k];
 				if (!k.startsWith(id + '_') || c.gb !== e.great_building_name || (Number(c.level) || 0) + 1 !== Number(e.level)) continue;
 				let time = +(typeof EventHandler !== 'undefined' && EventHandler.ParseDate?.(e.date) || 0) || Date.now();
-				news[k + '_' + (Number(c.level) || 0)] ||= { player: c.player, gb: c.gb, level: Number(c.level) || 0, own: c.own, t: time };
+				news[k + '_' + (Number(c.level) || 0)] ||= { player: c.player, gb: c.gb, level: Number(c.level) || 0, own: c.own, safe: !!c.safe, t: time };
 				delete look.cur[k];
 				found++;
 			}
@@ -284,7 +282,7 @@ Object.assign(Investment, {
 			for (let k in list) {
 				let old = list[k];
 				if (cur[k]?.level === old.level) continue;
-				news[k + '_' + (old.level || 0)] ||= { player: old.player, gb: old.gb, level: Number(old.level) || 0, own: old.own, t: now };
+				news[k + '_' + (old.level || 0)] ||= { player: old.player, gb: old.gb, level: Number(old.level) || 0, own: old.own, safe: !!old.safe, t: now };
 			}
 		}
 		// still running after all
@@ -332,8 +330,8 @@ Object.assign(Investment, {
 
 	/**
 	 * One line per finished GB above the table, by # (page/row of the other GB) or newest first (InvestmentNewsSort).
-	 * Special buildings (Arc) first, players without any relation ticked off (only shown, not saved, so an accepted
-	 * request counts at once) and at the very bottom (wish of the user, 21.12.2026).
+	 * Special buildings (Arc) first, players without any relation at the very bottom, ticked off if safe (AutoSeen, only shown,
+	 * not saved, so an accepted request counts at once; wish of the user, 21.12.2026).
 	 * With the result as soon as the profit tracker has booked it.
 	 */
 	ShowNews: () => {
@@ -347,7 +345,7 @@ Object.assign(Investment, {
 			byPlace = FH.Storage.getItem('InvestmentNewsSort') !== 'time',
 			list = Object.entries(news).map(([k, n]) => {
 				let id = k.split('_')[0], r = Investment.IsReachable(id);
-				return { k: k, n: r || n.seen ? n : Object.assign({}, n, { seen: true }), b: booked[k], t: booked[k]?.d || n.t, p: Investment.GetNewsPlace(id, positions, look), w: Investment.IsWatched(id), r: r,
+				return { k: k, n: n.seen || !Investment.NewsSeen(news, k) ? n : Object.assign({}, n, { seen: true }), b: booked[k], t: booked[k]?.d || n.t, p: Investment.GetNewsPlace(id, positions, look), w: Investment.IsWatched(id), r: r,
 					s: r && Investment.IsSpecialGB(booked[k]?.e, n.gb) };
 			}).sort((a, b) => b.r - a.r || b.s - a.s || b.w - a.w || (byPlace ? a.p - b.p : 0) || b.t - a.t),
 			esc = FH.HTML.escapeHtml,
@@ -444,10 +442,10 @@ Object.assign(Investment, {
 
 
 	/**
-	 * Finished GB counts as ticked off: by hand, by opening the player, or the player has no relation (stranger, request
-	 * still open; read anew each time, wish of the user, 21.12.2026).
+	 * Finished GB counts as ticked off: by hand, by opening the player, or safe at the last look and the player is no
+	 * friend (AutoSeen; read anew each time, wish of the user, 21.12.2026).
 	 */
-	NewsSeen: (news, k) => !!news[k]?.seen || !Investment.IsReachable(k.split('_')[0]),
+	NewsSeen: (news, k) => !!news[k]?.seen || Investment.AutoSeen(k.split('_')[0], news[k]?.safe),
 
 
 	CheckNews: (keys) => {
@@ -526,7 +524,7 @@ Object.assign(Investment, {
 				$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-contributions:not(.active) > a').trigger('click');
 			}
 			let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {};
-			if (count > 0 || Object.values(news).some(n => !n.seen)) {
+			if (count > 0 || Object.keys(news).some(k => !Investment.NewsSeen(news, k))) {
 				Investment.LookPending = false;
 				Investment.OnlyChanged = true;
 			}
