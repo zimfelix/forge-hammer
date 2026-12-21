@@ -241,6 +241,7 @@ let FriendsCompass = {
 		}
 
 		FriendsCompass.Save(data);
+		if (typeof Tracking !== 'undefined') Tracking.ScoresSoon();
 		FriendsCompass.RefreshIfOpen();
 	},
 
@@ -274,6 +275,7 @@ let FriendsCompass = {
 		data.log.push({ date: now, type: 'pending', id: id, name: entry.name || ('#' + id) });
 
 		FriendsCompass.Save(data);
+		if (typeof Tracking !== 'undefined') Tracking.ScoresSoon();
 		FriendsCompass.RefreshIfOpen();
 	},
 
@@ -1099,7 +1101,12 @@ let FriendsCompass = {
 			try { rows = typeof Tracking !== 'undefined' && Tracking.db ? await Tracking.db.scores.toArray() : []; }
 			catch (e) { console.warn('[FriendsCompass]', e); }
 			P.Rows = {};
-			for (let r of rows) if (typeof r.score === 'number' && r.time) (P.Rows[r.player] ||= []).push({ t: r.time, v: r.score });
+			for (let r of rows) {
+				if (typeof r.score !== 'number' || !r.time) continue;
+				let list = P.Rows[r.player] ||= [];
+				if (typeof r.first === 'number' && r.firstTime < r.time) list.push({ t: r.firstTime, v: r.first });
+				list.push({ t: r.time, v: r.score });
+			}
 		},
 
 		/**
@@ -1138,13 +1145,15 @@ let FriendsCompass = {
 			return null;
 		},
 
-		// { d7, pct, t, est } or null when nothing is known from that many days before the last value; d7 = the change over
-		// the days asked for (default: those of the column, else 7)
+		// { d7, pct, t, est, since } or null with a single value; d7 = the change over the days asked for (default: those of
+		// the column, else 7). since = time of the first value when it is younger than that (new friends, 21.12.2026)
 		Change: (p, days) => {
 			let P = FriendsCompass.Points, list = P.Known(p), last = list[list.length - 1];
 			if (!last) return null;
-			let from = P.At(list, last.t - (days || P.Days() || 7) * P.Day);
-			return from === null ? null : { d7: Math.round(last.v - from.v), pct: from.v ? (last.v - from.v) / from.v * 100 : null, t: last.t, est: from.gap > P.EstGap };
+			let from = P.At(list, last.t - (days || P.Days() || 7) * P.Day), since = from ? 0 : list[0].t;
+			if (since === last.t) return null;
+			from ||= { v: list[0].v, gap: 0 };
+			return { d7: Math.round(last.v - from.v), pct: from.v ? (last.v - from.v) / from.v * 100 : null, t: last.t, est: from.gap > P.EstGap, since: since };
 		},
 
 		/**
@@ -1158,7 +1167,7 @@ let FriendsCompass = {
 			if (points.at(-1).x < now) points.push({ x: now, y: points.at(-1).y });
 			let seen = P.Seen(p), own = (P.Rows[p.id] || []).map(x => x.t).concat(seen ? [seen.t] : []),
 				real = own.length ? Math.min(...own) : now, d = points.at(-1).y - points[0].y;
-			return { points: points, d: d, pct: points[0].y ? d / points[0].y * 100 : null, est: real > points[0].x, real: real };
+			return { points: points, d: d, since: start ? 0 : points[0].x, pct: points[0].y ? d / points[0].y * 100 : null, est: real > points[0].x, real: real };
 		},
 
 		// friends grow the less in percent the more points they have (117 friends, 21.12.2026: median of 30 days 23 % below
@@ -1210,9 +1219,9 @@ let FriendsCompass = {
 			let sign = c.d7 > 0 ? '+' : c.d7 < 0 ? '−' : '',
 				pct = FriendsCompass.Points.Pct(),
 				pctTip = c.pct === null ? '' : ' (' + FriendsCompass.Points.PctText(c.pct) + ' %)';
-			let tip = FH.helper.str.Replacer(FriendsCompass.Points.T('Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)) + pctTip, date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FriendsCompass.Points.T('Est') : '');
+			let tip = FH.helper.str.Replacer(FriendsCompass.Points.T(c.since ? 'TipSince' : 'Tip'), { since: moment(c.since || c.t).format('DD.MM. HH:mm'), n: sign + FH.HTML.Format(Math.abs(c.d7)) + pctTip, date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FriendsCompass.Points.T('Est') : '');
 			let text = pct ? (c.pct === null ? '–' : FriendsCompass.Points.PctText(c.pct)) : c.d7 ? FriendsCompass.UnitHtml(sign + FriendsCompass.ShortNumber(Math.abs(c.d7))) : '0';
-			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}${c.est ? ' fc-pts-est' : ''}" title="${FH.HTML.escapeHtml(tip)}"><small>${text}</small></td>`;
+			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}${c.est ? ' fc-pts-est' : ''}${c.since ? ' fc-pts-since' : ''}" title="${FH.HTML.escapeHtml(tip)}"><small>${text}</small></td>`;
 		}
 	},
 
@@ -1381,7 +1390,7 @@ let FriendsCompass = {
 			guild: p => FriendsCompass.Normalize(p.clanName) || null,
 			grank: p => (p.clanId && guilds.clans[p.clanId]?.rank) || null,
 			role: p => FriendsCompass.Guilds.ShowCrown(role(p)?.perm || 0, guilds.clans[p.clanId]) ? 1 : null,
-			// unknown ones at the end
+			// unknown ones at the end, like a point change over less than the days of the column (date)
 			arc: p => arcs?.[p.id]?.level ?? null,
 			score: p => p.score || 0,
 			cat: p => catOrder[p.cat] || 9,
@@ -1395,7 +1404,7 @@ let FriendsCompass = {
 			bpg: p => ProfitTracker.BP?.[p.id]?.g || null,
 			bppb: p => ProfitTracker.BP?.[p.id]?.pb || null,
 			bppg: p => ProfitTracker.BP?.[p.id]?.pg || null,
-			date: p => FriendsCompass.Filter !== 'removed' && FriendsCompass.Points.Mode() === 'pts' ? (c => c ? (FriendsCompass.Points.Pct() ? c.pct : c.d7) : null)(FriendsCompass.Points.Change(p)) ?? null : p[date] || null
+			date: p => FriendsCompass.Filter !== 'removed' && FriendsCompass.Points.Mode() === 'pts' ? (c => c && !c.since ? (FriendsCompass.Points.Pct() ? c.pct : c.d7) : null)(FriendsCompass.Points.Change(p)) ?? null : p[date] || null
 		}[col];
 	},
 
@@ -1595,18 +1604,23 @@ let FriendsCompass = {
 		let p = Object.assign({}, FriendsCompass.Load().players[id] || {}, { id: Number(id) || id }),
 			esc = FH.HTML.escapeHtml,
 			compare = P.Compare(p, [3, 7, 30]),
+			first = P.Known(p)[0]?.t,
 			cells = [3, 7, 30].map(days => {
-				let s = P.Series(p, days), label = FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.Graph'), { n: days });
+				let label = FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.Graph'), { n: days }), full = first + days * P.Day,
+					wait = key => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.' + key), { days: days, date: moment(full).format('DD.MM. HH:mm') });
+				// new friend (wish of the user, 21.12.2026): 3 days live from the first value on, 7 and 30 only once they are full
+				if (days > 3 && full > Date.now()) return `<div class="fc-graph" title="${esc(wait('WaitDesc'))}"><div class="fc-graph-none">⧗ ${esc(wait('Wait'))}</div></div>`;
+				let s = P.Series(p, days);
 				if (!s) return `<div class="fc-graph"><div class="fc-graph-none">${label}: ${FH.t('Boxes.Investment.OpenGBs.NoPoints')}</div></div>`;
 				let sign = s.d > 0 ? '+' : s.d < 0 ? '−' : '', color = s.d > 0 ? '#2fc84a' : s.d < 0 ? '#e04848' : '#a99f93',
-					c = s.pct === null ? null : compare[days], num = v => Math.abs(v).toFixed(1).replace('.', FH.t('Boxes.FriendsCompass.Points.Dec')),
+					c = s.pct === null ? null : compare[days], num = (v, n = 1) => Math.abs(v).toFixed(n).replace('.', FH.t('Boxes.FriendsCompass.Points.Dec')),
 					t = (key, o) => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.' + key), o),
-					tip = `${label}: ${s.est ? '≈ ' : ''}${sign}${FriendsCompass.ShortNumber(Math.abs(s.d))}\n` + (c ? t('CompareDesc', { group: t('Group' + c.group, {}), n: c.n, med: num(c.med), rank: c.rank, all: c.all, alln: c.allN }) + '\n' : '') + FH.t('Boxes.Investment.OpenGBs.GraphDesc') + (s.est ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.GraphEst'), { date: moment(s.real).format('DD.MM. HH:mm') }) : '');
+					tip = `${label}${s.since ? ` (${t('Since', { date: moment(s.since).format('DD.MM. HH:mm') })})` : ''}: ${s.est ? '≈ ' : ''}${sign}${FriendsCompass.ShortNumber(Math.abs(s.d))}\n` + (c ? t('CompareDesc', { group: t('Group' + c.group, {}), n: c.n, med: num(c.med), rank: c.rank, all: c.all, alln: c.allN }) + '\n' : '') + FH.t('Boxes.Investment.OpenGBs.GraphDesc') + (s.est ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.GraphEst'), { date: moment(s.real).format('DD.MM. HH:mm') }) : '');
 				return `<div class="fc-graph" title="${esc(tip)}">`
 					+ `<div class="idp" data-axes="1" data-smooth="1" data-linear="1"${s.est ? ` data-real="${s.real}" data-dash="1"` : ''}${c ? ` data-ref="${s.points[0].y * (1 + c.med / 100)}"` : ''} data-points='${JSON.stringify(s.points)}' data-color="${color}"></div>`
 					// three equal numbers (wish of the user, 21.12.2026): own percent, median, rank; the points are in the tooltip.
-					+ `<div class="fc-graph-val"><b style="color:${color}">${s.pct === null ? '–' : sign + num(s.pct) + ' %'}</b>`
-					+ (c ? `<b class="fc-graph-med">${c.med > 0 ? '+' : c.med < 0 ? '−' : ''}${num(c.med)} %</b><b class="fc-graph-rank">${c.rank} / ${c.n}</b>` : '') + '</div></div>';
+					+ `<div class="fc-graph-val"><b style="color:${color}">${s.pct === null ? '–' : sign + num(s.pct, s.d && Math.abs(s.pct) < 0.05 ? 2 : 1) + ' %'}</b>`
+					+ (c ? `<b class="fc-graph-med">${c.med > 0 ? '+' : c.med < 0 ? '−' : ''}${num(c.med)} %</b><b class="fc-graph-rank">${c.rank} / ${c.n}</b>` : s.since ? `<b class="fc-graph-wait" title="${esc(wait('WaitCompare'))}">⧗</b>` : '') + '</div></div>';
 			}).join('');
 		$row = $('#fc-row-' + id).addClass('fc-open');
 		$row.after(`<tr class="fc-detail"><td colspan="${$row.children().length}"><div class="fc-graphs">${cells}</div></td></tr>`);

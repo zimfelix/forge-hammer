@@ -23,7 +23,7 @@ Verlaufsdatenbank `ForgeHammerDB_Tracking_<id>` (`js/web/tracking/`): ungekürzt
 | `blueprints` (v6) | jede Antwort des `BlueprintService` roh mit Methode und Anfrage, dazu `max` (freigeschaltete Stufen in dem Moment, weil Freischalten keine BP-Antwort schickt) |
 | `goods` (v7) | Güter-Journal vor der ersten Stundenmessung (siehe unten) |
 | `goodsflow` (v8) | Herkunft jeder Güteränderung (siehe unten) |
-| `scores` (v2) | eine Zeile je Spieler und Tag (`[player+date]`), letzter Stand des Tages; `time` = Zeit, zu der das Spiel die Punkte schickte (`FriendsCompass.Points.Seen`: `scoreAt` oder `scl`, der neuere; eigene Stadt `selfScoreAt`). Nutzung → `friendscompass.md` |
+| `scores` (v2) | eine Zeile je Spieler und Tag (`[player+date]`), letzter Stand des Tages (`score`, `time`) und seit 21.12.2026 auch der erste (`first`, `firstTime`, `MergeScore`; ältere Zeilen haben ihn nicht, keine neue Dexie-Version nötig); `time` = Zeit, zu der das Spiel die Punkte schickte (`FriendsCompass.Points.Seen`: `scoreAt` oder `scl`, der neuere; eigene Stadt `selfScoreAt`). Nutzung → `friendscompass.md` |
 | `othergbs`, `othergbslog` (v9) | letzter Stand jedes LGs anderer Spieler aus deren LG-Liste (`key` = Spieler_Entity, Stufe, Fortschritt, MAX, eigene FP, Zeit, `fresh`); Log-Zeile, wenn ein LG neu ist, die Stufe wechselt oder MAX erreicht. Schreibt `opengbs` (→ `investment.md`) |
 
 **Güter** schreibt Upstream schon mit: `statsTreasurePlayerH`/`D` in der Haupt-DB (alle Ressourcen stündlich bzw. täglich), jeder Handel anderer in der Ereignis-DB.

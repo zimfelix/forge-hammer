@@ -683,6 +683,11 @@
 	font-style: italic;
 }
 
+/* new friend: change since the first known value, less than the days of the column */
+#FriendsCompassBody .fc-pts-since small {
+	border-bottom: 1px dotted currentColor;
+}
+
 /* points: K grey, M and B brighter, number and letter always in one color, so the size shows at a glance (21.12.2026); pale is only K, estimates are italic */
 #FriendsCompassBody .fc-score small:has([class^="fc-unit-"]),
 #FriendsCompassBody .fc-date small:has([class^="fc-unit-"]) { opacity: 1; }
@@ -714,7 +719,8 @@
 /* below the line: rank among the friends of the same size and their median, orange like its line in the graph (21.12.2026) */
 #FriendsCompassBody .fc-graph-val .fc-graph-rank { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(216, 207, 196, 0.35); color: var(--text-bright); }
 #FriendsCompassBody .fc-graph-med { color: #e0962f; }
-#FriendsCompassBody .fc-graph-none { align-self: center; opacity: 0.6; font-size: 10px; }
+#FriendsCompassBody .fc-graph-wait { color: #e0962f; opacity: 0.6; }
+#FriendsCompassBody .fc-graph-none { margin: auto; opacity: 0.6; font-size: 10px; }
 
 /* head of the change column as short as possible: "3T", % or points shows in the values (21.12.2026) */
 #FriendsCompassBody .fc-table th.fc-date {

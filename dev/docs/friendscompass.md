@@ -46,20 +46,22 @@ Vier Spalten rechts vom Gewinn (`ProfitTracker.BPCols`, `BPCells`, Summen `Profi
 Spielerlisten (Freundesliste, Social-Bar, jede andere Liste)
   → FriendsCompass.UpdateFromList: score + scoreAt (Zeit, zu der das Spiel den Wert schickte)
   → PlayerTrace.SeeScore: sc + scl          → Points.Seen(p) = der neuere
-  → Tracking.SyncScores (60 s nach Start, dann alle 5 min): scores[player+Tag] = { score, time }
-       (eine Zeile je Spieler und Tag, letzter Stand des Tages mit echter Uhrzeit)
+  → Tracking.SyncScores (1 s nach jeder Freundesliste oder neuen Anfrage, sonst alle 5 min): scores[player+Tag] = { score, time }
+       (eine Zeile je Spieler und Tag: erster und letzter Stand des Tages, je mit echter Uhrzeit)
   → Points.Known: scores + aktueller Stand + ForgeDB-Anker NUR vor dem ersten eigenen Wert
   → Points.At(t − n Tage): gerade zwischen den Nachbarwerten; > 2 Tage auseinander → kursiv, „Geschätzt“
-  → Änderung = letzter Wert − Wert n Tage davor (rollierend, Summe, sinkend → rot); davor „–“
+  → Änderung = letzter Wert − Wert n Tage davor (rollierend, Summe, sinkend → rot); reicht der Verlauf nicht so weit: seit dem ersten Stand
 ```
 
 - **Zeitstempel:** `scoreAt` nur, wenn das Spiel die Punkte wirklich schickt (`lastSeen` bewegt sich auch ohne neue Punkte, das verteilte den Zuwachs falsch). Punkte aus `FH.Players.Dict` bekommen die Zeit aus `PlayerTrace` (`scl`) oder `scoreAt: 0` (= unbekannt, nicht gespeichert). Eigene Punkte: `selfScoreAt`.
 - **Eingang:** Die Freundesliste kommt bei offenem Spiel etwa alle 2 h (auch nachts), dazu Teillisten und `PlayerTrace`. Ohne offenes Spiel kommt nichts; es wird nichts abgefragt. Eine Zeile je Tag reicht (Fehler höchstens der Zuwachs eines Tages). **Lücken** erzeugen keinen falschen Zuwachs, nur die Verteilung ist gerade geschätzt. Endet die Messung, endet das Fenster beim letzten Stand (Datum im Tooltip).
 - **ForgeDB → eigene Werte:** bei 128 von 140 Freunden kam der ForgeDB-Stand genau so im Spiel vor (kein Versatz); `upd` liegt 20–40 min nach dem echten Stand, nicht korrigiert. Ab ca. **25./26.12.2026** rechnen die meisten Freunde nur noch mit eigenen Werten, bis dahin „Geschätzt“. **Zu prüfen ab 26.12.:** kursive Zellen verschwinden; Stichprobe einer 7-T-Zahl gegen ForgeDB `d7`, ohne erneuten Import.
-- **Neue Freunde** ohne ForgeDB: „–“, bis genug eigene Werte vorliegen. Entfernte und offene Anfragen werden nicht mitgeschrieben. Alles rechnet in UTC-Millisekunden, `scores.date` ist nur der Schlüssel (Ortszeit). Ca. 110 Zeilen pro Tag, nicht ausgedünnt (`tracking.md`); erst bei spürbarer Größe, dann nie die letzten 31 Tage.
+- **Neue Freunde** ohne ForgeDB (N, 21.12.): Die Änderung zählt ab dem ersten gespeicherten Stand, sobald ein zweiter mit neuerer Zeit da ist (`Change().since`); gepunktet unterstrichen, Tooltip „Punkte seit …“, beim Sortieren am Ende, weil kürzer als der Zeitraum. „–“ nur bei einem einzigen Stand. Im Vergleich (`Growth`) und in den Filtern zählen sie erst mit vollem Zeitraum. Kein ForgeDB-Abruf für neue Freunde. Bei sehr vielen Punkten steht in Prozent lange „0.0“ (1,2M von 15B = 0,008 %), sichtbar in Punkten (⇄). **Offene Anfragen** werden ab dem Absenden mitgeschrieben (N, 21.12.; das Spiel schickt ihre Punkte in der Freundesliste mit), Entfernte nicht. Alles rechnet in UTC-Millisekunden, `scores.date` ist nur der Schlüssel (Ortszeit). Ca. 110 Zeilen pro Tag, nicht ausgedünnt (`tracking.md`); erst bei spürbarer Größe, dann nie die letzten 31 Tage.
 
 ## Punkteverlauf je Freund
 
 **Klick auf eine Freundeszeile** klappt darunter drei Kurven auf, 3 · 7 · 30 Tage (`FriendsCompass.ShowDetail`, `Points.Series`), rechts je Prozent (grün/rot; Zuwachs in Punkten im Tooltip). Erneuter Klick schließt, immer nur ein Freund offen, bleibt beim Neuzeichnen offen. Kurve über `InvestDepth.Plot` mit `data-linear` (gerade zwischen bekannten Werten statt Treppe, sonst erschien der Zuwachs zwischen zwei ForgeDB-Stützpunkten als Sprung); vor dem ersten eigenen Wert gestrichelt (`data-dash`, `data-real`), „≈“ und Datum im Tooltip. Klicks auf Link, Kategorie-Chip und Richtung öffnen nichts. Höhe 84 px (N, 21.12.: mehr Luft).
+
+**Neue Freunde** (N, 21.12.): 3 Tage laufen sofort live ab dem ersten Stand (Kurve und Prozent, unter 0,05 % mit zwei Nachkommastellen), statt Median und Rang steht „⧗“, bis 3 volle Tage bekannt sind. 7 und 30 Tage zeigen nur „⧗ … ab <Datum>“, bis der Verlauf so weit reicht.
 
 **Vergleich** (N, 21.12.: „Sind 6,1 % gut?“; `Points.Compare`): Rechts drei gleich große fette Zahlen (N, 21.12.): eigener Prozentwert, orange der Median gleich großer Freunde, unter dem Strich der Rang `n / Gruppe` (1 = stärkster). Orange Linie im Graf (`data-ref`) = Stand bei Median-Zuwachs. „Punkte n T“ steht nur noch im Tooltip. **Drei feste Gruppen** nach heutigen Punkten (`Groups`: unter 100M, bis 1B, ab 1B; Zustimmung N), weil der Zuwachs mit der Größe abflacht (117 Freunde, 30 Tage, Median 23 / 10 / 7 %; über 1B kein weiterer Abfall). Median statt Durchschnitt, einzelne Freunde mit +100 % verzerren. Unter 5 Freunden kein Vergleich.

@@ -116,6 +116,8 @@ let Tracking = {
 		// the compass may be open before the database (box layout reopens it right after the start): its BP and done
 		// investments follow now, drawn only when they changed (bug 21.12.2026: BP only after sorting)
 		if (typeof ProfitTracker !== 'undefined') ProfitTracker.LoadDone();
+		// lists that came before the database
+		Tracking.ScoresSoon();
 		setTimeout(Tracking.Sync, 60000);
 		setInterval(Tracking.Sync, 300000);
 	},
@@ -177,7 +179,8 @@ let Tracking = {
 
 	/**
 	 * Latest known points per friend, filed under the day they were seen (not the day of this run), so a player the
-	 * game has not shown leaves a gap instead of a made-up value. The row of a day keeps its latest value.
+	 * game has not shown leaves a gap instead of a made-up value. The row of a day keeps its latest value and its first
+	 * one (first, firstTime): the change of a new friend counts from the first value on (21.12.2026).
 	 */
 	SyncScores: async () => {
 		// time = when the game sent the score (list or any other player list via PlayerTrace), not when the list was
@@ -189,12 +192,37 @@ let Tracking = {
 			};
 		for (let id in data.players) {
 			let p = data.players[id];
-			if (p.removed || p.pending) continue;
+			// open requests too: the game sends their points, so the history is there when they accept (21.12.2026)
+			if (p.removed) continue;
 			add(id, FriendsCompass.Points.Seen(p, id));
 		}
 		// the own points come with the friends list
 		if (data.selfId && data.selfScoreAt) add(data.selfId, { v: data.selfScore, t: data.selfScoreAt });
-		await Tracking.db.scores.bulkPut(rows);
+		let old = await Tracking.db.scores.bulkGet(rows.map(r => [r.player, r.date]));
+		rows = rows.map((r, i) => Tracking.MergeScore(old[i], r)).filter(Boolean);
+		if (rows.length) await Tracking.db.scores.bulkPut(rows);
+	},
+
+
+	/**
+	 * Right after a friends list or a new request, not only every 5 minutes: the first value of a new friend must be
+	 * stored before the next list replaces it or the game is closed (21.12.2026).
+	 */
+	ScoresTimer: null,
+	ScoresSoon: () => {
+		clearTimeout(Tracking.ScoresTimer);
+		if (Tracking.db) Tracking.ScoresTimer = setTimeout(() => Tracking.SyncScores().catch(e => console.warn('[Tracking]', e)), 1000);
+	},
+
+
+	/**
+	 * Row of a day with its first value kept, null when there is nothing newer. Rows from before 21.12.2026 have no
+	 * first value: theirs is the one they hold now, the earlier ones of that day are lost.
+	 */
+	MergeScore: (old, row) => {
+		if (!old) return Object.assign({}, row, { first: row.score, firstTime: row.time });
+		if (old.time >= row.time) return null;
+		return Object.assign({}, old, row, { first: old.first ?? old.score, firstTime: old.firstTime ?? old.time });
 	},
 
 
