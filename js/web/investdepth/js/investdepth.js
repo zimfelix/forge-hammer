@@ -455,7 +455,8 @@ let InvestBP = {
 	Pasts: {},
 	Past: (gb) => {
 		let list = InvestDepth.Snaps[gb], first = list?.[0], day = InvestStats.Day;
-		if (!first || first.time <= InvestBP.Start) return [];
+		// only with a known time before the recording (Tracking.Before): a new installation starts with its first stock
+		if (!first || first.time <= InvestBP.Start || typeof Tracking === 'undefined' || !Tracking.Before) return [];
 		let t1 = first.time, mine = InvestDepth.Raw.filter(o => o.e === gb && o.date),
 			bp = o => typeof o.bp === 'number' ? o.bp : (typeof InvestChart !== 'undefined' ? InvestChart.BpEach : 3) * (o.c || 1),
 			booked = (k, from, to) => mine.filter(o => (o.g ? 'g' : 'c') === k && o.date > from && o.date <= to).reduce((n, o) => n + bp(o), 0),
@@ -803,7 +804,7 @@ let InvestGoods = {
 	 */
 	Origin: () => {
 		let out = Object.fromEntries(InvestGoods.Kinds.map(k => [k, { est: 0, real: 0 }])), add = (k, n, est) => { if (n) out[k][est ? 'est' : 'real'] += n; },
-			flow = InvestGoods.FlowRows, since = flow[0]?.time ?? Infinity, start = typeof Tracking !== 'undefined' ? Tracking.OwnBefore[0][0] : 0,
+			flow = InvestGoods.FlowRows, since = flow[0]?.time ?? Infinity, start = (typeof Tracking !== 'undefined' && Tracking.Before?.own[0][0]) || (InvestGoods.Readings[0]?.time ?? since),
 			ids = new Set(Object.values(InvestDepth.EraGoods()).flat()), bronze = new Set(InvestDepth.EraGoods().BronzeAge || []),
 			trades = InvestGoods.Trades.filter(e => e.time >= start),
 			value = (e, good) => (e.need?.good_id === good ? Number(e.need.value) || 0 : 0) - (e.offer?.good_id === good ? Number(e.offer.value) || 0 : 0),

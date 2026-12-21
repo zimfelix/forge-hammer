@@ -61,34 +61,24 @@ let Tracking = {
 	WealthEvery: 30 * 60000,
 	// answers of the BlueprintService not in the database yet
 	Blueprints: [],
-	// own points and won battles before the recording, [time, points, battles] every 2 hours and around each jump, told by
-	// the user on 19.12.2026: slow at first (about 100,000 to 200,000 up to 17.12. midday), then four jumps from upgrading
-	// one building to about 1 million within 8 hours (17.12., times guessed), then a little faster every day. Exact from
-	// ForgeDB (foestats.com, once): 18.12. and 19.12. at midnight; its readings of 16./17.12. did not fit and were dropped.
-	// The battles follow the ForgeDB charts. ForgeDB is a day behind: the gap up to the first own row grows the same way.
-	// Never requested by the extension (rule "data sources" in AGENTS.md).
-	OwnBefore: [
-		[1797375600000, 100000, 56], [1797382800000, 103766, 58], [1797390000000, 107674, 60], [1797397200000, 111729, 62],
-		[1797404400000, 115936, 64], [1797411600000, 120303, 66], [1797418800000, 124833, 68], [1797426000000, 129534, 70],
-		[1797433200000, 134412, 71], [1797440400000, 139474, 72], [1797447600000, 144727, 74], [1797454800000, 150177, 75],
-		[1797462000000, 155833, 76], [1797469200000, 161702, 76], [1797476400000, 167791, 77], [1797483600000, 174110, 78],
-		[1797490800000, 180667, 78], [1797498000000, 187471, 78], [1797505200000, 194531, 78], [1797510600000, 200000, 78],
-		[1797512400000, 392851, 78], [1797517800000, 401650, 79], [1797519600000, 594668, 79], [1797525000000, 603980, 79],
-		[1797526800000, 797173, 80], [1797534000000, 810406, 80], [1797539400000, 820834, 80], [1797541200000, 1014410, 80],
-		[1797548400000, 1029230, 81], [1797555600000, 1042762, 85], [1797562800000, 1056472, 89], [1797570000000, 1070362, 98],
-		[1797577200000, 1084435, 106], [1797584400000, 1098693, 118], [1797591600000, 1113138, 131], [1797598800000, 1127773, 144],
-		[1797606000000, 1142601, 158], [1797613200000, 1157624, 172], [1797620400000, 1172844, 186], [1797627600000, 1188264, 198],
-		[1797634800000, 1203887, 210]
-	],
+	/**
+	 * The time before the recording, only for the user of this fork: data/own-before.json, a local file that is never
+	 * published (v2, 21.12.2026: before, every installation got these rows). Without it nothing is reconstructed.
+	 *   own        points and won battles [time, points, battles], told by the user and read from ForgeDB once
+	 *   goodsMade  goods produced on the first two days { time, good, change }, told by the user
+	 */
+	Before: null,
+	LoadBefore: async () => fetch(FH.extUrl + 'js/web/tracking/data/own-before.json').then(r => r.ok ? r.json() : null)
+		.then(b => b?.own?.length ? b : null).catch(() => null),
 	OwnStep: 4 * 3600000,
-	// goods made before the recording, told by the user on 19.12.2026: 100 wine and 100 bronze every 8 hours on the first
-	// two days (16. and 17.12.), later only trades and a few quests (left out)
-	GoodsMade: [[16, 8], [16, 16], [17, 0], [17, 8], [17, 16], [18, 0]].flatMap(([day, hour]) =>
-		['wine', 'bronze'].map(good => ({ time: +new Date(2026, 11, day, hour), good: good, change: 100 }))),
 
 
 	Init: async () => {
 		if (Tracking.db || !FH.Player?.ID) return;
+		// before the database is there: everything drawn from it already knows whether there is a time before
+		let before = await Tracking.LoadBefore();
+		if (Tracking.db) return;
+		Tracking.Before = before;
 		let db = Tracking.db = new Dexie('ForgeHammerDB_Tracking_' + FH.Player.ID);
 		db.version(1).stores({
 			friends: 'key,date,type,player',
@@ -269,9 +259,10 @@ let Tracking = {
 	 * again, so a corrected reconstruction replaces the old one. The straight line up to the first recorded row follows as soon as there is one.
 	 */
 	SeedOwn: async () => {
+		if (!Tracking.Before) return;
 		let row = ([time, score, battles]) => ({ slot: Math.floor(time / Tracking.WealthEvery) * Tracking.WealthEvery, time: time, score: score, battles: battles, era: null, est: 1 }),
-			rows = Tracking.OwnBefore.map(row),
-			last = Tracking.OwnBefore.at(-1),
+			rows = Tracking.Before.own.map(row),
+			last = Tracking.Before.own.at(-1),
 			all = await Tracking.db.own.toArray(),
 			first = all.filter(r => !r.est && typeof r.score === 'number' && r.time > last[0]).sort((a, b) => a.time - b.time)[0];
 		if (first) {
@@ -298,13 +289,14 @@ let Tracking = {
 	 * to be evaluated later). From the start of the reconstructed points to the first hourly reading of the stats module:
 	 *   start  stock before the first trade: what the first reading has more than all changes explain
 	 *   trade  a trade others accepted (event of the town hall, exact: ref = event id, player = partner)
-	 *   made   production told by the user (GoodsMade)
+	 *   made   production told by the user (goodsMade)
 	 *   use    what the first reading has less: research (told by the user), right after the last time the good came in
 	 * stock = amount of the good after the row. No good is ever below 0 (the start is raised, and the use with it).
 	 * All est: the changes of trades are exact, the stocks are not. Written again on every run, like SeedOwn.
 	 */
 	SeedGoods: async () => {
-		let start = Tracking.OwnBefore[0][0];
+		if (!Tracking.Before) return;
+		let start = Tracking.Before.own[0][0];
 		if (typeof EventHandler === 'undefined' || !EventHandler.db || typeof IndexDB === 'undefined') return;
 		await IndexDB.getDB();
 		let first = await IndexDB.db.statsTreasurePlayerH.orderBy('date').first();
@@ -318,7 +310,7 @@ let Tracking = {
 			if (e.need?.good_id) changes.push({ time: time, good: e.need.good_id, change: Number(e.need.value) || 0, src: 'trade', ref: e.eventid, player: e.playerid });
 			if (e.offer?.good_id) changes.push({ time: time, good: e.offer.good_id, change: -(Number(e.offer.value) || 0), src: 'trade', ref: e.eventid, player: e.playerid });
 		}
-		for (let m of Tracking.GoodsMade) if (m.time >= start && m.time < end) changes.push(Object.assign({ src: 'made' }, m));
+		for (let m of Tracking.Before.goodsMade || []) if (m.time >= start && m.time < end) changes.push(Object.assign({ src: 'made' }, m));
 
 		// goods: everything traded, and every good of an era with a stock at the first reading
 		let ids = typeof Stats !== 'undefined' && Stats.goodsSubTypes?.length ? Stats.goodsSubTypes : (FH.Goods?.List || []).map(g => g.id),
