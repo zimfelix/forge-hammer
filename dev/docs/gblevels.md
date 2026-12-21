@@ -2,6 +2,8 @@
 
 Tab „Meine LGs“ der Investitionen-Box (`js/web/gblevels/`, ersetzt `Investment.ShowMyGBs` von außen) mit drei Ansichten. „(N, Datum)“ = Entscheidung oder Wunsch des Nutzers. Verlauf steht in `git log`. Muss in 807 × 281 passen (`Fit`).
 
+**Nur sichtbar zeichnen** (21.12.2026): `Show` baut den Tab nur bei aufgeklappter Box und aktivem Tab, sonst `Dirty`; `WatchShow` zeichnet beim Sichtbarwerden einmal. Erfasst wird unabhängig davon (`Snap`, `Flush`).
+
 ## Datenquelle für LG-Werte
 
 - **Hauptquelle: FoE-Bibel, nur die Einzelseiten** (`https://www.gdz.bplaced.net/<lg>/`, `dev/gb-bonuses.py`). Geprüft: Kosten gleich mit `GreatBuildings.Levels` (16.100 Werte aller 49 LGs), Belohnungen gleich mit 374 laufenden Investments, Alcatraz 1–500 gleich mit dem offiziellen Wiki, Höchstwerte von 13 LGs gleich mit InnoGames. Boni der übrigen LGs nicht Stufe für Stufe offiziell geprüft.

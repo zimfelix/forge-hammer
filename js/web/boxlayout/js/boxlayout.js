@@ -22,6 +22,9 @@ let BoxLayout = {
 
 		new MutationObserver(mutations => {
 			for (let m of mutations) {
+				// boxes are only added at the top (body, #game_body: _helper Box, customTooltip): contents of a box (rows,
+				// tooltips) are not searched through, same result (speed, 21.12.2026: every table drawn was searched)
+				if (m.target !== document.body && m.target.id !== 'game_body') continue;
 				for (let node of m.addedNodes) {
 					if (node.nodeType === 1) {
 						BoxLayout.AddButtons(node);

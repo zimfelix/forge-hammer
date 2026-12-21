@@ -298,6 +298,11 @@ let ProfitTracker = {
 		let json = JSON.stringify(d);
 		if (json === FH.Storage.getItem(ProfitTracker.Key)) return;
 		FH.Storage.setItem(ProfitTracker.Key, json);
+		// only the time a running one was last seen (t) changed: saved, but nothing drawn again (21.12.2026, perfprobe: every
+		// friend with an own investment rebuilt the statistics, ~2.8 s of long tasks per minute). No view shows t of a running one
+		let view = JSON.stringify(d, (k, v) => k === 't' ? undefined : v);
+		if (view === ProfitTracker.ViewSig) return;
+		ProfitTracker.ViewSig = view;
 		if (typeof FriendsCompass !== 'undefined') FriendsCompass.RefreshIfOpen();
 		if (typeof InvestStats !== 'undefined') InvestStats.Refresh();
 	},

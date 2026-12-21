@@ -549,7 +549,7 @@ let InvestChart = {
 				return InvestChart.CountText(m, list(m), from, time, safe, open === null ? null : open - safe);
 			},
 			series: c.metrics.flatMap(m => m === 'net' ? InvestChart.Layers(s) : m).filter(m => !['out', 'friends'].includes(InvestChart.Metrics[m]?.kind)).map(one),
-			friends: InvestChart.Friends(dated, s),
+			friends: InvestChart.Friends(all, s),
 			out: InvestChart.Out(list('out'), d, s),
 			ratio: () => InvestChart.Ratio(list('profit'), states, current, start, s)
 		};
@@ -565,7 +565,10 @@ let InvestChart = {
 	 */
 	Friends: (list, s) => {
 		let c = s.chart, unit = InvestChart.FriendsUnits.includes(c.unit) ? c.unit : 'fp', who = c.friendsWho === 'snipe' ? 'snipe' : 'all',
-			players = Object.entries(typeof FriendsCompass !== 'undefined' ? FriendsCompass.PeekPlayers() : {})
+			// figure and panel ask for the same within one drawing: computed once per list of bookings
+			memo = InvestChart.FriendsMemo, key = [unit, who, s.days].join();
+		if (memo && memo.list === list && memo.key === key) return memo.data;
+		let players = Object.entries(typeof FriendsCompass !== 'undefined' ? FriendsCompass.PeekPlayers() : {})
 				.filter(([id, p]) => !p.pending && p.firstSeen && (who === 'all' || p.cat === 'snipe')).map(([id, p]) => ({ id: +id, from: p.firstSeen, to: p.removed || Infinity })),
 			ids = new Set(players.map(p => p.id)), now = Date.now(), hour = 3600000, win = InvestChart.FriendsWindow,
 			at = t => players.filter(p => p.from <= t && p.to > t).length,
@@ -576,17 +579,27 @@ let InvestChart = {
 			floor = Math.min(now, ...players.map(p => p.from)),
 			first = Math.max(floor + 6 * hour, s.days ? now - s.days * InvestStats.Day : 0),
 			step = (now - first <= 2 * InvestStats.Day ? 2 : now - first <= 12 * InvestStats.Day ? 4 : 12) * hour,
-			mine = list.filter(o => ids.has(o.p) && o.date >= floor && value(o) !== null),
-			sum = (a, b, hits) => mine.reduce((n, o) => o.date > a && o.date <= b && (!hits || !o.safe && !o.est) ? n + value(o) : n, 0),
+			mine = list.filter(o => ids.has(o.p) && o.date >= floor && value(o) !== null).sort((a, b) => a.date - b.date),
+			// running sums by time (value, value of hits, stake): a window is two binary searches, not a pass over all
+			// bookings per point (rule "speed", 21.12.2026)
+			acc = [[0, 0, 0]],
+			upto = t => { let lo = 0, hi = mine.length; while (lo < hi) { let m = (lo + hi) >> 1; if (mine[m].date <= t) lo = m + 1; else hi = m; } return lo; },
 			xs = [];
+		for (let o of mine) {
+			let v = value(o), a = acc.at(-1);
+			acc.push([a[0] + v, a[1] + (!o.safe && !o.est ? v : 0), a[2] + o.fp]);
+		}
 		for (let t = Math.ceil(first / step) * step; t < now; t += step) xs.push(t);
 		xs.push(now);
 		let points = xs.map(t => {
-			let from = Math.max(floor, t - win), n = at(t), span = n * (t - from) / InvestStats.Day, got = sum(from, t), hit = unit === 'fp' ? sum(from, t, true) : 0;
-			return { time: t, n: n, sum: got, hit: hit, stake: mine.reduce((x, o) => o.date > from && o.date <= t ? x + o.fp : x, 0),
+			let from = Math.max(floor, t - win), n = at(t), span = n * (t - from) / InvestStats.Day, a = acc[upto(from)], b = acc[upto(t)],
+				got = b[0] - a[0], hit = unit === 'fp' ? b[1] - a[1] : 0;
+			return { time: t, n: n, sum: got, hit: hit, stake: b[2] - a[2],
 				rate: span > 0 ? got / span : null, rateNo: span > 0 && unit === 'fp' ? (got - hit) / span : null };
 		});
-		return { unit: unit, who: who, points: points, now: points.at(-1)?.rate ?? null };
+		let data = { unit: unit, who: who, points: points, now: points.at(-1)?.rate ?? null };
+		InvestChart.FriendsMemo = { list: list, key: key, data: data };
+		return data;
 	},
 
 
@@ -677,7 +690,7 @@ let InvestChart = {
 			};
 		return `<div class="is-figures">${Object.keys(InvestChart.Metrics).filter(m => !InvestChart.Metrics[m].hidden).map(m => {
 			let classes = (s.chart.metrics.includes(InvestChart.Metrics[m].panel ?? m) ? ' on' : '') + (InvestChart.Pale(m, s) ? ' is-pale' : '') + (m === 'profit' || m === 'spent' ? ' is-done' : '');
-			if (m === 'friends') return InvestChart.FriendsFigure(InvestChart.Friends(all.filter(o => o.date), s), classes);
+			if (m === 'friends') return InvestChart.FriendsFigure(InvestChart.Friends(all, s), classes);
 			// profit and its return share one figure, like the return of unsafe / safe ones (wish of the user, 21.12.2026)
 			if (m === 'profit') return `<span class="is-figure clickable${classes}" data-chart-metric="profit" style="--line:${InvestChart.Color(m)};--line-image:linear-gradient(90deg,${InvestChart.Color(m)} 55%,${InvestChart.Color('percent')} 55%)" title="${FH.HTML.escapeHtml(title('profit') + '\n\n' + FH.t('Boxes.InvestChart.Desc.percent'))}"><small>${FH.t('Boxes.InvestChart.Figure.profit')}</small><b>${InvestChart.FigShort(now.profit)} / ${InvestChart.FigShort(now.percent, true)}</b></span>`;
 			return `<span class="is-figure clickable${classes}" data-chart-metric="${m}" style="--line:${InvestChart.Color(m)}${m === 'out' ? ';--line-image:linear-gradient(90deg,' + InvestChart.Outs.map(x => x.color).join(',') + ')' : ''}" title="${FH.HTML.escapeHtml(title(m))}"><small>${InvestChart.Metrics[m].long ? FH.t('Boxes.InvestChart.Figure.' + m) : InvestChart.Label(m)}</small><b>${typeof now[m] === 'number' && Math.abs(now[m]) >= 1e5 ? (m === 'spent' ? '≥ ' : '') + InvestChart.FigShort(now[m]).replace('+', InvestChart.Metrics[m].signed ? '+' : '') : InvestChart.Text(now[m], m)}</b></span>`;
@@ -694,12 +707,17 @@ let InvestChart = {
 		if (!$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-stats.active').length) return;
 		let body = $('#InvestmentBody')[0], box = $('#invest-chart')[0], $panels = $('#invest-chart').find('.is-panel > div, .is-fan > div');
 		if (!body || !box?.offsetWidth || !$panels.length) return;
-		let row = box.offsetWidth >= 600;
+		let row = box.offsetWidth >= 600,
+			top = box.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop,
+			// same size as last time: nothing to do (21.12.2026, perfprobe: every resize signal drew all panels again)
+			key = [box.offsetWidth, body.clientHeight, Math.round(top), $panels.length].join();
+		if (box.fitKey === key) return;
+		box.fitKey = key;
 		box.style.gridTemplateColumns = row && $panels.length > 1 ? `repeat(${$panels.length}, minmax(0, 1fr))` : 'minmax(0, 1fr)';
 		// each figure stands above its panel (21.12.2026: the separators shifted them)
 		let figures = $('#invest-stats .is-figures')[0];
 		if (figures) figures.style.gridTemplateColumns = row && figures.children.length === $panels.length ? box.style.gridTemplateColumns : '';
-		let free = Math.floor(body.clientHeight - (box.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop) - 4);
+		let free = Math.floor(body.clientHeight - top - 4);
 		$panels.css('height', Math.max(105, row ? free : Math.floor(free / $panels.length)) + 'px');
 		InvestChart.DrawFan();
 	},
@@ -1195,6 +1213,8 @@ let InvestChart = {
 			else parts.splice(spentAt < 0 ? parts.length : spentAt, 0, out);
 		}
 		$box.html(parts.join('') + '<div class="is-tip"></div>');
+		// new panels need their height even at the same size
+		$box[0].fitKey = null;
 		InvestChart.Fit();
 		// net bank: only the last NetDays on its own axis, moving along (20.12.2026)
 		let netAxis = null;

@@ -519,6 +519,27 @@ let GBLevels = {
 	/**
 	 * Replaces the content of the My GBs tab.
 	 */
+	Dirty: false,
+	Visible: () => {
+		let box = document.getElementById('Investment');
+		return !!box && !box.classList.contains('closed') && !!box.querySelector('.investment-tabs > ul.horizontal > li.tab-mygbs.active');
+	},
+	// unfolding the box or showing the tab (by click or as the remembered tab) draws what was left out, once
+	WatchShow: () => {
+		let box = document.getElementById('Investment'), tab = box?.querySelector('.investment-tabs > ul.horizontal > li.tab-mygbs'),
+			check = () => setTimeout(() => { if (GBLevels.Dirty && GBLevels.Visible()) GBLevels.Refresh(); }, 0);
+		if (box && !box.dataset.gblLazy) {
+			box.dataset.gblLazy = '1';
+			new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['class'] });
+		}
+		// the tabs are built again with the body, so every new one is watched
+		if (tab && !tab.dataset.gblLazy) {
+			tab.dataset.gblLazy = '1';
+			new MutationObserver(check).observe(tab, { attributes: true, attributeFilter: ['class'] });
+		}
+	},
+
+
 	Show: () => {
 		let $tab = $('#invest-mygbs');
 		if (!$tab.length) return;
@@ -530,6 +551,14 @@ let GBLevels = {
 		}
 
 		GBLevels.AddBuilt();
+		// drawn only when seen (rule "speed", 21.12.2026: it was built with every change of the city and every list of the
+		// town hall, on any tab and with the box folded): otherwise only remembered, showing the tab draws it once
+		if (!GBLevels.Visible()) {
+			GBLevels.Dirty = true;
+			GBLevels.WatchShow();
+			return;
+		}
+		GBLevels.Dirty = false;
 		let s = GBLevels.Load(),
 			gbs = Investment.ProgressList.map(e => ({ id: e.CeId, name: e.Name, entry: e, levels: GBLevels.Levels(e.CeId, e.NewLevel).map(v => Object.assign(v, { name: e.Name })) }));
 		if (!gbs.some(g => g.id === s.gb)) s.gb = '';

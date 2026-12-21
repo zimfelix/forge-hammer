@@ -13,7 +13,6 @@ Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12
   - **Kennzahl-Ideen:** FP je BP (Bronze/Gold), BP je 100 FP nach Einsatzgröße oder Platz, Gesamtwert FP-Gewinn + BP × Kurs (Kurs festlegen, z. B. aus dem BP-Tausch), an BP gebundene FP.
   - Offen: Bindungsdauer (Einzahlzeitpunkt nur aus `investhistory` der Sicherungen rekonstruierbar, ≥, ab 18.12.), Gewinn je Tag als Freund, sobald die Freundschaften unterschiedlich lang sind. Vorgehen → `datascience.md`.
 
-- **Gilden-Kompass** (21.12.2026, N): In der Gilde wird investiert (Fördergruppen), die Mitglieder stehen aber nicht in der Freundesliste (Sicherung 21.12.: 63 Invests an Nicht-Freunde, +7.984). Kompass um Gildenmitglieder erweitern, Daten ab Gildeneintritt sammeln. Quelle vermutlich `ClanService.getOwnClanData` (liest Upstream `guildmemberstat` schon mit). Vorschlag: Mitgliedschaft als Zeitraum je Spieler (Gilde, von–bis) statt eigener Datenbank je Gilde; Buchungen haben schon die Spieler-ID, ein Gildenwechsel verwirft nichts. Offen: Grenze für gespeicherte Gilden (z. B. 3–5, einstellbar) nur, falls die Mitgliederlisten zu groß werden.
 ## Kleinere Ideen
 
 - **Zeit in „Ausgang“** (19.12.2026, „Return by stake“ steckt seit 21.12. darin): Die Bänder sehen sonst immer gleich aus. Ideen gesucht, z. B. Verlauf der Rendite je Band.

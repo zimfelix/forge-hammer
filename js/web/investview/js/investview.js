@@ -840,11 +840,37 @@ Object.assign(Investment, {
 	/**
 	 * Draws an out-of-date table when the box is unfolded or the tab "Contributions" is opened.
 	 */
+	/**
+	 * The box was folded (by hand or automatically): it opens again on Contributions and every tab starts with its
+	 * standard (wish of the user, 21.12.2026: after My GBs the list of the next GB opened on My GBs). Only views, nothing
+	 * stored is lost; the filters of the contributions keep their rules (new visit, LeaveList).
+	 */
+	FoldReset: () => {
+		if (typeof InvestStats !== 'undefined') {
+			InvestStats.Reset(false);
+			InvestStats.Dirty = true;
+		}
+		if (typeof GBLevels !== 'undefined') {
+			GBLevels.ResetView();
+			GBLevels.Reset();
+			GBLevels.Dirty = true;
+		}
+		if (typeof InvestDepth !== 'undefined') InvestDepth.Reset();
+		$('#InvestmentBody .investment-tabs > ul.horizontal > li.tab-contributions:not(.active) > a').trigger('click');
+	},
+
+
 	WatchFold: () => {
 		let box = document.getElementById('Investment');
 		if (!box || box.dataset.lazy) return;
 		box.dataset.lazy = '1';
-		let check = () => { if (Investment.Dirty && !Investment.Hidden()) Investment.Show(); };
+		let wasClosed = box.classList.contains('closed'),
+			check = () => {
+				let closed = box.classList.contains('closed');
+				if (closed && !wasClosed) Investment.FoldReset();
+				wasClosed = closed;
+				if (Investment.Dirty && !Investment.Hidden()) Investment.Show();
+			};
 		new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['class'] });
 		$(box).on('_before.investlazy', '.investment-tabs > ul.horizontal > li.tab-contributions', () => setTimeout(check, 0));
 	},
@@ -930,6 +956,30 @@ Object.assign(Investment, {
 		Investment.CalcFPs();
 	}
 });
+
+
+// the totals in the tab bar without counting up (wish of the user, 21.12.2026, speed): upstream counted every total from 0
+// even when it had not changed, 750 ms of frames each, also with the box folded. The end value is written at once,
+// formatted like the plugin (jquery.easy_number_animate, only used here)
+{
+	let overview = Investment.showFPOverview;
+	Investment.showFPOverview = (start) => {
+		$.fn.easy_number_animate = function (o = {}) {
+			let end = o.end_value ?? 100, from = o.start_value ?? 0, v = o.round === false ? end : Math.round(end), dot = o.delimiter ?? '.';
+			if (typeof o.before === 'function') o.before(this);
+			// the plugin writes nothing then
+			if (from === end) return;
+			if (dot && v >= 1000) {
+				let text = String(v), a = text.length % 3 || 3, out = text.slice(0, a);
+				for (; a < text.length; a += 3) out += dot + text.slice(a, a + 3);
+				v = out;
+			}
+			this.text(v);
+			if (typeof o.after === 'function') o.after(this, end);
+		};
+		return overview(start);
+	};
+}
 
 
 (() => {

@@ -727,12 +727,13 @@ let QuestGuide = {
 				info = t(desc) + '<br>' + t('Symbols') + '<br><br>' + t('OthersDesc', { date: QuestGuide.Wiki.date || '?' });
 			h.push(`<div><h4 title="${QuestGuide.Tip(info)}">${t('Next_' + shown)}${count}</h4>`);
 			if (shown === 'side') {
+				let recurring = QuestGuide.BuildRecurring(QuestGuide.Summary());
 				h.push(offered.side.map(quest => {
 					let cell = QuestGuide.LiveCell(quest);
 					return QuestGuide.Judge(quest).result === 'none' ? cell : cell.replace('<span class="qg-chips">', '<b class="qg-stop">💎❗</b><span class="qg-chips">');
-				}).join('') + QuestGuide.BuildRecurring(QuestGuide.Summary()).top + '</div>');
+				}).join('') + recurring.top + '</div>');
 				// below the line the tries of the age instead of a lookahead (wish of the user, 21.12.2026)
-				ahead.push(QuestGuide.BuildRecurring(QuestGuide.Summary()).below);
+				ahead.push(recurring.below);
 				continue;
 			}
 			// #1 = the running quest, then the next ones, up to #5 (wish of the user, 20.12.2026)
