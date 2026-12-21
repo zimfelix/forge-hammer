@@ -915,7 +915,20 @@ let InvestChart = {
 		let net = fan.some(x => x.open !== undefined),
 						// no values on the left (wish of the user, 20.12.2026): the bands start at the edge, the values on the right are
 			// short, their mark lies above them
-			w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], gap = 2, left = 2, right = w - (net ? 32 : 28),
+			w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], gap = 2, left = 2,
+			// 1.6k, 29.5k, 295k, 1.2M: never more than four digits and signs
+			brief = v => {
+				let a = Math.abs(Math.round(v)), unit = a >= 999500 ? 'M' : a >= 1000 ? 'k' : '', n = a / (unit === 'M' ? 1e6 : unit ? 1e3 : 1);
+				return n.toLocaleString(FH.t('Local'), { maximumFractionDigits: n >= 99.95 ? 0 : 1 }) + unit;
+			},
+			short = v => (v > 0 ? '+' : v < 0 ? '−' : '') + brief(v),
+			// the two lines on the right of each band; the open ones have no outcome yet: how many are running and with how much
+			// otherwise profit and return, short and in the same colour (wish of the user, 20.12.2026: what came back is gone, the
+			// pale % could not be read)
+			values = fan.map(x => !net ? [brief(x.rw)] : x.open ? ['⧗ ' + brief(x.n), '⧗ ' + brief(x.fp)]
+				: [short(x.profit)].concat(x.fp ? short(x.profit / x.fp * 100) + '%' : [])),
+			// the bands leave as much room as the widest value needs (21.12.2026: "⧗ 29.5k" lost its k at the edge)
+			right = w - Math.max(net ? 32 : 28, Math.ceil(InvestChart.TextWidth(box, values.flat())) + 5),
 			// same height as the plot of the other panels
 			top = near?.chartArea?.top ?? 15, bottom = h - (near?.chartArea ? near.height - near.chartArea.bottom : 15), zero = Math.round(bottom) - 0.5,
 			sum = key => fan.reduce((n, x) => n + x[key], 0),
@@ -931,8 +944,7 @@ let InvestChart = {
 			a = column('fp'), b = column('rw'), mid = (left + right) / 2,
 			// marks and values show the details as well, a thin band is hard to hit
 			text = (x, y, value, anchor, band = '', cls = '') => `<text${band !== '' ? ` data-band="${band}"` : ''}${cls ? ` class="${cls}"` : ''} x="${x}" y="${y.toFixed(1)}" text-anchor="${anchor}">${value}</text>`,
-			mark = (x, y, color, band) => `<line data-band="${band}" x1="${x}" x2="${x + 14}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="2"/>`,
-			short = v => (v > 0 ? '+' : v < 0 ? '−' : '') + InvestChart.Short(Math.abs(Math.round(v)), 1);
+			mark = (x, y, color, band) => `<line data-band="${band}" x1="${x}" x2="${x + 14}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="2"/>`;
 		box.innerHTML = `<svg width="${w}" height="${h}"><defs><linearGradient id="is-open-fade"><stop offset="0" stop-color="#d28e05"/><stop offset="1" stop-color="#d28e05" stop-opacity="0.05"/></linearGradient></defs>` + fan.map((x, i) => {
 			let [a0, a1] = a[i], [b0, b1] = b[i], y = top + (bottom - top) * (i + 0.5) / fan.length, m = ((+b0 + +b1) / 2).toFixed(1), end = right - 14,
 				// the outcome of the open ones is not known: the band runs out
@@ -941,13 +953,7 @@ let InvestChart = {
 				tx = right + 3,
 				// first line of the values, the mark lies above it
 				first = !net ? y + 3 : y,
-				outText = !net ? text(tx, y + 3, InvestChart.Short(Math.round(x.rw), 1), 'start', i)
-					// the open ones have no outcome yet: how many are running and with how much
-					: x.open ? text(tx, y, '⧗ ' + InvestChart.Short(x.n, 1), 'start', i) + text(tx, y + 9, '⧗ ' + InvestChart.Short(Math.round(x.fp), 1), 'start', i)
-					// profit and return, short and in the same colour (wish of the user, 20.12.2026: what came back is gone, the
-					// pale % could not be read)
-					: text(tx, y, short(x.profit), 'start', i, x.profit < 0 ? 'is-loss' : '')
-						+ (x.fp ? text(tx, y + 9, short(x.profit / x.fp * 100) + '%', 'start', i, x.profit < 0 ? 'is-loss' : '') : '');
+				outText = values[i].map((v, line) => text(tx, first + line * 9, v, 'start', i, net && !x.open && x.profit < 0 ? 'is-loss' : '')).join('');
 			return `<path data-band="${i}" fill="${x.open ? 'url(#is-open-fade)' : x.color}" d="${path}"/>`
 				+ mark(tx, first - 9, x.color, i) + outText;
 		}).join('') + `<line x1="${left}" x2="${right}" y1="${zero}" y2="${zero}" stroke="rgba(255,255,255,0.2)"/>`
@@ -957,6 +963,19 @@ let InvestChart = {
 				let inText = FH.t('Boxes.InvestChart.Flow.In'), outText = FH.t('Boxes.InvestChart.Flow.Out');
 				return ((inText.length + outText.length) * 4.6 + 8 < w ? text(left, bottom + 11, inText, 'start') : '') + text(w - 1, bottom + 11, outText, 'end');
 			})() + '</svg>';
+	},
+
+
+	// width of the widest text in the drawings of the box (font of their svg)
+	TextWidth: (box, texts) => {
+		let svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), el = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+		box.appendChild(svg).appendChild(el);
+		let width = Math.max(0, ...texts.map(text => {
+			el.textContent = text;
+			return el.getComputedTextLength();
+		}));
+		svg.remove();
+		return width;
 	},
 
 
