@@ -34,7 +34,6 @@ let QuestGuide = {
 	// quests of a running event, from the game
 	Events: [],
 	// quests of the collection that lead to a name: { name: [quests] }
-	Before: {},
 	Opened: {},
 	Products: null,
 	Entities: null,
@@ -230,7 +229,6 @@ let QuestGuide = {
 			// place in the collection: side quests stand in the order of their links
 			quest.o = i;
 			(QuestGuide.Names[quest.n] ||= []).push(quest);
-			for (let name of quest.x || []) (QuestGuide.Before[name] ||= []).push(quest);
 			for (let title of quest.t) (QuestGuide.Titles[QuestGuide.Plain(title)] ||= []).push(quest);
 		});
 		QuestGuide.MarkTwins();
@@ -324,7 +322,8 @@ let QuestGuide = {
 		// quests of a running event, not their rival and daily challenges
 		QuestGuide.Events = named.filter(q => /event/i.test(key(q)) && !/rival|challenge/i.test(key(q)));
 		for (let quest of QuestGuide.Others) {
-			data.others[quest.id] ||= { title: quest.title || quest.windowTitle, type: [quest.type, quest.category].filter(Boolean).join('/'), era: FH.CurrentEraID, first: QuestGuide.Raw(quest) };
+			// at: first seen, to check the expected order of the side quests later (21.12.2026)
+			data.others[quest.id] ||= { title: quest.title || quest.windowTitle, type: [quest.type, quest.category].filter(Boolean).join('/'), era: FH.CurrentEraID, at: Date.now(), first: QuestGuide.Raw(quest) };
 			// task and the wiki quest found for it, so a quest the wiki names otherwise stays found after it is done
 			let entry = data.others[quest.id];
 			// written again each time: those saved before 20.12.2026 had "&" instead of "/" for alternatives
@@ -1235,22 +1234,21 @@ let QuestGuide = {
 
 
 	/**
-	 * Side quests of the current age that were not seen yet, in the order of the links between their pages. Quests that
-	 * lead to a seen one are probably over and come last. They can be locked or over as well, so they have no number.
+	 * Side quests of the current age that were not seen yet, from the own position on like the main quests: the offered
+	 * one furthest in the collection, else the furthest seen. The ids of the game rise in the order of the collection
+	 * (90200, 90300, 90400, 90500, 91500, 97300 in the industrial age, 21.12.2026). Then those before the position
+	 * (probably over) and the ones of many ages (R'lyeh, the recurring "Arbeitsbeschaffung"). The game runs several
+	 * side quests side by side, so the order is expected, not certain: they have no steps.
 	 */
 	Possible: () => {
 		let seen = QuestGuide.Seen(),
-			past = new Set(),
-			names = [...seen.keys()].map(q => q.n);
-		while (names.length) {
-			for (let q of QuestGuide.Before[names.pop()] || []) {
-				if (past.has(q)) continue;
-				past.add(q);
-				names.push(q.n);
-			}
-		}
-		return QuestGuide.Wiki.quests.filter(q => q.k === 'side' && !q.z && q.e.includes(FH.CurrentEraID) && !seen.has(q))
-			.sort((a, b) => past.has(a) - past.has(b) || a.o - b.o)
+			age = QuestGuide.Wiki.quests.filter(q => q.k === 'side' && !q.z && q.e.includes(FH.CurrentEraID)),
+			own = age.filter(q => q.e.length < 3),
+			furthest = state => Math.max(-1, ...own.filter(q => state ? seen.get(q) === state : seen.has(q)).map(q => q.o)),
+			position = furthest('now') >= 0 ? furthest('now') : furthest(),
+			rank = q => q.e.length >= 3 ? 2 : q.o < position ? 1 : 0;
+		return age.filter(q => !seen.has(q))
+			.sort((a, b) => rank(a) - rank(b) || a.o - b.o)
 			// expected order of the wiki, not certain: a copy, the quest itself has no number
 			.map((q, i) => ({ quest: { ...q, i: i + 1 }, steps: null }));
 	},

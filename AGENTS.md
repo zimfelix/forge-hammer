@@ -98,4 +98,4 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 
-Ideen und langfristige Ziele (nicht beauftragt): `dev/docs/ideas.md`. Nur lesen, wenn es um neue Vorhaben geht.
+Ideen und langfristige Ziele (nicht beauftragt): `dev/docs/ideas.md`, einzige Liste für Zukünftiges, nur Offenes. Lesen, wenn es um neue Vorhaben geht, und **nach jeder Umsetzung einmal prüfen**: Erledigtes streichen (steht in `git log`), Betroffenes anpassen.

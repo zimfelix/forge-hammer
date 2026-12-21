@@ -1206,7 +1206,7 @@
   "Boxes.InvestChart.Mode.day": "Day",
   "Boxes.InvestChart.Mode.week": "Week",
   "Boxes.InvestChart.Arc": "Arc",
-  "Boxes.InvestChart.NetView": "Net bank",
+  "Boxes.InvestChart.NetView": "Σ Net",
   "Boxes.InvestChart.NetView.share": "%",
   "Boxes.InvestChart.NetView.shareDesc": "Shares: always full (100 %), only the ratios",
   "Boxes.InvestChart.NetView.fp": "FP",
