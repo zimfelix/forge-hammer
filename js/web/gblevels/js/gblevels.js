@@ -813,6 +813,8 @@ let GBLevels = {
 	/**
 	 * At most about 30 of the real points, evenly over the whole time, the first and the last one always: enough for the
 	 * width of the chart, with more of them the line would only tremble. Everything stays in the database.
+	 * After a long time without a change the value stays until shortly before the next point, so what came at once (others
+	 * pushed the buildings while the player was away) is a jump and not a slow rise (wish of the user, 21.12.2026).
 	 */
 	Thin: (points) => {
 		if (points.length < 3) return points;
@@ -823,7 +825,7 @@ let GBLevels = {
 			out.push(p);
 			slot = k;
 		}
-		return out;
+		return out.flatMap((p, i) => i && p.t - out[i - 1].t > 2 * size ? [Object.assign({}, out[i - 1], { t: p.t - size / 2 }), p] : p);
 	},
 
 
@@ -970,7 +972,11 @@ let GBLevels = {
 			for (let v of g.levels) {
 				if (v.state !== 'run') unknown += v.state === 'none' ? v.cost : v.open;
 				if (!v.row) continue;
-				let t = v.state === 'done' ? v.row.ran && times.find(p => p.level >= v.level)?.t : v.row.time;
+				// also a level that was opened only after it was finished (others pushed it while the player was away): the
+				// building was first seen that high then. Such levels lay at the very beginning (21.12.2026). Already reached
+				// in the first record = no time known
+				let at = times.findIndex(p => p.level >= v.level),
+					t = v.state === 'done' ? at > 0 ? times[at].t : start : v.row.time;
 				events.push({ t: Math.max(t || start, start), own: v.own, others: v.normal + v.gift });
 			}
 		}
