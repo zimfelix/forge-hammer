@@ -134,10 +134,20 @@ Object.assign(Investment, {
 
 
 	/**
-	 * The only case that is ticked off by itself (wish of the user, 21.12.2026): not a friend (any more) and the place is
-	 * safe. Everything else stays until it is ticked off or opened: safe at a friend, out, unsafe at a stranger.
+	 * In the own guild right now. The flag is not taken back when somebody leaves the guild, the id of the guild is.
 	 */
-	AutoSeen: (playerId, safe) => !!safe && !Investment.IsFriend(playerId),
+	IsGuildmate: (playerId) => {
+		let d = FH.Players.Dict?.[playerId];
+		return !!d && (d.ClanId !== undefined ? !!d.ClanId && d.ClanId === FH.Guild.ID : !!d.IsGuildMember);
+	},
+
+
+	/**
+	 * The only case that is ticked off by itself (wish of the user, 21.12.2026): neither a friend (any more) nor in the own
+	 * guild, and the place is safe. Everything else stays until it is ticked off or opened: safe at a friend or in the guild,
+	 * out, unsafe at a stranger.
+	 */
+	AutoSeen: (playerId, safe) => !!safe && !Investment.IsFriend(playerId) && !Investment.IsGuildmate(playerId),
 
 
 	/**

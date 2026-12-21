@@ -49,7 +49,7 @@ Object.assign(Investment, {
 	 * Changes the player has not seen yet, remembered per GB: { base, cur, seen }, keys are player_entity.
 	 * base = state when the GB was seen last (t = time), everything on top of it is orange. cur = latest state.
 	 * A GB is seen when it is opened in the game or ticked off (column ✓, its header ticks all), never by time: what was not looked at stays.
-	 * Safe places of players who are no friends are ticked off as soon as the list comes (AutoSeen).
+	 * Safe places of players who are neither friends nor in the guild are ticked off as soon as the list comes (AutoSeen).
 	 * seen = { all, own, from, t }: FP that were seen since the town hall was opened, shown pale until it is closed.
 	 */
 	SeeList: async (list) => {
@@ -81,7 +81,7 @@ Object.assign(Investment, {
 			if (look.seen?.[k] && old && (old.level || 0) === (cur[k].level || 0)) seen[k] = look.seen[k];
 		}
 		look = { base: base, cur: cur, seen: seen };
-		// ticked off by itself only where the player is no friend and the place is safe, pale until the town hall is closed
+		// ticked off by itself only where the player is neither friend nor guild and the place is safe, pale until the town hall is closed
 		// (AutoSeen, wish of the user, 21.12.2026; before also safe ones of friends, out and all of strangers)
 		let out = Investment.GetOut(), keep = {};
 		Investment.CompassPlayers = null;
@@ -442,8 +442,8 @@ Object.assign(Investment, {
 
 
 	/**
-	 * Finished GB counts as ticked off: by hand, by opening the player, or safe at the last look and the player is no
-	 * friend (AutoSeen; read anew each time, wish of the user, 21.12.2026).
+	 * Finished GB counts as ticked off: by hand, by opening the player, or safe at the last look and the player is
+	 * neither a friend nor in the guild (AutoSeen; read anew each time, wish of the user, 21.12.2026).
 	 */
 	NewsSeen: (news, k) => !!news[k]?.seen || Investment.AutoSeen(k.split('_')[0], news[k]?.safe),
 
