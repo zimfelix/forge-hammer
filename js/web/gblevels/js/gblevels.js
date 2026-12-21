@@ -319,9 +319,16 @@ let GBLevels = {
 	FxText: (e, v) => v === undefined || v === null ? '–' : FH.HTML.Format(v) + (e.unit ? ' ' + e.unit : ''),
 
 
+	/**
+	 * The list of the investments box is from the game start: adds what was built since and takes out what was deleted
+	 * (wish of the user, 21.12.2026). Recorded levels and progress stay in the database.
+	 */
 	AddBuilt: () => {
-		let list = Investment.ProgressList || (Investment.ProgressList = []);
-		for (let e of GBLevels.Entities()) {
+		let own = GBLevels.Entities(), list = Investment.ProgressList || [];
+		// an empty map is not loaded yet
+		if (Object.keys(FH.Main.CityMapData).length) list = list.filter(x => own.some(e => e.cityentity_id === x.CeId));
+		Investment.ProgressList = list;
+		for (let e of own) {
 			if (list.some(x => x.CeId === e.cityentity_id)) continue;
 			let st = e.state || {}, fp = st.invested_forge_points || 0;
 			list.push({ CeId: e.cityentity_id, Name: FH.Main.CityEntities?.[e.cityentity_id]?.name || e.cityentity_id, PrevLevel: e.level, NewLevel: e.level,
@@ -1249,3 +1256,6 @@ FH.proxy.addHandler('StartupService', 'getData', () => setTimeout(GBLevels.Init,
 // own payments, level-ups and (pushed while playing) payments of others
 FH.proxy.addHandler('CityMapService', 'updateEntity', () => GBLevels.Watch());
 FH.proxy.addWsHandler('CityMapService', 'updateEntity', () => GBLevels.Watch());
+// an own building was deleted or put into the inventory
+FH.proxy.addHandler('CityMapService', 'removeBuilding', () => GBLevels.Watch());
+FH.proxy.addHandler('InventoryService', 'useItem', () => GBLevels.Watch());
