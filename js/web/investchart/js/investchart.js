@@ -92,14 +92,14 @@ let InvestChart = {
 	// how many steps wide the state of now is drawn there: one to rise or fall, one to stay
 	NetNow: 2,
 	Observer: null,
-	// view of the button: { kind, views: [{ key, chart, points, active }] }, pinned = stays open until the next click
+	// view of the button: { kind, chart, views: [{ key, points, active }] }, one view per line, pinned = stays open until the next click
 	Open: null,
 	// the small view that stays open: 'inv', a key of OwnViews or false
 	Pinned: false,
 	// own points and battles (tracking, table own), blueprints (bookings) and goods (stats), oldest first, one value per row
 	Own: [],
 	// small views of the buttons: own points, won battles, blueprints and goods over time
-	// invDone / invOpen: number of finished and of running investments, side by side below one button (InvViews, 21.12.2026)
+	// invDone / invOpen: number of finished and of running investments, two lines in one chart (InvViews, 21.12.2026)
 	// depth: shown in the tab "Depth" (investdepth) instead of a button here (19.12.2026)
 	OwnViews: { score: { color: 4 }, battles: { color: 7 }, bp: { color: 6, depth: true }, goods: { color: 3, depth: true }, invDone: { color: 1, inv: true }, invOpen: { color: 0, inv: true } },
 	InvViews: ['invDone', 'invOpen'],
@@ -1132,8 +1132,8 @@ let InvestChart = {
 
 
 	/**
-	 * Small box below the button: a value over time; finished and running investments are two charts side by side, each with
-	 * its own axis.
+	 * Small box below the button: a value over time; finished and running investments are two lines in one chart (wish of the
+	 * user, 21.12.2026), both are numbers of investments.
 	 */
 	ShowRatio: (kind) => {
 		clearTimeout(InvestChart.OpenTimer);
@@ -1144,14 +1144,14 @@ let InvestChart = {
 		let button = $(`#invest-stats [data-chart-ratio="${kind}"]`)[0],
 			views = (kind === 'inv' ? InvestChart.InvViews : [kind]).map(key => ({ key: key, points: InvestChart.OwnPoints(key), active: null })).filter(v => v.points.length);
 		if (!button || !views.length) return;
-		let $stats = $('#invest-stats'), $view = $(`<div class="is-ratio">${'<div class="is-view"><span></span><div><canvas></canvas></div></div>'.repeat(views.length)}</div>`).appendTo($stats),
+		let $stats = $('#invest-stats'), $view = $('<div class="is-ratio"><div class="is-view"><span></span><div><canvas></canvas></div></div></div>').appendTo($stats),
 			body = $('#InvestmentBody')[0].getBoundingClientRect(), stats = $stats[0].getBoundingClientRect(), at = button.getBoundingClientRect(),
 			size = Math.max(120, Math.min(180, body.bottom - at.bottom - 10)),
-			// two: a bit wider, the names are longer
-			width = views.length > 1 ? Math.min(views.length * 205, stats.width - 8) : size;
+			// two lines: wider, both names stand above
+			width = views.length > 1 ? Math.min(280, stats.width - 8) : size;
 		$view.css({ width: width, height: size, top: at.bottom - stats.top + 4, left: Math.max(4, Math.min(at.left - stats.left, stats.width - width - 4)) });
 		InvestChart.Open = { kind: kind, views: views };
-		views.forEach((v, i) => v.chart = new Chart($view.find('canvas')[i], InvestChart.OwnConfig(v.points, v.key, () => v.active)));
+		InvestChart.Open.chart = new Chart($view.find('canvas')[0], InvestChart.OwnConfig(views));
 		InvestChart.OwnHeads();
 	},
 
@@ -1168,7 +1168,7 @@ let InvestChart = {
 
 	HideRatio: () => {
 		clearTimeout(InvestChart.OpenTimer);
-		InvestChart.Open?.views.forEach(v => v.chart?.destroy());
+		InvestChart.Open?.chart?.destroy();
 		InvestChart.Open = null;
 		$('#invest-stats .is-ratio').remove();
 	},
@@ -1207,37 +1207,38 @@ let InvestChart = {
 
 
 	/**
-	 * Name and value above each chart of the open view, with the mouse on it the time too.
+	 * Name and value of each line above the open view, with the mouse on it the time too.
 	 */
-	OwnHeads: () => InvestChart.Open.views.forEach(({ key, points, active, chart }, i) => {
-		let p = points[active ?? points.length - 1], growth = p.y - points[0].y, t = text => FH.t('Boxes.InvestChart.' + text),
-			value = InvestChart.OwnViews[key].inv ? InvestChart.OwnText(p.y) : InvestStats.Num(p.y);
-		$('#invest-stats .is-view > span').eq(i).attr('title', t('Desc.' + (InvestChart.OwnViews[key].inv ? 'inv' : key)))
-			.html(`<i style="background:${InvestChart.OwnColor(key)}"></i>${FH.HTML.escapeHtml(t('Metric.' + key))} <b>${value}</b>`
-				+ (active === null ? ` (${growth >= 0 ? '+' : ''}${InvestChart.OwnText(growth)})` : ` · ${moment(p.x).format('DD.MM. HH:mm')}`));
+	OwnHeads: () => {
+		let { views, chart, kind } = InvestChart.Open, t = text => FH.t('Boxes.InvestChart.' + text), first = views[0];
+		$('#invest-stats .is-view > span').attr('title', t('Desc.' + kind)).html(views.map(({ key, points, active }) => {
+			let p = points[active ?? points.length - 1], growth = p.y - points[0].y;
+			return `<i style="background:${InvestChart.OwnColor(key)}"></i>${FH.HTML.escapeHtml(t('Metric.' + key))} <b>${InvestChart.OwnViews[key].inv ? InvestChart.OwnText(p.y) : InvestStats.Num(p.y)}</b>`
+				+ (active === null ? ` (${growth >= 0 ? '+' : ''}${InvestChart.OwnText(growth)})` : '');
+		}).join(' ') + (first.active === null ? '' : ` · ${moment(InvestChart.Open.time ?? first.points[first.active].x).format('DD.MM. HH:mm')}`));
 		chart.draw();
-	}),
+	},
 
 
-	// active: gives the index of the point under the mouse, null = the last one
-	OwnConfig: (points, kind, active) => {
-		let ink = 'rgba(216,207,196,0.75)', color = InvestChart.OwnColor(kind), days = points.at(-1).x - points[0].x > 3 * InvestStats.Day,
+	// views: one line each, active = index of its point under the mouse, null = the last one
+	OwnConfig: (views) => {
+		let ink = 'rgba(216,207,196,0.75)', min = Math.min(...views.map(v => v.points[0].x)), max = Math.max(...views.map(v => v.points.at(-1).x)), days = max - min > 3 * InvestStats.Day,
 			ticks = { color: ink, font: { size: 9 }, autoSkip: false, maxRotation: 0 };
 		return {
 			type: 'line',
-			data: { datasets: [{
+			data: { datasets: views.map(view => [InvestChart.OwnColor(view.key), view.points, view]).map(([color, points, view]) => ({
 				// straight lines between the rows: a jump in 30 minutes must look like one
 				data: points, borderColor: color, borderWidth: 2, tension: 0, clip: 8,
-				backgroundColor: InvestChart.Fill(color, '50'), fill: 'origin',
+				backgroundColor: InvestChart.Fill(color, views.length > 1 ? '30' : '50'), fill: 'origin',
 				pointBackgroundColor: color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5,
-				pointRadius: ctx => ctx.dataIndex === (active() ?? points.length - 1) ? 4 : 0
-			}] },
+				pointRadius: ctx => ctx.dataIndex === (view.active ?? points.length - 1) ? 4 : 0
+			})) },
 			options: {
 				animation: false, responsive: true, maintainAspectRatio: false, events: [],
 				layout: { padding: { top: 6, right: 8 } },
 				plugins: { legend: { display: false }, tooltip: { enabled: false } },
 				scales: {
-					x: { type: 'time', min: points[0].x, max: points.at(-1).x, border: { display: false }, afterBuildTicks: InvestChart.TimeTicks,
+					x: { type: 'time', min: min, max: max, border: { display: false }, afterBuildTicks: InvestChart.TimeTicks,
 						ticks: { ...ticks, padding: 2, callback: v => moment(v).format(days ? 'DD.MM.' : 'HH:mm') }, grid: { display: false, drawTicks: false } },
 					y: { bounds: 'data', border: { display: false }, afterBuildTicks: InvestChart.ValueTicks,
 						// fitted to the curve like the other ones, 0 does not have to be in it
@@ -1642,24 +1643,21 @@ let InvestChart = {
 				// a pinned view comes back when another one was only looked at
 				InvestChart.OpenTimer = setTimeout(() => InvestChart.Pinned ? InvestChart.ShowRatio(InvestChart.Pinned) : InvestChart.HideRatio(), InvestChart.CloseDelay);
 			})
-			// both charts of the investments show the same moment
-			.on('mousemove', '.is-view', function (e) {
-				let open = InvestChart.Open, chart = open?.views[$(this).index()]?.chart;
-				if (!chart) return;
-				let time = chart.scales.x.getValueForPixel(e.clientX - chart.canvas.getBoundingClientRect().left);
-				if (time === undefined || time === null) return;
-				for (let v of open.views) {
-					v.active = v.points.reduce((best, p, i) => Math.abs(p.x - time) < Math.abs(v.points[best].x - time) ? i : best, 0);
-					v.chart.update('none');
-				}
+			// every line shows its value at the moment of the nearest point
+			.on('mousemove', '.is-ratio', (e) => {
+				let open = InvestChart.Open;
+				if (!open) return;
+				let mouse = open.chart.scales.x.getValueForPixel(e.clientX - open.chart.canvas.getBoundingClientRect().left);
+				if (mouse === undefined || mouse === null) return;
+				open.time = open.views.flatMap(v => v.points).reduce((best, p) => Math.abs(p.x - mouse) < Math.abs(best - mouse) ? p.x : best, open.views[0].points[0].x);
+				for (let v of open.views) v.active = Math.max(0, v.points.findLastIndex(p => p.x <= open.time));
+				open.chart.update('none');
 				InvestChart.OwnHeads();
 			})
 			.on('mouseleave', '.is-ratio', () => {
 				if (!InvestChart.Open) return;
-				for (let v of InvestChart.Open.views) {
-					v.active = null;
-					v.chart.update('none');
-				}
+				for (let v of InvestChart.Open.views) v.active = null;
+				InvestChart.Open.chart.update('none');
 				InvestChart.OwnHeads();
 			})
 			.on('mousemove', '.is-fan', function (e) {
