@@ -26,5 +26,4 @@ Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12
 
 ## Kleinere Ideen
 
-- **Zeit in „Ausgang“** (19.12.2026, „Return by stake“ steckt seit 21.12. darin): Die Bänder sehen sonst immer gleich aus. Ideen gesucht, z. B. Verlauf der Rendite je Band.
 - **Benennung der Kennzahlen** (19.12.2026): Σ Net, Spent, Net Invest … einheitlich benennen und mit Symbolen ordnen; Vorschlag steht noch aus.

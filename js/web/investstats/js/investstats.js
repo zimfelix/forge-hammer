@@ -40,9 +40,11 @@ let InvestStats = {
 		InvestChart.CloseRatio();
 		// My GBs starts with the buildings, like the stats with their standard (wish of the user, 21.12.2026)
 		if (typeof GBLevels !== 'undefined') GBLevels.ResetView();
-		let s = InvestStats.Load();
+		let s = InvestStats.Load(), time = InvestChart.FlowTime;
+		// the outcome starts with the bands of now
+		InvestChart.FlowTime = false;
 		// the friends panel starts with all friends in FP (wish of the user, 21.12.2026)
-		if (!s.days && s.chart.arc && (s.chart.friendsWho || 'all') === 'all' && (s.chart.unit || 'fp') === 'fp') return;
+		if (!time && !s.days && s.chart.arc && (s.chart.friendsWho || 'all') === 'all' && (s.chart.unit || 'fp') === 'fp') return;
 		s.days = 0;
 		s.chart.arc = true;
 		s.chart.friendsWho = 'all';

@@ -199,6 +199,7 @@
 }
 
 /* friends panel (21.12.2026): bars do not fade on hover; legend and line marks in head and tooltip */
+#invest-stats .is-time svg:hover path,
 #invest-stats .is-friends svg:hover path,
 #invest-stats .is-friends svg:hover rect {
 	opacity: 1;
@@ -233,8 +234,22 @@
 	border-radius: 0;
 }
 
+/* the plot lies over the head and took the clicks on Now | Time */
+#invest-stats .is-fan[data-flow="out"] > span {
+	z-index: 1;
+}
+
+/* outcome over time: colours of the two lines in the head */
+#invest-stats .is-time > span i {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin: 0 3px 1px 6px;
+	border-radius: 50%;
+}
+
 /* figure of the friends panel: All | Snipe and the unit look clickable */
-#invest-stats .is-friends-fig .is-pick {
+#invest-stats :is(.is-friends-fig, .is-fan > span) .is-pick {
 	margin-left: 3px;
 	padding: 0 3px;
 	border-radius: 3px;
@@ -243,11 +258,11 @@
 	opacity: 0.55;
 }
 
-#invest-stats .is-friends-fig .is-pick:hover {
+#invest-stats :is(.is-friends-fig, .is-fan > span) .is-pick:hover {
 	opacity: 1;
 }
 
-#invest-stats .is-friends-fig .is-pick.on {
+#invest-stats :is(.is-friends-fig, .is-fan > span) .is-pick.on {
 	background: rgba(255, 255, 255, 0.13);
 	opacity: 1;
 }
