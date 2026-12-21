@@ -246,7 +246,7 @@ let Investment = {
 			t.push(`<div id="stock-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.StockDesc'))}">${FH.t('Boxes.Investment.Short.Stock')} <strong class="stock-storage">0</strong></div>`);
 		}
 		// fork (wish of the user, 21.12.2026): safe FP instead of the sum and the FP per day, the unsafe
-		// ones are in the chart Σ Net and in the filter bar
+		// ones are in the chart Σ Net
 		t.push(`<div id="invest-bar" class="invest-tooltip">${FH.t('Boxes.Investment.Short.Safe')} <strong class="invest-safe">0</strong></div>`);
 		// fork: no profit figure (wish of the user, 20.12.2026): it is in ↩ and Σ and in the tab "statistics"
 		if (showProfitPercent === 1) {
@@ -940,10 +940,6 @@ let Investment = {
 		// fork (wish of the user, 20.12.2026): back only counts what comes back for sure. With "only safe"
 		// (removeUnsafeCalc) the FP in unsafe places are left out, Inv still shows all of them
 		let sumReturn = Investment.SafeFp + Investment.SafeProfit;
-		// fork: FP in unsafe places right now, in the filter bar left of the count (wish of the user, 20.12.2026: no room in
-		// the top bar, only visible on the tab Contributions)
-		let risk = Einsatz - Investment.SafeFp;
-		$('.return-risk').text(risk > 0 ? '⧗ ' + FH.HTML.Format(risk) : '');
 		for (let [id, n, key] of [['#invest-bar', Investment.SafeFp, 'SafeDesc'], ['#return-bar', sumReturn, 'ReturnDesc']]) title(id, full(n) + ' FP<br>' + FH.t('Boxes.Investment.' + key));
 		$('.return-storage').text(short(sumReturn));
 

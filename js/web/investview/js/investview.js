@@ -215,7 +215,6 @@ Object.assign(Investment, {
 			</span>
 			<button id="invest-special" class="btn" title="${FH.t('Boxes.Investment.Special.Desc')}">◆</button>
 			<button id="invest-filter-reset" class="btn" title="${FH.t('Boxes.Investment.Filter.Reset')}">✕</button>
-			<span class="return-risk" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.RiskDesc'))}"></span>
 			<span id="invest-filter-count"></span>
 			<button id="invest-log-toggle" class="btn${Investment.LogView ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.GBHistory.Log.Toggle'))}">📜</button>
 			<button id="invest-compass-toggle" class="btn${Investment.ShowCompass ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.Compass.Toggle'))}">◉</button>

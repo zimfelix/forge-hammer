@@ -1105,13 +1105,6 @@
 	min-width: 8.5em;
 }
 
-/* FP in unsafe places, filter bar left of the count (20.12.2026) */
-#InvestmentBody .return-risk {
-	color: #d28e05;
-	font-weight: bold;
-	margin-right: 8px;
-}
-
 /* fork: rank and invested close to the building, the progress gets the room (wish of the user, 20.12.2026).
    The name has a fixed width, so the cell can shrink to it (width 1px = as narrow as the content) */
 #InvestmentBody .gbname-wrap {

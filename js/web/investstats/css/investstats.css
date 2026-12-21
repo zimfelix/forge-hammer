@@ -204,7 +204,7 @@
 	opacity: 1;
 }
 
-#invest-stats .is-friends > span .is-legend .is-dash {
+#invest-stats :is(.is-friends > span .is-legend, .is-tip) i.is-dash {
 	width: 9px;
 	height: 0;
 	margin: 0 3px 3px 0;

@@ -1053,7 +1053,7 @@ let InvestChart = {
 
 
 	/**
-	 * Point under the mouse: value per friend and day, without hits, the sum of the window, the friends and per FP invested.
+	 * Point under the mouse: value per friend and day, the dashed line (only safe places) explained, the sum of the window, the friends and per FP invested.
 	 */
 	HoverFriends: (panel, x) => {
 		InvestChart.Hover(null);
@@ -1069,8 +1069,10 @@ let InvestChart = {
 		dot.setAttribute('cy', geo.Y(p.rate).toFixed(1));
 		let t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Friends.' + key), o), unit = InvestChart.FriendsUnit(data), f = InvestChart.FriendsText;
 		$tip.html([`<strong>${moment(p.time).format('DD.MM.YYYY HH:mm')}</strong> · ${t('Of', { who: t('Who.' + data.who), n: p.n })}`,
-			`<i style="background:${InvestChart.Color('friends')}"></i>${t('Rate', { value: f(p.rate), unit: unit })}` + (data.unit === 'fp' ? ' · ' + t('NoHits', { value: f(p.rateNo) }) : ''),
-			`<small>${t('Sum', { sum: f(p.sum), unit: unit })}` + (data.unit === 'fp' ? ' · ' + t('Hits', { value: f(p.hit) }) + ' · ' + t('PerFp', { value: p.stake ? f(p.sum / p.stake * 100) + ' %' : '–' }) : '') + '</small>'].join('<br>')).show();
+			`<i style="background:${InvestChart.Color('friends')}"></i>${t('Rate', { value: f(p.rate), unit: unit })}`,
+			// the dashed line explained, with its own sign as in the legend (wish of the user, 21.12.2026)
+			data.unit === 'fp' ? `<i class="is-dash"></i>${t('NoHits', { value: f(p.rateNo) })}` : '',
+			`<small>${t('Sum', { sum: f(p.sum), unit: unit })}` + (data.unit === 'fp' ? ' · ' + t('Hits', { value: f(p.hit) }) + ' · ' + t('PerFp', { value: p.stake ? f(p.sum / p.stake * 100) + ' %' : '–' }) : '') + '</small>'].filter(Boolean).join('<br>')).show();
 		InvestChart.PlaceTip($tip, panel, x);
 	},
 
