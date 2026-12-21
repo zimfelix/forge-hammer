@@ -872,17 +872,15 @@ let InvestChart = {
 
 
 	/**
-	 * Level (own recording, GBLevels) and bonus (ProfitTracker) of the own Arc at a time. Only what was recorded by then,
-	 * never guessed from the bonus: many levels share the same one. Empty if nothing is known.
+	 * Level of the own Arc at a time (own recording, GBLevels), thin and orange like its marks, without the bonus (wish of the
+	 * user, 21.12.2026). Never guessed from the bonus: many levels share the same one. Empty if it was not recorded yet.
 	 */
 	ArcText: (time) => {
 		let gb = 'X_FutureEra_Landmark1', data = InvestChart.Data,
 			// once per drawing, not with every move of the mouse
 			points = data.arcLevels ||= typeof GBLevels !== 'undefined' ? GBLevels.Times(gb, GBLevels.Levels(gb)) : [],
-			level = points.findLast(p => p.t <= time)?.level,
-			bonus = (ProfitTracker.Peek()?.boosts || []).findLast(b => b.t <= time)?.c,
-			parts = [level ? `<b>${FH.t('Boxes.GreatBuildings.Level')} ${level}</b>` : '', bonus ? (level ? `(+${bonus}%)` : `<b>+${bonus}%</b>`) : ''].filter(x => x);
-		return parts.length ? `<i style="background:#ffb539"></i>${FH.t('Boxes.InvestChart.Arc')}: ${parts.join(' ')}` : '';
+			level = points.findLast(p => p.t <= time)?.level;
+		return level ? `<i style="background:#ffb539"></i><span style="color:#ffb539">${FH.t('Boxes.InvestChart.Arc')}: ${FH.t('Boxes.GreatBuildings.Level')} ${level}</span>` : '';
 	},
 
 
