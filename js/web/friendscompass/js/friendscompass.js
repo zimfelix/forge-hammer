@@ -832,7 +832,7 @@ let FriendsCompass = {
 				${gc.role}
 				${gc.rank}
 				${gc.guild}
-				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.ShortNumber(p.score)}</small></td>
+				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.UnitHtml(FriendsCompass.ShortNumber(p.score))}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}</td>
 				${profits ? ProfitTracker.Cells(profits[p.id]) + ProfitTracker.BPCells(p.id) : ''}
@@ -1127,7 +1127,7 @@ let FriendsCompass = {
 				pct = FriendsCompass.Points.Pct(),
 				pctTip = c.pct === null ? '' : ' (' + FriendsCompass.Points.PctText(c.pct) + ' %)';
 			let tip = FH.helper.str.Replacer(FriendsCompass.Points.T('Tip'), { n: sign + FH.HTML.Format(Math.abs(c.d7)) + pctTip, date: moment(c.t).format('DD.MM. HH:mm') }) + (c.est ? '\n' + FriendsCompass.Points.T('Est') : '');
-			let text = pct ? (c.pct === null ? '–' : FriendsCompass.Points.PctText(c.pct)) : c.d7 ? sign + FriendsCompass.ShortNumber(Math.abs(c.d7)) : '0';
+			let text = pct ? (c.pct === null ? '–' : FriendsCompass.Points.PctText(c.pct)) : c.d7 ? FriendsCompass.UnitHtml(sign + FriendsCompass.ShortNumber(Math.abs(c.d7))) : '0';
 			return `<td class="${cls} fc-pts${c.d7 < 0 ? ' fc-pts-down' : ''}${c.est ? ' fc-pts-est' : ''}" title="${FH.HTML.escapeHtml(tip)}"><small>${text}</small></td>`;
 		}
 	},
@@ -1178,6 +1178,16 @@ let FriendsCompass = {
 			}
 		}
 		return n.toLocaleString(FH.t('Local'));
+	},
+
+
+	/**
+	 * Short points with the unit marked: thousands are grey as a whole, only the letter of the millions is gold, billions white
+	 * (wish of the user, 21.12.2026: K and M looked the same at a glance). text = result of ShortNumber, also with a sign.
+	 */
+	UnitHtml: (text) => {
+		let unit = String(text).slice(-1);
+		return 'KMB'.includes(unit) ? `<span class="fc-unit-${unit.toLowerCase()}">${String(text).slice(0, -1)}<b>${unit}</b></span>` : text;
 	},
 
 
