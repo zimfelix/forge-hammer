@@ -107,11 +107,11 @@ Object.assign(Investment, {
 
 	/**
 	 * Worth a look: snipes and strangers whose GBs can be opened (guild, neighbour). Friends of the other categories do
-	 * not snipe, their changes need no look.
+	 * not snipe, their changes need no look. gb = special buildings (Arc) of strangers always need one.
 	 */
-	IsWatched: (playerId) => {
+	IsWatched: (playerId, gb) => {
 		let cat = Investment.FriendCat(playerId);
-		return cat === 'snipe' || (cat === null && Investment.IsReachable(playerId));
+		return cat === 'snipe' || (cat === null && (Investment.IsReachable(playerId) || (!!gb && Investment.IsSpecialGB(gb))));
 	},
 
 

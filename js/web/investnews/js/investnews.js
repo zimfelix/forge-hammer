@@ -83,14 +83,15 @@ Object.assign(Investment, {
 		// nothing to do where the place is safe or out: ticked off right away, pale until the town hall is closed.
 		// Friends who do not snipe are only pale and further down, never ticked off by themselves (wish of the user,
 		// 20.12.2026: ticked off by hand or ⌥↩ like the others). Players without any relation (stranger, request still
-		// open) are ticked off: their GBs cannot be opened (wish of the user, 21.12.2026)
+		// open) are ticked off: their GBs cannot be opened (wish of the user, 21.12.2026), except special buildings (Arc):
+		// there a jump of the FP must not be missed
 		let out = Investment.GetOut(), keep = {};
 		Investment.CompassPlayers = null;
 		for (let c of list) {
 			let key = c.player.player_id + '_' + c.entity_id;
 			if (!cur[key]) continue;
 			if (out[key] === (Number(cur[key].level) || 0)) keep[key] = out[key];
-			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0) || !Investment.IsReachable(c.player.player_id)) Investment.SetSeen(look, key);
+			if (keep[key] !== undefined || c.forge_points >= c.max_progress - (c.current_progress || 0) || (!Investment.IsReachable(c.player.player_id) && !Investment.IsSpecialGB(c.city_entity_id, c.name))) Investment.SetSeen(look, key);
 		}
 		Investment.SaveLook(look);
 		// out only lasts for its level
@@ -557,9 +558,10 @@ Object.assign(Investment, {
 			rows = $('#InvestmentTable tbody tr[data-grown]').toArray().filter(el => Number(el.dataset.grown) || Number(el.dataset.seen)),
 			now = new Map(rows.map((el, i) => [el, i]));
 		for (let el of rows) order[el.dataset.key] ??= positions[el.dataset.key] ?? 9999;
-		// special buildings (Arc) first, before the status; players without any relation at the very bottom (21.12.2026)
+		// special buildings (Arc) first, before the status; players without any relation at the very bottom (21.12.2026),
+		// their special buildings with an unsafe place right behind the other special ones
 		let reach = el => Investment.IsReachable(el.dataset.player),
-			first = el => reach(el) && Investment.IsSpecialGB(el.dataset.gb) ? 0 : 1,
+			first = el => (reach(el) || !['safe', 'out'].includes(el.dataset.status)) && Investment.IsSpecialGB(el.dataset.gb) ? 0 : 1,
 			group = el => !reach(el) ? 4 : ({ safe: 2, out: 3 })[el.dataset.status] || (el.dataset.watch === '0' ? 1 : 0);
 		$('#InvestmentTable tbody').prepend(rows.sort((a, b) => first(a) - first(b) || group(a) - group(b) || (sorted ? now.get(a) - now.get(b) : order[a.dataset.key] - order[b.dataset.key])));
 	},
