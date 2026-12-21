@@ -92,7 +92,6 @@ let FriendsCompass = {
 	// all, pending, removed or one or more categories: 'snipe', 'group+snipe'
 	Filter: 'all',
 	ShowLog: false,
-	Working: false,
 	Search: '',
 	SortCol: null,
 	SortDir: 1,
@@ -514,8 +513,9 @@ let FriendsCompass = {
 
 
 	/**
-	 * "→ 28 + ⧗46 = 74 · ← 4 · Σ 78/140": own requests (accepted + open), received ones, all together / maximum.
-	 * While the direction of a friend is unknown: "32 + ⧗46 · Σ 78/140 · hint".
+	 * "→28 · ←4 · ⧗46 · Σ78/140": own accepted requests, received ones, open ones, all together / maximum. Only parts
+	 * divided by dots, no sum of the sent ones (wish of the user, 21.12.2026: the line has to fit in one row; it is in the tooltip).
+	 * While the direction of a friend is unknown: "32 · ⧗46 · Σ78/140 · hint".
 	 */
 	BuildCapacity: (friends, open, members, since) => {
 		let r = FH.helper.str.Replacer,
@@ -532,10 +532,10 @@ let FriendsCompass = {
 			sent = dir.out + open,
 			max = FriendsCompass.MaxFriends,
 			dot = '<i>·</i>',
-			sum = `Σ ${total}/${max}`,
+			sum = `Σ${total}/${max}`,
 			text = known
-				? [`→ ${dir.out} + ⧗${open} = ${sent}`, `← ${dir.in}`, sum].join(dot)
-				: [`${friends} + ⧗${open}`, sum, FH.t('Boxes.FriendsCompass.DirNoEvents')].join(dot),
+				? [`→${dir.out}`, `←${dir.in}`, `⧗${open}`, sum].join(dot)
+				: [`${friends}`, `⧗${open}`, sum, FH.t('Boxes.FriendsCompass.DirNoEvents')].join(dot),
 			title = [
 				known ? r(FH.t('Boxes.FriendsCompass.CapacitySent'), { out: dir.out, open: open, sent: sent }) : '',
 				known ? r(FH.t('Boxes.FriendsCompass.CapacityReceived'), { in: dir.in }) : '',
@@ -713,7 +713,6 @@ let FriendsCompass = {
 			${option('removed', FH.t('Boxes.FriendsCompass.Filter.Removed'))}
 		</select>`);
 		// only while somebody has no category yet
-		if (counts.open > 0) h.push(`<button id="fc-working" class="btn btn-mid${FriendsCompass.Working ? ' btn-active' : ''}" title="${FH.t('Boxes.FriendsCompass.WorkingDesc')}">${FH.t('Boxes.FriendsCompass.Working')} (${counts.open})</button>`);
 		h.push(`<button id="fc-log-toggle" class="btn btn-mid${FriendsCompass.ShowLog ? ' btn-active' : ''}">${FH.t('Boxes.FriendsCompass.Log')}</button>`);
 		h.push(`<input type="search" id="fc-search" placeholder="${FH.t('Boxes.FriendsCompass.Search')}" value="${esc(FriendsCompass.Search)}" autocomplete="off" />`);
 		// special GBs (◆) next to the search: choice and bronze/gold of the ◆ column (wish of the user, 21.12.2026)
@@ -773,7 +772,7 @@ let FriendsCompass = {
 		let profits = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
 			sortCol = FriendsCompass.SortCol || (profits && FriendsCompass.Filter === 'snipe' ? 'profit' : null),
 			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : -1;
-		if (!profits && ['stake', 'return', 'profit'].includes(sortCol)) sortCol = null;
+		if (!profits && ['stake', 'return', 'profit', 'run'].includes(sortCol)) sortCol = null;
 		// the single ◆ column of before (bpp) is gone, a hidden BP column does not sort either
 		if (sortCol === 'bpp' || (sortCol?.startsWith('bp') && !ProfitTracker.BPCols?.().some(c => c.sort === sortCol))) sortCol = null;
 
@@ -787,11 +786,6 @@ let FriendsCompass = {
 				if (x === null || y === null) return (x === null) - (y === null);
 				return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir;
 			});
-		}
-
-		// working mode: players without a category first, sorted ones below (order inside both kept)
-		if (FriendsCompass.Working && FriendsCompass.Filter !== 'removed') {
-			rows = rows.slice().sort((a, b) => (a.cat ? 1 : 0) - (b.cat ? 1 : 0));
 		}
 
 		// the removed list is about the date, so it always shows it
@@ -817,7 +811,7 @@ let FriendsCompass = {
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
-			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc'))
+			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) + th('run', 'fc-run', '⧗', false, FH.t('Boxes.ProfitTracker.RunDesc'))
 				+ ProfitTracker.BPCols().map(c => th(c.sort, c.cls, c.special ? '◆' : FH.t('Boxes.ProfitTracker.BP.Bronze'), false, FH.t(c.special ? 'Boxes.ProfitTracker.BP.PrioDesc' : 'Boxes.ProfitTracker.BP.Desc'))).join('') : ''}
 			${showDate ? th('date', dateCls, (FriendsCompass.Filter === 'removed' ? '' : `<span class="fc-colswap" title="${FH.t('Boxes.FriendsCompass.Points.Swap')}">⇄</span>`) + FH.t(FriendsCompass.Filter === 'removed' ? 'Boxes.FriendsCompass.RemovedAt' : pts ? 'Boxes.FriendsCompass.Points.Head' + (FriendsCompass.Points.Pct() ? 'Pct' : '') : 'Boxes.FriendsCompass.FirstSeen').replace('__days__', FriendsCompass.Points.Days()), false, pts ? FriendsCompass.Points.T(FriendsCompass.Points.Pct() ? 'DescPct' : 'Desc') : '') : ''}
 		</tr></thead><tbody>`);
@@ -846,7 +840,7 @@ let FriendsCompass = {
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 3 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 
@@ -1157,6 +1151,7 @@ let FriendsCompass = {
 			return: p => ProfitTracker.Return(profits[p.id]),
 			// booked and safe running profit together
 			profit: p => { let s = profits[p.id]; return s && s.n ? s.profit : null; },
+			run: p => { let s = profits[p.id]; return s && s.safeFp ? s.openProfit : null; },
 			bpb: p => ProfitTracker.BP?.[p.id]?.b || null,
 			bpg: p => ProfitTracker.BP?.[p.id]?.g || null,
 			bppb: p => ProfitTracker.BP?.[p.id]?.pb || null,
@@ -1274,20 +1269,15 @@ let FriendsCompass = {
 			let col = $(this).attr('data-sort');
 			if (FriendsCompass.SortCol !== col) {
 				FriendsCompass.SortCol = col;
-				FriendsCompass.SortDir = ['score', 'invest', 'date', 'stake', 'return', 'profit'].includes(col) ? -1 : 1;
+				FriendsCompass.SortDir = ['score', 'invest', 'date', 'stake', 'return', 'profit', 'run'].includes(col) ? -1 : 1;
 			}
-			else if (FriendsCompass.SortDir === (['score', 'invest', 'date', 'stake', 'return', 'profit'].includes(col) ? -1 : 1)) {
+			else if (FriendsCompass.SortDir === (['score', 'invest', 'date', 'stake', 'return', 'profit', 'run'].includes(col) ? -1 : 1)) {
 				FriendsCompass.SortDir *= -1;
 			}
 			else {
 				FriendsCompass.SortCol = null;
 				FriendsCompass.SortDir = 1;
 			}
-			FriendsCompass.BuildBody();
-		});
-
-		$('#fc-working').on('click', function () {
-			FriendsCompass.Working = !FriendsCompass.Working;
 			FriendsCompass.BuildBody();
 		});
 

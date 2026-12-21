@@ -94,14 +94,13 @@
 /* line between the groups: current state, finished investments, everything spent */
 #invest-stats .is-figure.is-done {
 	position: relative;
-	margin-left: 14px;
 }
 
 #invest-stats .is-figure.is-done::before {
 	position: absolute;
 	top: 2px;
 	bottom: 2px;
-	left: -11px;
+	left: -4px;
 	width: 1px;
 	background: rgba(255, 255, 255, 0.2);
 	content: '';
@@ -190,6 +189,72 @@
 
 #invest-stats .is-fan svg path:hover {
 	opacity: 1;
+}
+
+/* friends panel (21.12.2026): bars do not fade on hover; legend and line marks in head and tooltip */
+#invest-stats .is-friends svg:hover path,
+#invest-stats .is-friends svg:hover rect {
+	opacity: 1;
+}
+
+#invest-stats .is-friends > span .is-legend .is-dash {
+	width: 9px;
+	height: 0;
+	margin: 0 3px 3px 0;
+	border-top: 1.5px dashed #e9dfcf;
+	border-radius: 0;
+	background: none;
+}
+
+#invest-stats .is-friends > span .is-legend {
+	margin-left: 6px;
+	opacity: 0.8;
+}
+
+#invest-stats .is-friends > span i,
+#invest-stats .is-tip i.is-line {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin: 0 3px 1px 4px;
+}
+
+#invest-stats :is(.is-friends > span, .is-tip) i.is-line {
+	width: 8px;
+	height: 2px;
+	margin-bottom: 3px;
+	border-radius: 0;
+}
+
+/* figure of the friends panel: All | Snipe and the unit look clickable */
+#invest-stats .is-friends-fig .is-pick {
+	margin-left: 3px;
+	padding: 0 3px;
+	border-radius: 3px;
+	text-decoration: none;
+	cursor: pointer;
+	opacity: 0.55;
+}
+
+#invest-stats .is-friends-fig .is-pick:hover {
+	opacity: 1;
+}
+
+#invest-stats .is-friends-fig .is-pick.on {
+	background: rgba(255, 255, 255, 0.13);
+	opacity: 1;
+}
+
+#invest-stats .is-friends-fig b .is-pick {
+	font-size: 10px;
+	font-weight: normal;
+}
+
+/* FP / BP / gold BP of the friends panel, beside the buttons */
+#invest-stats .is-bar .is-unit {
+	margin-left: 4px;
+	border-radius: 4px;
+	outline: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 /* button with the number of investments, opens a small box with the profit per investment */
@@ -332,6 +397,23 @@
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	opacity: 0.55;
+}
+
+/* stake parts in the tooltip of the outcome (21.12.2026) */
+#invest-stats .is-size-bars {
+	width: 250px;
+	margin-top: 3px;
+	padding-top: 2px;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* the name with its count must not be cut off (21.12.2026) */
+#invest-stats .is-size-bars .is-bank-row {
+	grid-template-columns: 96px 1fr 40px 44px;
+}
+
+#invest-stats .is-size-bars b.is-loss {
+	color: #eb6263;
 }
 
 #invest-stats .is-bank-sum {

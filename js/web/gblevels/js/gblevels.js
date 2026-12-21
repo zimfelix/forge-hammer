@@ -500,6 +500,15 @@ let GBLevels = {
 	},
 
 
+	// back to the buildings (leaving the tab or the town hall, opening the box), only stored: the next showing draws it
+	ResetView: () => {
+		let s = GBLevels.Load();
+		if (s.view === 'gbs') return;
+		s.view = 'gbs';
+		FH.Storage.setItem(GBLevels.StorageKey, JSON.stringify(s));
+	},
+
+
 	Set: (change) => {
 		FH.Storage.setItem(GBLevels.StorageKey, JSON.stringify(Object.assign(GBLevels.Load(), change)));
 		GBLevels.Show();

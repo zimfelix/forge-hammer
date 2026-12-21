@@ -24,7 +24,9 @@ let InvestStats = {
 	Load: () => {
 		let s = JSON.parse(FH.Storage.getItem(InvestStats.Key) || '{}');
 		// choice of an older design: start once with the new overview
-		if (s.chart?.design !== InvestChart.Defaults.design) s = { days: s.days, chart: { arc: s.chart?.arc ?? true } };
+		// the own choice of the net bank (gear) stays (21.12.2026: the new design had put it back to 100 %)
+		// (design 11: back to FP once, design 10 had set 100 % without asking)
+		if (s.chart?.design !== InvestChart.Defaults.design) s = { days: s.days, chart: { arc: s.chart?.arc ?? true, ...(s.chart?.design >= 11 && s.chart?.net ? { net: s.chart.net } : {}), ...(s.chart?.design >= 11 && s.chart?.netDays !== undefined ? { netDays: s.chart.netDays } : {}) } };
 		// Day / Week are gone since 20.12.2026 (wish of the user): always the total
 		return { days: s.days ?? 0, size: -1, chart: Object.assign({}, InvestChart.Defaults, s.chart, { mode: 'sum' }) };
 	},
@@ -36,10 +38,15 @@ let InvestStats = {
 	 */
 	Reset: (draw = true) => {
 		InvestChart.CloseRatio();
+		// My GBs starts with the buildings, like the stats with their standard (wish of the user, 21.12.2026)
+		if (typeof GBLevels !== 'undefined') GBLevels.ResetView();
 		let s = InvestStats.Load();
-		if (!s.days && s.chart.arc) return;
+		// the friends panel starts with all friends in FP (wish of the user, 21.12.2026)
+		if (!s.days && s.chart.arc && (s.chart.friendsWho || 'all') === 'all' && (s.chart.unit || 'fp') === 'fp') return;
 		s.days = 0;
 		s.chart.arc = true;
+		s.chart.friendsWho = 'all';
+		s.chart.unit = 'fp';
 		FH.Storage.setItem(InvestStats.Key, JSON.stringify(s));
 		if (draw) InvestStats.Refresh();
 	},
@@ -65,6 +72,10 @@ let InvestStats = {
 		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
 		return Object.values(all).map(o => ({
 			fp: o.fp, rw: o.rw, bp: o.bp,
+			// gold blueprints (bp counts them then), for the friends panel
+			g: !!o.g, bb: o.bb ?? null,
+			// player, for the friends panel (InvestChart.Friends)
+			p: o.p ?? o.player ?? null,
 			// without the day of the level-up: last time it was seen running
 			date: o.d || o.t || o.date || null,
 			// reconstructed from before the tracker; c = several investments in one booking

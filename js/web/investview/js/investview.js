@@ -775,6 +775,7 @@ $(document).on('mousedown', '#InvestmentBody .investment-tabs > ul.horizontal > 
 		Investment.ApplyFilter();
 	}
 	if (left === '#invest-stats' && typeof InvestStats !== 'undefined') InvestStats.Reset();
+	if (left === '#invest-mygbs' && typeof GBLevels !== 'undefined') GBLevels.ResetView();
 });
 
 // unfolding the box by hand counts like entering the town hall: the visit before ends, a new one starts (filters,

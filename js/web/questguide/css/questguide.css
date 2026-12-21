@@ -564,3 +564,31 @@ div#RecurringQuestsBox {
 #RecurringQuestsBoxBody .qg-others .qg-columns .qg-cell u {
 	display: none;
 }
+
+/* column of the recurring quests (21.12.2026): diamond side quest that must not be aborted, below the overview */
+#RecurringQuestsBoxBody .qg-others .qg-cell .qg-stop {
+	flex: none;
+	font-size: 9px;
+	line-height: 14px;
+}
+
+/* one line each like the quests, long texts in the tooltip */
+#RecurringQuestsBoxBody .qg-others .qg-info {
+	color: #f3eee6;
+	font-size: 10px;
+	line-height: 14px;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-info b {
+	flex: none;
+	width: 14px;
+	text-align: center;
+	font-weight: normal;
+}
+
+#RecurringQuestsBoxBody .qg-others .qg-info span {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

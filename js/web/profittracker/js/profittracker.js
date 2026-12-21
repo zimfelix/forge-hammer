@@ -469,10 +469,10 @@ let ProfitTracker = {
 
 
 	/**
-	 * Cells "stake", "return %" and "profit ⧗expected" for the friends compass.
+	 * Cells "stake", "return %", "profit" (booked) and "⧗" (running safe ones) for the friends compass.
 	 */
 	Cells: (s) => {
-		if (!s) return '<td></td><td></td><td></td>';
+		if (!s) return '<td></td><td></td><td></td><td></td>';
 		let num = n => n === 0 ? '0' : FH.HTML.Format(n),
 			signed = n => (n > 0 ? '+' : '') + num(n),
 			line = (key, values) => FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.Tip.' + key), values),
@@ -487,9 +487,12 @@ let ProfitTracker = {
 			cell = (text, cls = 'text-right') => `<td class="${cls} fc-profit" title="${title}"><small>${text}</small></td>`;
 		let stake = ProfitTracker.Stake(s);
 		// shortest: whole K (wish of the user, 21.12.2026), the exact value in the tooltip
+		// ⧗ = profit of the running safe ones, already fixed (wish of the user, 21.12.2026: what is in it right now decides
+		// whether a snipe friend is worth the place; Σ counts the running FP, % and profit only the finished ones)
 		return cell(!stake ? '0' : stake >= 1000 ? Math.round(stake / 1000) + 'K' : String(stake))
 			+ cell(percent === null ? '' : (s.fp ? '' : '⧗') + k(percent))
-			+ cell(s.n ? k(s.profit) : '', 'text-right fc-gain');
+			+ cell(s.n ? k(s.profit) : '', 'text-right fc-gain')
+			+ cell(s.safeFp ? k(s.openProfit) : '', 'text-right fc-run');
 	},
 
 

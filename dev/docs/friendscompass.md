@@ -7,7 +7,8 @@ Freunde-Kompass (`js/web/friendscompass/`): Freundesliste, Kategorien, offene An
 - **Maßgeblich 633 × 294 px** (Fenster des Nutzers): Kopf in einer Zeile, Gilde stark gekürzt (voller Name im Tooltip), der Spielername bekommt die restliche Breite (die Zahlen gehen vor), schmaler fallen unwichtige Spalten weg (`@container`). Punkte, Inv, Gewinn und BP mit 2 px Abstand, „Akt.“ direkt am Namen (1 px).
 - **Leiste:** Filter-Auswahl und Suche je 46 px; rechts daneben die Auswahl der Spezial-LGs ◆ (**dieselbe** wie in den Investitionen, `Investment.ToggleSpecialList($button)`, schwebend; N: keine eigene Liste) und ◉ (Punkte je Spielseite `#fc-compass` wie ◉ in den Investitionen, **Standard aus**, `FriendsCompassDots`; aus = Block gar nicht gebaut).
 - **Zahlen kompakt** in K-Schreibweise wie die Punkte (`FriendsCompass.ShortNumber`); Σ in ganzen K („12K“), genauer Wert im Tooltip. Fertige und laufende Investments sehen gleich aus (grau).
-- **Gewinn:** nur verbuchter in der Zelle; der laufende (⧗, „Pending Profits“) nur im Tooltip, Sortierung „Gewinn“ nur nach verbuchtem.
+- **Gewinn:** nur verbuchter in der Zelle, Sortierung „Gewinn“ nur nach verbuchtem. Σ zählt laufende FP mit, % und Gewinn nur fertige.
+- **Spalte ⧗** (N, 21.12.: „was aktuell drin ist“, entscheidet, ob ein Snipe-Freund seinen Platz wert ist): Gewinn der laufenden **sicheren** Invests (steht fest, `openProfit`), etwas blasser; Zahl und FP aller laufenden, auch unsicherer, im Tooltip. Sortierbar (`run`).
 - **Köpfe kurz** (N, 21.12.: „Namen sonst nicht lesbar“): Änderungsspalte nur „3T“/„7T“ (Prozent erkennt man an der Nachkommastelle, Punkte am K; Tooltip des Kopfs nennt es), „Seit“ heißt „ab“, ⇄ ohne Abstand.
 
 ## BP-Spalten
@@ -20,7 +21,7 @@ Vier Spalten rechts vom Gewinn (`ProfitTracker.BPCols`, `BPCells`, Summen `Profi
 
 - **Richtung:** Das Spiel markiert erhaltene Anfragen mit `incoming: true`, auch nach der Annahme (bestätigt). Bestätigte Freunde ohne die Markierung haben eine eigene Anfrage angenommen (→). Ein fehlendes Ereignis beweist nichts. `FriendsCompassOrigin` liefert nur das Datum der Annahme und ergänzt unbestätigte Einträge. Wartende erhaltene Anfragen werden nicht angezeigt und nicht gezählt.
 - **Offene Anfragen** haben `isInvitedFriend: true`, echte Freunde `accepted: true`. `getAwaitingFriendRequestCount` zählt wartende erhaltene Anfragen.
-- **Kapazitätszeile** `→ 28 + ⧗46 = 74 · ← 4 · Σ 78/140`: **Nur Σ 140/140 zählt**, gesendet oder erhalten ist egal, **keine eigene Sendegrenze** (bestätigt 20.12.; 140 als Maximum vom InnoGames-Support bestätigt). Pfeile und ⧗ bleiben als Info. Die Zeile bleibt immer in normaler Farbe, auch voll oder über 140 (N).
+- **Kapazitätszeile** `→28 · ←4 · ⧗46 · Σ78/140` (N, 21.12.: nur durch Punkte getrennt, ohne „= Summe gesendet“, damit sie in eine Zeile passt; die Summe steht im Tooltip): **Nur Σ 140/140 zählt**, gesendet oder erhalten ist egal, **keine eigene Sendegrenze** (bestätigt 20.12.; 140 als Maximum vom InnoGames-Support bestätigt). Pfeile und ⧗ bleiben als Info. Die Zeile bleibt immer in normaler Farbe, auch voll oder über 140 (N).
 - **„Dieser Spieler kann keine weiteren Freunde haben“** liegt am Empfänger.
 - **Gilden:** Rang und Rollen nur aus im Spiel geöffneten Fenstern (`FriendsCompassGuilds`). Krone nur in den Top 20 (`crownTopOnly`).
 - Im Spiel bestätigt, ohne Neustart: Annahme der eigenen Anfrage (⧗ −1, → +1), neue Anfrage sofort mit Name, Punkten und Gilde, Zurückziehen, erhaltene Anfrage annehmen (←), neue Freunde bekommen ihren Verlauf sofort.

@@ -428,6 +428,12 @@
 	text-align: right;
 }
 
+/* ⧗ running safe profit: already fixed, but not booked yet, so a bit paler than the profit (21.12.2026) */
+#FriendsCompassBody .fc-table .fc-run {
+	text-align: right;
+	opacity: 0.75;
+}
+
 /* blueprints of the booked investments per friend: bronze, gold, special GBs ◆ (21.12.2026) */
 #FriendsCompassBody .fc-table .fc-bp {
 	width: 1%;
