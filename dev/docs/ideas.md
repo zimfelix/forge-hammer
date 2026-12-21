@@ -17,12 +17,3 @@ Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12
 
 - **Zeit in „Ausgang“** (19.12.2026, „Return by stake“ steckt seit 21.12. darin): Die Bänder sehen sonst immer gleich aus. Ideen gesucht, z. B. Verlauf der Rendite je Band.
 - **Benennung der Kennzahlen** (19.12.2026): Σ Net, Spent, Net Invest … einheitlich benennen und mit Symbolen ordnen; Vorschlag steht noch aus.
-- **GB-Rechner: Prioritäts-LGs** (16.12.2026): Knopf ★ neben 0/80/90/100 % öffnet eine Häkchen-Liste aller LG-Typen (Mehrfachauswahl, gespeichert, gilt für das LG jedes Spielers). Standard aus, manuell einschaltbar (N, 21.12.). Die Auswahl ändert nur die **Farbe** des Faktors × (Belohnung / Sicher), nicht den Wert. Offen: ob die Priorität auch für die ×-Spalte der Investitionen-Box gilt.
-
-  | Faktor | normales LG | Prioritäts-LG |
-  |---|---|---|
-  | < 0,8 | rot | rot |
-  | 0,8 bis < 1 | rot | orange (Blaupausen zählen mit) |
-  | 1 bis 1,2 (inkl.) | orange | orange |
-  | > 1,2 bis 2 (inkl.) | grün | grün |
-  | > 2 | lila | lila |

@@ -862,8 +862,10 @@ let InvestGoods = {
 
 
 	/**
-	 * The parts as six bars instead of Ø per day (wish of the user, 20.12.2026), the reconstructed part paler, below 0 with
-	 * a minus. Name and value under the bar, the value green (red below 0), so it never runs into the bar; no sum below
+	 * The parts as six bars instead of Ø per day (wish of the user, 20.12.2026). A bar is a share (wish of the user,
+	 * 21.12.2026): an inflow of all inflows, an outflow of all outflows, each side 100 %, the share next to the bar. Full colour: the
+	 * reconstructed part is drawn like the recorded one (wish of the user, 21.12.2026, like the stats), the split is in the
+	 * tooltip; below 0 with a minus. Name and value under the bar, the value green (red below 0), so it never runs into the bar; no sum below
 	 * (wish of the user, 20.12.2026: Σ, goods > 0 and era away, the sum is in the tooltip of the head).
 	 */
 	OriginSum: () => {
@@ -872,16 +874,21 @@ let InvestGoods = {
 	},
 	OriginHtml: () => {
 		let t = InvestDepth.t, o = InvestGoods.Origin(), total = k => o.kinds[k].est + o.kinds[k].real,
-			max = Math.max(1, ...InvestGoods.Kinds.map(k => Math.abs(total(k)))),
+			sum = side => InvestGoods.Kinds.reduce((n, k) => n + Math.max(0, side * total(k)), 0),
+			ins = sum(1), outs = sum(-1),
+			share = k => total(k) > 0 ? total(k) / ins : total(k) < 0 ? -total(k) / outs : 0,
 			since = o.since === Infinity ? '' : moment(o.since).format('DD.MM. HH:mm'),
 			signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + InvestBP.Compact(Math.abs(n));
-		return InvestGoods.Kinds.map(k => {
+		// inflows first (with 0), a line, then the outflows (wish of the user, 21.12.2026)
+		let row = k => {
 			let v = o.kinds[k], color = InvestGoods.KindColors[k],
-				tip = `${t('From_' + k)}: ${signed(total(k))}\n` + (v.est ? `≈ ${signed(v.est)} ${t('OriginEst')}\n` : '') + (since ? `${signed(v.real)} ${t('OriginReal', { date: since })}` : t('OriginNone'));
+				pct = Math.round(share(k) * 100),
+				tip = `${t('From_' + k)}: ${signed(total(k))}` + (total(k) ? ` (${t(total(k) > 0 ? 'OriginShareIn' : 'OriginShareOut', { n: pct })})` : '') + '\n' + (v.est ? `≈ ${signed(v.est)} ${t('OriginEst')}\n` : '') + (since ? `${signed(v.real)} ${t('OriginReal', { date: since })}` : t('OriginNone'));
 			return `<div class="id-or" title="${FH.HTML.Tooltip(tip + '\n\n' + t('From_' + k + 'Desc'))}">`
-				+ `<div class="id-orb"><i style="width:${Math.abs(v.est) / max * 100}%;background:${color};opacity:0.45"></i><i style="width:${Math.abs(v.real) / max * 100}%;background:${color}"></i></div>`
+				+ `<div class="id-orl"><div class="id-orb"><i style="width:${share(k) * 100}%;background:${color}"></i></div><em>${total(k) ? pct + ' %' : ''}</em></div>`
 				+ `<div class="id-fig"><span>${t('From_' + k)}</span><b class="${total(k) < 0 ? 'id-neg' : 'id-pos'}">${v.est && !v.real ? '≈' : ''}${signed(total(k))}</b></div></div>`;
-		}).join('');
+		}, inK = InvestGoods.Kinds.filter(k => total(k) >= 0), outK = InvestGoods.Kinds.filter(k => total(k) < 0);
+		return inK.map(row).join('') + (outK.length ? `<div class="id-orsep"></div>` + outK.map(row).join('') : '');
 	},
 
 
@@ -946,10 +953,13 @@ let InvestGoods = {
 				tip: t('TradeDesc', { day: perDay }) + `\n${t('Bronze')}: ${x.kinds.c.missing} / ${x.kinds.c.surplus}` + (x.kinds.g.sets ? `\n${t('GoldLabel')}: ${x.kinds.g.missing} / ${x.kinds.g.surplus} (${t('GoldUntested')})` : '')
 			};
 		}
-		let target = goal.type === 'next' ? current : Technologies.Eras[goal.era] || current + 2,
-			need = InvestGoods.Research(target),
-			kind = goal.type === 'next' ? t('NextEra') : t('GoalEra'),
-			title = goal.type === 'next' ? InvestDepth.EraShort(Technologies.EraNames[current + 1]) : InvestDepth.EraLong(Technologies.EraNames[target]);
+		// thin column (wish of the user, 21.12.2026): "this era" = the rest of the current era, when nothing is left by itself
+		// the next one; "next era" = the rest of the current era and the next one together
+		let next = goal.type === 'next', target = next ? current + (goal.span === 'next' ? 1 : 0) : Technologies.Eras[goal.era] || current + 2,
+			need = InvestGoods.Research(target);
+		if (next && target === current && need && !Object.values(need).some(n => n > 0)) need = InvestGoods.Research(++target);
+		let kind = !next ? t('GoalEra') : target === current ? t('ThisEra') : t('NextEra'),
+			title = next ? InvestDepth.EraShort(Technologies.EraNames[target]) : InvestDepth.EraLong(Technologies.EraNames[target]);
 		if (!need) return { title: title, kind: kind, rows: [], extra: `<p class="id-note">${t('NoResearch')}</p>`, eta: '–', covered: null, note: '' };
 		let rows = Object.entries(eras).map(([era, ids]) => ({ era: era, cells: ids.filter(id => need[id] > 0).map(id => InvestGoods.Cell(id, need[id])) }))
 			.filter(r => r.cells.length).map(r => Object.assign(r, { cells: eras[r.era].map(id => need[id] > 0 ? r.cells.find(c => c.id === id) : null) }));
@@ -1016,7 +1026,8 @@ let InvestGoods = {
 				+ list.map(id => `<option value="good:${id}"${pick === 'good:' + id ? ' selected' : ''}>  ${InvestDepth.esc(InvestDepth.GoodName(id))}</option>`).join('') + `</optgroup>`).join('')}</select>`;
 		// figures behind a wall like the BP tab
 		let wall = `<div class="id-wall">`
-			+ `<div class="id-wg"><div class="id-wh" title="${FH.HTML.Tooltip(t('OriginDesc') + '\n\nΣ ' + InvestGoods.OriginSum() + '\n' + t('OriginSumDesc'))}">${t('Origin')}</div>`
+			// head like the goal columns: small kind, title below (wish of the user, 21.12.2026)
+			+ `<div class="id-wg id-orw" title="${FH.HTML.Tooltip(t('OriginDesc') + '\n\nΣ ' + InvestGoods.OriginSum() + '\n' + t('OriginSumDesc'))}"><div class="id-lab"><span class="id-nm">${t('OriginKind')}</span></div><div class="id-val id-title"><span class="id-tt">${t('Origin')}</span></div>`
 			+ InvestGoods.OriginHtml() + `</div>`
 			+ `</div>`;
 		return `<div class="idw id-bpw id-goodsw">${grid}${wall}<div class="id-side">`
@@ -1139,6 +1150,7 @@ let InvestGoods = {
 			+ (goal.type === 'era' ? `<label>${t('GoalEra')} <select name="era">${later.map(e => `<option value="${e}"${goal.era === e ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.EraLong(e))}</option>`).join('')}</select></label>` : '')
 			+ (goal.type === 'bp' ? `<label>${t('GB')} <select name="gb">${gbs.map(gb => `<option value="${gb}"${goal.gb === gb ? ' selected' : ''}>${InvestDepth.esc(InvestDepth.GbName(gb))}</option>`).join('')}</select></label>`
 				+ `<label>${t('MenuGoal')} <input type="number" name="target" min="1" value="${goal.target || ''}" placeholder="${InvestBP.Load().target[goal.gb] || '–'}"></label><p class="id-note">${t('TargetShared')}</p>` : '')
+			+ (goal.type === 'next' ? `<label class="id-col">${t('Span')} <select name="span">${['this', 'next'].map(v => `<option value="${v}"${(goal.span || 'this') === v ? ' selected' : ''}>${t(v === 'this' ? 'ThisEra' : 'NextEra')}</option>`).join('')}</select></label>` : '')
 			+ `<div class="id-buttons"><button class="btn btn-slim" data-goods-save="${i}">✓</button><button class="btn btn-slim" data-goods-cancel="1">✕</button></div>`
 			+ `</div>`;
 	},
@@ -1167,7 +1179,7 @@ let InvestGoods = {
 				let i = Number(this.dataset.goodsSave), $form = $tab.find(`[data-goods-form="${i}"]`), goals = InvestGoods.Load().goals,
 					val = name => $form.find(`[name="${name}"]`).val(), type = $form.data('type');
 				// own goal level of the exchange, empty = the one of the BP tab
-				goals[i] = type === 'bp' ? { type: type, gb: val('gb'), target: parseInt(val('target'), 10) || 0 } : type === 'era' ? { type: type, era: val('era') } : { type: type };
+				goals[i] = type === 'bp' ? { type: type, gb: val('gb'), target: parseInt(val('target'), 10) || 0 } : type === 'era' ? { type: type, era: val('era') } : { type: type, span: val('span') === 'next' ? 'next' : 'this' };
 				InvestGoods.Editing = null;
 				InvestGoods.Set({ goals: goals });
 			})

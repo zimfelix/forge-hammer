@@ -520,6 +520,14 @@
 	font: inherit;
 }
 
+.idw .id-cell.id-edit label.id-col {
+	flex-direction: column;
+}
+
+.idw .id-cell.id-edit label.id-col select {
+	width: 100%;
+}
+
 .idw .id-buttons {
 	display: flex;
 	gap: 4px;
@@ -983,10 +991,10 @@
 	vertical-align: 1px;
 }
 
-/* origin of the goods (H5, 20.12.2026): one thin bar per source, reconstructed part paler; name and value under the bar,
+/* origin of the goods (H5, 20.12.2026): one thin bar per source, its share right of it; name and value under the bar,
    value green / red, rows apart (wish of the user, 20.12.2026) */
 .idw .id-or + .id-or {
-	margin-top: 5px;
+	margin-top: 3px;
 }
 
 .idw .id-or .id-fig {
@@ -1012,7 +1020,35 @@
 	color: #e07a6a;
 }
 
+/* inflows above, outflows below the line, inside the column */
+.idw .id-orsep {
+	margin: 3px 0 2px;
+	border-top: 1px solid rgba(226, 169, 59, 0.25);
+}
+
+.idw .id-orsep + .id-or {
+	margin-top: 0;
+}
+
+.idw .id-orl {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.idw .id-orl em {
+	flex-shrink: 0;
+	width: 24px;
+	font-size: 9px;
+	font-style: normal;
+	line-height: 9px;
+	text-align: right;
+	opacity: 0.75;
+}
+
 .idw .id-orb {
+	flex: 1;
+	min-width: 0;
 	display: flex;
 	height: 4px;
 	overflow: hidden;
@@ -1187,4 +1223,14 @@
 
 #invest-goods .id-lab .id-era {
 	opacity: 1;
+}
+
+/* origin of the net goods: head like the goal columns, at the top like them */
+.idw.id-goodsw .id-wall {
+	justify-content: flex-start;
+	padding-top: 4px;
+}
+
+.idw .id-orw .id-val.id-title {
+	margin-bottom: 2px;
 }
