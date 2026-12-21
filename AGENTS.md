@@ -76,7 +76,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/questguide/` | Fork: Wegweiser und Diamanten in der Box „Wiederkehrende Quests“, Speicher `QuestGuide` → `dev/docs/questguide.md` |
 | `js/web/questguide/data/`, `dev/quest-data.py` | Fork: Quest-Sammlung aus dem Fandom-Wiki (CC BY-SA 3.0, **Quelle nennen**), Skript von Hand starten. Unbekanntes **nie als „kann weg“** zeigen → `dev/docs/questguide.md` |
 | `js/web/profittracker/` | Fork: Rendite, Gewinn und BP je Spieler. Endplatz **nie schätzen**, Verbuchtes ändert sich nie, gespeichert wird nur exaktes `bp`. Nicht für Upstream → `dev/docs/profittracker.md` |
-| `js/web/gbhistory/` | Fork: Log 📜 der fertigen LGs (3 Tage) und Σ im LG-Rechner. Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
+| `js/web/gbhistory/` | Fork: Log 📜 der fertigen LGs (3 Tage) und Σ im LG-Rechner. Endplatz **nie schätzen**. Upstream: nur das Log (Entscheidung des Nutzers, 21.12.2026), Σ nie → `dev/docs/profittracker.md` |
 | `js/web/investstats/` | Fork: Tab „Auswertung“ der Investitionen-Box, nur Grafen, Filter 1–10 / > 10 / alle → `dev/docs/investstats.md` |
 | `js/web/investdepth/` | Fork: Tabs „BP“ und „Güter“ der Investitionen-Box: LGs je Spalte wählbar, Ziele in Stufen, Güter-Ziele aus Forschung und BP-Tausch. Muss in 807 × 281 px passen → `dev/docs/investdepth.md` |
 | `js/web/investchart/` | Fork: Grafen im Tab „Auswertung“ (Chart.js), fünf verschiedene Formen, nie eine gemeinsame Achse. Daten **vor 18.12.2026, 22 Uhr sind rekonstruiert**, aber bewusst wie echte gezeichnet. Muss in 807 × 281 px passen → `dev/docs/investstats.md` |
@@ -89,9 +89,10 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | Version | Datum | Status |
 |---|---|---|
 | `fork-v1.0` | 16.12.2026 | Live-Test seit 16.12.2026. Issue [#54](https://github.com/outoftheline/forge-hammer/issues/54) eingereicht (drei Themen, PR-Branches verlinkt). |
+| `fork-v2` | 21.12.2026 | Neue `README.md` (Investments als Herzstück), `DATA-SCIENCE.md`, alte README unter `dev/docs/readme-v1.md`. Persönliche Startwerte nur noch lokal (→ `dev/docs/tracking.md`). |
 | `main` (ohne Tag) | laufend | **Nur persönliche Version, bleibt im Fork** (Kompass, Profit-Tracker, Auswertung, BP/Güter, Backup, Hotkeys, Box-Layout …). |
 
-**Upstream** (#54, Maintainer 17.12.2026): Spalte „Sicher“ im GB-Rechner **abgelehnt** (erleichtert Snipen; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen). `pr/calculator-safe-cost` wird nicht eingereicht (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und prüfen, welche Fork-Funktionen upstream passen; Snipe-Funktionen (Spalte „Sicher“, Snipe-Teile des Kompass, `opengbs`, `gbhistory`) nicht.
+**Upstream** (#54, Maintainer 17.12.2026): Spalte „Sicher“ im GB-Rechner **abgelehnt** (erleichtert Snipen; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen). `pr/calculator-safe-cost` wird nicht eingereicht (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und prüfen, welche Fork-Funktionen upstream passen; Snipe-Funktionen (Spalte „Sicher“, Snipe-Teile des Kompass, `opengbs`, Σ im LG-Rechner) nicht. Entwürfe: `dev/docs/upstream-issues.md`.
 
 **Plan Freundesliste für Upstream** (18.12.2026): Rückmeldung zu den beiden PRs abwarten → neues Issue mit Screenshots („Interesse an einer Freundesliste?“) → erst nach Zusage `pr/friends-list` auf `upstream/main`, abgespeckt: **hinein** Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen; **nicht hinein** Kategorie Snipe und Snipe-Vorschlag, Verknüpfung mit Investitionen, Backup, Hotkeys, Box-Layout, Aktivitäts-Schätzung.
 

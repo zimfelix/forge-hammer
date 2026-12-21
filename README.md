@@ -1,16 +1,72 @@
 # Turning Forge of Empires into a Hedge Fund Simulator
 
-v1 · 21 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v1.zip) · [Install in 1 minute](#installation) 
+v2 · 21 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v2.zip) · [Install in 1 minute](#installation) · [Data science deep dive](DATA-SCIENCE.md)
 
-## Friends compass: the heart of it all
+![Investments box with 1087 of 1087 investments, circled, above the list of the game with page 1 of 109, circled](dev/docs/img/tracking-1087.png)
+
+**1,087 running investments, more than 200 of them in Arcs, all tracked at the same time.** The game spreads them over 109 pages. Here it is one box, and whatever is new stays orange until you have seen it.
+
+## The heart of it all: your investments watch themselves
+
+You put FP into a thousand Great Buildings. Then the waiting starts: who paid in, who is about to overtake you, what is finished? The game shows you a list and wishes you luck.
+
+This box watches all of it. **You only decide.**
+
+![Progress bars, zoomed in: the orange part is the FP added since the last look](dev/docs/img/new-fp-zoom.png)
+
+**Orange is new.** It is the FP that came in since your last look. No orange, no reason to look.
+
+![Contributions tab with the button New: only the GBs that changed](dev/docs/img/investments-new.png)
+
+* **One click, everything up to date:** open the Great Buildings list in the Town Hall, and all your investments are updated at once. No need to visit a single friend
+* **"New" shows only what changed.** Tick it off and it turns pale. Orange stays until you have seen it, not until some timer runs out
+* **Finished GBs come in live** while the game is open. Were you away? Page through the event list once, and the rest follows
+* **#** is the page and row in the list of the game, so you find the building right away
+
+**What is finished appears on top**, with reward, profit and blueprints:
+
+![A finished GB above the table with reward, profit and blueprints](dev/docs/img/investments-finished.png)
+
+Trust is good, a log is better: final place and outcome of everything that finished in the last 3 days. If the final place is unknown, it says "?". Nothing is guessed.
+
+![Log of the finished GBs with place, outcome and profit](dev/docs/img/finished-log.png)
+
+## Sniping: friendship with benefits
+
+Sniping means paying just enough FP into somebody else's Great Building to take a place whose reward is worth more than your stake. The owner gets FP, you get the profit, and nobody talks about it.
+
+![Investments box, the opened GB and the GB calculator side by side](dev/docs/img/snipe-workflow.png)
+
+```text
+orange in the list ──► open the GB ──► calculator: worth it? ──► you pay ──► tick it off
+```
+
+In the picture: place 1 returns **265 FP**. Another **181** make it **safe**, so nobody can take it any more. That is **+84**, or **+46%**. The two FP from before were the entrance fee.
+
+* **Safe:** what is still missing until nobody can overtake you
+* **+/-** and **%:** what is left for you, **Σ** includes what you had already paid
+* **The snipe list** in the friends compass starts with your most valuable friends. The nice ones may be further down
+* **Suggestions:** you invest in somebody who is not in your guild? The compass politely suggests "S?". The decision stays with you
+
+## The Arc: collecting blueprints on purpose
+
+Pick your favourite buildings once with **◆**. They turn blue and come first in "New" and in the finished GBs. The Arc is set from the start, for reasons every Arc owner will explain to you without being asked.
+
+![Search for "arc": all investments in Arcs, with stake, reward and blueprints](dev/docs/img/arc-search.png)
+
+The **BP** tab knows the goal: how many blueprints you have, how many you need for the level you want, and how fast it is going.
+
+![BP tab: blueprints and goals for three Great Buildings, bronze and gold in total](dev/docs/img/blueprints.png)
+
+The Arc in the picture went from 36 to 153 blueprints in five days of playing. The days before the recording started are reconstructed.
+
+## Friends compass: who is worth the place?
 
 Friendship is priceless. This box shows the return anyway, in percent.
 
-![Friends compass: friends as dots per page, categories, guild, points and profit per player](dev/docs/img/friends-compass.png)
+![Friends compass with an opened row: points over 3, 7 and 30 days](dev/docs/img/compass-curves.png)
 
-The game shows you five friends at a time and keeps quiet about what they are good for. The compass shows all of them in one box that does not exist in the original.
-
-**Everybody gets a drawer**
+The game shows you five friends at a time and keeps quiet about what they are good for. The compass shows all of them, and everybody gets a drawer:
 
 | | Category | Who belongs there |
 |---|---|---|
@@ -19,97 +75,67 @@ The game shows you five friends at a time and keeps quiet about what they are go
 | 🟢 | **Snipe** | wonderful people with badly protected Great Buildings |
 | 🟣 | **Unknown** | no idea who that is, but they accepted |
 
-Every dot is a friend, every group of five a page in the game. So you know where to click, even if you have forgotten why you are friends.
+* **Σ, %, profit and blueprints** per friend, **⧗** is what is still running and already safe
+* **Activity** and point gain of the last days. A click on a friend opens the curves for 3, 7 and 30 days. They fill up while you play
+* **A log** of everybody who joined, left or declined you
 
-**The arrows: who started this?**
+![Friends compass with the snipe list and the Stats tab side by side in the game](dev/docs/img/compass-stats.png)
 
-Did you add them, or did they add you? After 50 friends nobody knows, and asking is awkward. The circled line in the picture above is your whole friends list in one row: whom you asked, who asked you, who is still thinking about it, and how many places are left.
+**The arrows: who started this?** After 50 friends nobody knows, and asking is awkward. The line at the top right does:
 
 | | Meaning |
 |---|---|
-| **→ 62** | you asked, they said yes |
-| **⧗ 36** | you asked, they are still thinking about it. Some have been thinking for a while |
-| **= 98** | all requests you have sent. There is no separate limit for them: sent or received, only the 140 below count |
-| **← 10** | they asked you. Enjoy it, it is the smaller number |
-| **Σ 108/140** | friends plus open requests: how full your friends list is. 140 is the maximum |
+| **→ 105** | you asked, they said yes |
+| **← 14** | they asked you. Enjoy it, it is the smaller number |
+| **⧗ 19** | you asked, they are still thinking about it. Some have been thinking for a while |
+| **Σ 138/140** | friends plus open requests: how full your list is. 140 is the maximum |
 
-A **←** next to a name shows who came to you. So you always know how many places are left, and whose turn it is to feel needed.
+## Stats: what your investments earn
 
-**Sniping: friendship with benefits**
+![Stats tab with five charts: net, total profit, friends, outcome and spent FP](dev/docs/img/stats-v2.png)
 
-![Friends compass, snipe category: sorted by profit, with stake, return and running investments per player](dev/docs/img/friends-snipe.png)
+| Chart | The question behind it |
+|---|---|
+| **Net** | what do I own: free FP, running stakes, safe profit |
+| **Total profit** | is it growing, and how much comes back in percent. +100% = twice as much back |
+| **Friends** | is my friends list getting better? Net profit per friend and day |
+| **Outcome** | what do risky places earn compared with safe ones |
+| **Spent** | all FP ever spent. Not for the faint of heart |
 
-Sniping means paying just enough FP into somebody else's Great Building to take a place whose reward is worth more than your stake. The owner gets FP, you get the profit, and nobody talks about it.
+Switch between FP, blueprints and gold blueprints. How the Friends chart came to be, and which charts did not survive: **[Data science deep dive](DATA-SCIENCE.md)**.
 
-* **Sorted by profit:** the snipe list starts with your most valuable friends. The nice ones may be further down
-* **Σ, % and profit** per player: what you paid, what it returned and what is still running (⧗). In the picture, 2 FP turned into +964. Not bad for a friendship
-* **Suggestions:** you invest in somebody who is not in your guild? The compass politely suggests "S?". The decision stays with you
-* **Activity:** shows who has not been online for days. Good to know before you invest
+## Goods: what is missing, and where it came from
 
-**And the paperwork**
+![Goods tab: missing goods per age, goods for blueprint exchanges, origin and stock over time](dev/docs/img/goods.png)
 
-* A log of everybody who joined, left or declined you
-* Guild, rank and points of every friend
-
-## FP investments: all your places at a glance
-
-![Contributions tab: filter bar, progress, stake, FP left, profit and state of every investment](dev/docs/img/investments.png)
-
-**One click, everything up to date.** Open the Great Buildings list in the Town Hall, and all your investments are updated at once: 409 of them in the picture. No need to visit a single friend.
-
-* **What changed** since you last looked is marked in orange
-* **What is finished** appears on top, with the result
-* **What every friend brings in** is updated in the friends compass at the same time
-
-The original box lists your investments, too. This version turns the list into a tool to work with:
-
-* **Filter and search** by state, mark, player, GB and stake, the sort order is remembered
-* **More figures:** what comes back, profit per missing FP, safe or unsafe, activity of the player
-* **Tick off** what you have seen, one by one or all at once. Orange stays until then
-* **Marks and notes** per GB, page compass that shows where a GB is in the list of the game
+* **Up to the age you want:** what the research still needs, good by good
+* **Blueprint exchange:** the goods it takes to swap your way to a level
+* **Origin:** trade, production, battles, quests and research, each with its net amount
 
 ## My GBs: what your own Great Buildings cost
 
 No 20-minute YouTube video needed: one click, and the numbers are your own.
 
-![My GBs tab with the opened Arc: forecast, cost per level and level over time](dev/docs/img/my-gbs.png)
+![My GBs tab with the opened Arc: forecast, effects and gold effects](dev/docs/img/my-gbs-v2.png)
 
-* **Forecast:** cost of the next 100 levels and what is left for you when every place is taken
-* **Cost:** total cost and your own part of every recorded level
-* **Level over time**, own share, bonus paid by donors and a ranking of the donors
-
-## Stats: what your investments earn
-
-![Stats tab with five charts: net bank, total profit, return by stake, profit in percent and spent FP](dev/docs/img/stats.png)
-
-* **Net:** invested FP, safe profit and free FP stacked on top of each other
-* **Total profit:** finished GBs plus running ones where your place is safe
-* **Return by stake:** what went in and what came back, one band per stake size
-* **Profit %:** profit / stake of the last 7 days, +100% = twice as much back
-* **Spent:** all FP ever spent
-* Filters for period and stake size, total or change per day / week, the levels of your Arc marked in the charts
+* **Forecast:** cost of the coming levels and what is left for you when every place is taken
+* **Own share, bonus and donors** of every building, with a ranking of the donors
+* **Effects and gold** use values from the [FoE Bible](https://www.gdz.bplaced.net/). They have no free license, so these two charts stay empty in the download
 
 ## Quest guide: which quests are worth keeping
 
-<img src="dev/docs/img/quests.png" alt="Recurring Quests box with the next main quests, possible side quests, the prepare list and the quest list of the age" width="300">
+<img src="dev/docs/img/quests-v2.png" alt="Recurring Quests box with the next main quests, the lookahead and the diamonds ahead" width="300">
 
-Extends the existing box "Recurring Quests":
+* **Main quests:** your position and the next ones in order
+* **Lookahead:** what to produce or collect early
+* **Diamonds ahead:** which quests are worth keeping, and which ones can go
+* **Recurring quests:** aborts until the next open one, tries and hit rate
 
-| | Original | This version |
-|---|---|---|
-| **Recurring quests** | list with tasks, diamonds already received or not | also the number of aborts until the next open one, tries and hit rate |
-| **Main quests** | – | your position and the next 5 in their fixed order |
-| **Side and bonus quests** | – | possible ones of your age with their rewards, diamonds first |
-| **Prepare** | – | what to produce or collect early for coming quests |
-| **Quest list of the age** | – | filters for diamonds, dice and side quests |
-
-* Rewards include your own quest boost (Château Frontenac) when it is known
-* What the game shows comes first. Hidden rewards and the order come from the wiki and can be outdated, the 7% chance of diamonds is not official
-* **Where it is:** code in `js/web/questguide/`, quest data in `js/web/questguide/data/`, built by `dev/quest-data.py`. The original module `js/web/recurring-quests/` is unchanged
+What the game shows comes first. Hidden rewards and the order come from the wiki and can be outdated.
 
 ## Hotkeys
 
-<img src="dev/docs/img/hotkeys.png" alt="Hotkeys box with four freely assignable shortcuts" width="350">
+<img src="dev/docs/img/hotkeys-v2.png" alt="Hotkeys box with freely assignable shortcuts" width="420">
 
 <img src="dev/docs/img/quote.svg" width="760" alt="“Given the opportunity, players will optimize the fun out of a game.” Soren Johnson, designer of Civilization 4">
 
@@ -119,7 +145,7 @@ Extends the existing box "Recurring Quests":
 
 For Chrome, Brave, Edge and other Chromium browsers on a computer. Not for Firefox or Safari. Live tested on a Mac with Brave, not yet on Windows.
 
-1. [Download the ZIP](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v1.zip) and unpack it into a folder that stays where it is
+1. [Download the ZIP](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v2.zip) and unpack it into a folder that stays where it is
 2. Open `chrome://extensions` and switch on **Developer mode**
 3. Click **Load unpacked** and choose the folder that contains `manifest.json`
 4. Switch off the original Forge Hammer if you have it: only one of them may run
@@ -129,7 +155,7 @@ For Chrome, Brave, Edge and other Chromium browsers on a computer. Not for Firef
 
 ## Project structure
 
-Your game data is stored in your own browser only, never in this repository. Every installation starts empty, and every game world has its own storage. v1 is only made for and tested with one world. Two accounts on the same world need two browser profiles, otherwise their data gets mixed.
+Your game data is stored in your own browser only, never in this repository. Every installation starts empty, and every game world has its own storage. v2 is only made for and tested with one world. Two accounts on the same world need two browser profiles, otherwise their data gets mixed.
 
 **How the data flows**
 
@@ -162,6 +188,9 @@ forge-hammer-personal/
 │  │  ├─ investview/          filter, marks, sorting             new
 │  │  ├─ investstats/         Stats tab                          new
 │  │  ├─ investchart/         charts                             new
+│  │  ├─ investdepth/         BP and Goods tabs                  new
+│  │  ├─ gbhistory/           log of finished GBs                new
+│  │  ├─ opengbs/             open GBs of other players          new
 │  │  ├─ fpspent/             all FP ever spent                  new
 │  │  ├─ gblevels/            My GBs tab                         new
 │  │  ├─ tracking/            history database                   new
@@ -179,6 +208,7 @@ forge-hammer-personal/
 ```
 
 * `dev/data/` and `js/web/questguide/data/`: generated quest data (about 100,000 lines), not code. Source: [Forge of Empires Wiki on Fandom](https://forgeofempires.fandom.com), CC BY-SA 3.0
+* How the statistics were made: [DATA-SCIENCE.md](DATA-SCIENCE.md)
 * Data flow, storage and changed upstream files: [dev/docs/architecture.md](dev/docs/architecture.md) (German)
 
 ## Based on Forge Hammer

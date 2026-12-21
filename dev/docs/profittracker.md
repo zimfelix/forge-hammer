@@ -1,6 +1,6 @@
 # profittracker
 
-Rendite und Gewinn je Spieler (`js/web/profittracker/`) sowie Ausgang und Log fertiger LGs (`js/web/gbhistory/`). Nicht für Upstream. „(N, Datum)“ = Entscheidung oder Wunsch des Nutzers. Verlauf steht in `git log`.
+Rendite und Gewinn je Spieler (`js/web/profittracker/`) sowie Ausgang und Log fertiger LGs (`js/web/gbhistory/`). Nicht für Upstream, außer dem Log 📜 (N, 21.12.). „(N, Datum)“ = Entscheidung oder Wunsch des Nutzers. Verlauf steht in `git log`.
 
 ## Verbuchen
 
@@ -24,7 +24,7 @@ Rendite und Gewinn je Spieler (`js/web/profittracker/`) sowie Ausgang und Log fe
 - **Anzeige** (N, 21.12.): Die Kompass-Zellen zeigen nur die Zahl, **ohne „≥“** (der Kompass ordnet nur Freunde, die Untergrenze reicht); „≥“, „davon n nachgerechnet“ und die Zahl ungenauer Buchungen stehen im Tooltip. Ausnahme von „sicher nur, wo es feststeht“ **nur für diese Anzeige**. Stand Sicherung 21.12., 01:19 nach Durchblättern aller Ereignisse: 0 ohne Endplatz, 155 nachgerechnet, 32 Untergrenze (Lücken der BP-Tabelle, v. a. Gold; schließen sich mit jedem angesehenen LG).
 - **Nur bei Änderung rechnen** (perfprobe 21.12.): `LoadDone` rechnet nur, wenn sich ein Merkmal der Summen ändert (`DoneRaw`: Zahl der Buchungen in der Tracking-DB, Zahl und letzte Buchung in `done`, Zahl mit BP, Zahl offener und wartender, letzter Endplatz in `places`, ◆-Auswahl). Nicht der ganze Speicher, der ändert sich mit jeder Liste (`t`). Messung danach: Fork ≈ 230 ms/min.
 
-## Im LG-Rechner (`gbhistory`, nie Upstream)
+## Im LG-Rechner und Log (`gbhistory`; Upstream nur das Log)
 
 - **Σ** (N, 20.12.): Spalte rechts von +/-: Belohnung − (schon eingezahlt + noch fehlend bis sicher) = Ergebnis beim Absichern. Ohne eigene FP gleich +/- und blass.
 - **Ausgang** (`GBHistory.Outcome`, für das Log): `safe` beim letzten Blick → sicher 🛡; unsicher ohne Belohnung → raus ❌, Endplatz ≤ `r` → gehalten ✅, schlechter → überholt ⚠, sonst unbekannt. Endplatz (`GBHistory.Place`, auch `ProfitTracker`): `rf` (seit 20.12. beim Verbuchen gemerkt), sonst Ereignis in `places`, sicherer oder rekonstruierter Platz `r`, sonst die Belohnung, die genau einem Platz gehört; **nie geschätzt**, sonst „?“.
