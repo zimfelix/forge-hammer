@@ -1437,13 +1437,12 @@ let FriendsCompass = {
 				let sign = s.d > 0 ? '+' : s.d < 0 ? '−' : '', color = s.d > 0 ? '#2fc84a' : s.d < 0 ? '#e04848' : '#a99f93',
 					c = s.pct === null ? null : compare[days], num = v => Math.abs(v).toFixed(1).replace('.', FH.t('Boxes.FriendsCompass.Points.Dec')),
 					t = (key, o) => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Points.' + key), o),
-					tip = label + '\n' + (c ? t('CompareDesc', { group: t('Group' + c.group, {}), n: c.n, med: num(c.med), rank: c.rank, all: c.all, alln: c.allN }) + '\n' : '') + FH.t('Boxes.Investment.OpenGBs.GraphDesc') + (s.est ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.GraphEst'), { date: moment(s.real).format('DD.MM. HH:mm') }) : '');
+					tip = `${label}: ${s.est ? '≈ ' : ''}${sign}${FriendsCompass.ShortNumber(Math.abs(s.d))}\n` + (c ? t('CompareDesc', { group: t('Group' + c.group, {}), n: c.n, med: num(c.med), rank: c.rank, all: c.all, alln: c.allN }) + '\n' : '') + FH.t('Boxes.Investment.OpenGBs.GraphDesc') + (s.est ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.GraphEst'), { date: moment(s.real).format('DD.MM. HH:mm') }) : '');
 				return `<div class="fc-graph" title="${esc(tip)}">`
 					+ `<div class="idp" data-axes="1" data-smooth="1" data-linear="1"${s.est ? ` data-real="${s.real}" data-dash="1"` : ''}${c ? ` data-ref="${s.points[0].y * (1 + c.med / 100)}"` : ''} data-points='${JSON.stringify(s.points)}' data-color="${color}"></div>`
-					// percent and rank are what counts: bold, each with its smaller value below (wish of the user, 21.12.2026)
+					// three equal numbers (wish of the user, 21.12.2026): own percent, median, rank; the points are in the tooltip.
 					+ `<div class="fc-graph-val"><b style="color:${color}">${s.pct === null ? '–' : sign + num(s.pct) + ' %'}</b>`
-					+ `<span style="color:${color}">${s.est ? '≈ ' : ''}${sign}${FriendsCompass.ShortNumber(Math.abs(s.d))}</span>`
-					+ (c ? `<b class="fc-graph-rank">${c.rank} / ${c.n}</b><span class="fc-graph-med">${num(c.med)} %</span>` : '') + '</div></div>';
+					+ (c ? `<b class="fc-graph-med">${c.med > 0 ? '+' : c.med < 0 ? '−' : ''}${num(c.med)} %</b><b class="fc-graph-rank">${c.rank} / ${c.n}</b>` : '') + '</div></div>';
 			}).join('');
 		$row = $('#fc-row-' + id).addClass('fc-open');
 		$row.after(`<tr class="fc-detail"><td colspan="${$row.children().length}"><div class="fc-graphs">${cells}</div></td></tr>`);
