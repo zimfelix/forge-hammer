@@ -175,6 +175,7 @@ let Parts = {
 				auto_close: true,
 				dragdrop: true,
 				resize: true,
+				minSize: {w: 290, h: 160},
 				resizeAutoSize: true,
 				minimize: true,
 				settings: Parts.ShowCalculatorSettings,

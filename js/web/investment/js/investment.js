@@ -95,6 +95,7 @@ let Investment = {
 				auto_close: true,
 				dragdrop: true,
 				resize: true,
+				minSize: {w: 560, h: 180},
 				minimize: true,
 				settings: Investment.ShowInvestmentSettings
 			});

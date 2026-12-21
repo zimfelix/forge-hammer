@@ -621,6 +621,7 @@ let FriendsCompass = {
 				dragdrop: true,
 				minimize: true,
 				resize: true,
+				minSize: {w: 480, h: 180},
 				settings: FriendsCompass.ShowSettings
 			});
 			FH.HTML.AddCssFile('friendscompass');

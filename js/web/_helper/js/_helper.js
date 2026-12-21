@@ -278,6 +278,7 @@ let HTML = {
 	 * minimize = true
 	 * saveCords = true
 	 * scrollable = false
+	 * minSize = {w: 220, h: 100} smallest size when resizing
 	 *
 	 * @param args
 	 */
@@ -454,7 +455,7 @@ let HTML = {
 			}
 
 			if (args['resize']) {
-				HTML.Resizeable(args['id'], args['keepRatio'], args['resizeAutoSize']);
+				HTML.Resizeable(args['id'], args['keepRatio'], args['resizeAutoSize'], args['minSize']);
 			}
 
 			if (args['minimize']) {
@@ -620,7 +621,7 @@ let HTML = {
 	 * @param keepRatio
 	 * @constructor
 	 */
-	Resizeable: (id, keepRatio, autoSize) => {
+	Resizeable: (id, keepRatio, autoSize, minSize) => {
 		let box = $('#' + id),
 			grip = $('<div />').addClass('window-grippy'),
 			sizeLS = FH.Storage.getItem(id + 'Size');
@@ -648,9 +649,10 @@ let HTML = {
 
 		box.append(grip);
 		// edges resize like a normal window: bottom = height, left/right = width
-		box.append($('<div />').addClass('window-resize-s'));
-		box.append($('<div />').addClass('window-resize-e'));
-		box.append($('<div />').addClass('window-resize-w'));
+		// (jQuery UI reads the direction from the class ui-resizable-*, without it every handle acts as the corner)
+		box.append($('<div />').addClass('window-resize-s ui-resizable-s'));
+		box.append($('<div />').addClass('window-resize-e ui-resizable-e'));
+		box.append($('<div />').addClass('window-resize-w ui-resizable-w'));
 
 		let options = {
 			handles: {
@@ -662,8 +664,23 @@ let HTML = {
 				sw: '.window-grippy',
 				nw: '.window-grippy'
 			},
-			minHeight: 100,
-			minWidth: 220,
+			// never larger than the screen, or the box could not be made to fit
+			minHeight: Math.min(minSize?.h || 100, window.innerHeight),
+			minWidth: Math.min(minSize?.w || 220, window.innerWidth),
+			// limits set by CSS count too, or the left edge would push the box away once the width stops changing
+			start: () => {
+				let px = v => /^[\d.]+px$/.test(v) ? parseFloat(v) : null;
+				box.resizable('option', {
+					minWidth: Math.max(options.minWidth, px(box.css('min-width')) || 0),
+					maxWidth: px(box.css('max-width'))
+				});
+			},
+			// left edge: stop at the screen border, the right edge stays where it is
+			resize: (e, $el) => {
+				if ($el.position.left >= 0 || $el.position.left === $el.originalPosition.left) return;
+				$el.size.width += $el.position.left;
+				$el.position.left = 0;
+			},
 			stop: (e, $el) => {
 				let w = $el.element.width();
 				let h = $el.element.height();
@@ -716,7 +733,8 @@ let HTML = {
 	 */
 	KeepPositionAfterResize: ($el, id) => {
 		let el = $el.element[0];
-		if ($el.originalPosition.left === $el.position.left || !el.style.getPropertyValue('--x')) return;
+		// also when the edge came back to its start: a "left" in pixels would block DragBox
+		if (!/^-?[\d.]+px$/.test(el.style.left) || !el.style.getPropertyValue('--x')) return;
 
 		HTML.SetBoxPosition(el, id, el.offsetLeft, el.offsetTop);
 	},

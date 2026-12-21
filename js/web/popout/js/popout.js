@@ -153,7 +153,7 @@ let Popout = {
 
 		if (args['resize']) {
 			try { $(box).resizable('destroy'); } catch (e) {}
-			$(box).find('.window-grippy').remove();
+			$(box).find('.window-grippy, .window-resize-s, .window-resize-e, .window-resize-w').remove();
 		}
 
 		let header = document.getElementById(id + 'Header');
@@ -262,7 +262,7 @@ let Popout = {
 			Popout.rebindUiWidgets(entry.box);
 
 			if (args['dragdrop']) HTML.DragBox(document.getElementById(id), args['saveCords']);
-			if (args['resize']) HTML.Resizeable(id, args['keepRatio']);
+			if (args['resize']) HTML.Resizeable(id, args['keepRatio'], args['resizeAutoSize'], args['minSize']);
 
 			HTML.BringToFront($(entry.box));
 
