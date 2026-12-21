@@ -88,9 +88,10 @@ let OpenGBs = {
 
 		// the sign lives in the GB calculator: right after the start no GB was opened yet, so the calculator is not there;
 		// open it empty like the game would for a GB (wish of the user, 21.12.2026), the sign follows at once
-		if (!$('#OwnPartBox').length && typeof Parts !== 'undefined') {
-			Parts.View = 'calculator';
-			Parts.Show();
+		// the same way as opening a GB (autofold): unfolded, and folded again with the list
+		if (typeof AutoFold !== 'undefined') {
+			AutoFold.Enter('OwnPartBox');
+			setTimeout(OpenGBs.Sign, 400);
 		}
 		// the sign follows the list that is open (rule: collect always, show only what is seen)
 		OpenGBs.Sign();
@@ -156,16 +157,18 @@ let OpenGBs = {
 			esc = FH.HTML.escapeHtml,
 			t = (key, vars) => FH.helper.str.Replacer(FH.t('Boxes.Investment.OpenGBs.' + key), vars),
 			list = a => a.sort((x, y) => x.idx - y.idx).map(r => `${r.gbName} (${r.level})`).join('\n'),
-			// a 0 is not shown at all, the strip is as high as its numbers (wish of the user, 20.12.2026)
-			nums = (normal.length ? `<b class="sign-normal" title="${esc(t('SignNormal', { n: normal.length }) + '\n' + list(normal))}">${normal.length}</b>` : '')
-				+ (special.length ? `<b class="sign-special" title="${esc(t('SignSpecial', { n: special.length }) + '\n' + list(special))}">${special.length}</b>` : ''),
+			// side by side; a 0 is not shown, only what is really open supports the eye (wish of the user, 21.12.2026)
+			showBlue = !set.off.includes(cat) && !set.plain.includes(cat),
+			onlyBlue = set.blue.includes(cat) && showBlue,
+			nums = (!set.off.includes(cat) && !onlyBlue && normal.length ? `<b class="sign-normal" title="${esc(t('SignNormal', { n: normal.length }) + '\n' + list(normal))}">${normal.length}</b>` : '')
+				+ (showBlue && special.length ? `<b class="sign-special" title="${esc(t('SignSpecial', { n: special.length }) + (special.length ? '\n' + list(special) : ''))}">${special.length}</b>` : ''),
 			chips = OpenGBs.SignCats.map(c => `<span class="inv-cat inv-cat-${c}${set.off.includes(c) ? ' off' : ''}${set.blue.includes(c) && !set.plain.includes(c) && !set.off.includes(c) ? ' only-special' : ''}${c === cat ? ' current' : ''}" data-cat="${c}" title="${esc(t('SignCat'))}">${OpenGBs.SignLetters[c]}${set.off.includes(c) || set.plain.includes(c) ? '' : '<i class="gb-sign-special">◆</i>'}</span>`).join(''),
-			html = `<div class="gb-sign-nums">${nums}</div><span class="gb-sign-name">${esc(t('SignHead', { name: rows[0].name || '' }))}</span><span class="gb-sign-cats">${chips}</span>`,
-			count = (normal.length ? 1 : 0) + (special.length ? 1 : 0);
+			// no "open at <name>" any more (wish of the user, 21.12.2026): numbers left, chips right
+			html = `<div class="gb-sign-nums">${nums}</div><span class="gb-sign-cats">${chips}</span>`;
 		let $sign = $box.children('.gb-sign');
 		if (!$sign.length) $sign = $('<div class="gb-sign"></div>').appendTo($box);
 		$sign.html(html);
-		$box[0].style.setProperty('--gb-sign', (count ? OpenGBs.SignLine * count + 8 : 24) + 'px');
+		$box[0].style.setProperty('--gb-sign', OpenGBs.SignLine + 8 + 'px');
 	}
 };
 

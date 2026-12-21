@@ -101,7 +101,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 **Offene Tests** (bereinigt 21.12.2026; Arche-Tausch und Gold-Stufen im Rechner bestanden, alle anderen vom Nutzer abgehakt, nicht mehr ansprechen):
 
-- **perfprobe** für den Auslöser `newEvent` (fertige LGs live, 21.12.2026).
+- keine (perfprobe für `newEvent` am 21.12.2026 bestanden: Fork ≈ 230 ms/min).
 
 **Diagnose:** `js/web/perfprobe/` (Messung der Bremsen, `copy(FHPerf())` in der Konsole) liegt nur lokal (`.git/info/exclude`), **nie committen**. Seit 20.12.2026 nicht geladen (Messung abgeschlossen, Nutzer: „Ruckeln passt“); für eine Messung nach der Regel oben den Eintrag `perfprobe` in `js/internal.json` vorübergehend ergänzen und vor dem Commit wieder entfernen. Ebenso `js/web/wsprobe/` und der Eintrag `wsprobe` (seit 20.12.2026: schickt das Spiel per WebSocket etwas, wenn andere in LGs einzahlen? `copy(FHWs())`).
 
