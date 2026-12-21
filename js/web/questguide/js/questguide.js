@@ -19,6 +19,8 @@ let QuestGuide = {
 	StorageKey: 'QuestGuide',
 	// diamonds of one hit without the boost of the Château Frontenac
 	BaseDiamonds: 20,
+	// fixed chance of diamonds per completion until the quest gave them once (Fandom wiki, page Random_Reward)
+	DiamondChance: 1 / 14,
 	Data: null,
 	// recurring quests that are offered right now { id: state }, null = not known yet
 	Active: null,
@@ -1368,7 +1370,7 @@ let QuestGuide = {
 
 
 	/**
-	 * Column of the recurring quests (21.12.2026), one line each like the main quests, everything long in the tooltip:
+	 * Column of the recurring quests (21.12.2026), short lines that wrap instead of being cut, details in the tooltip:
 	 * top = way and diamonds left, below = the age with its tries and the aborts left today. The age counts on its own,
 	 * because every age has its own recurring quests.
 	 */
@@ -1376,7 +1378,8 @@ let QuestGuide = {
 		let esc = FH.HTML.escapeHtml,
 			title = id => QuestGuide.Load().quests[id]?.title || '',
 			t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.QuestGuide.' + key), o),
-			rate = (hits, tries) => tries ? ' (' + (Math.round(hits / tries * 1000) / 10).toLocaleString(FH.t('Local')) + ' %)' : '',
+			// the chance is fixed, so the own rate of a few tries is not shown as one (wish of the user, 21.12.2026)
+			rate = (QuestGuide.DiamondChance * 100).toLocaleString(FH.t('Local'), { maximumFractionDigits: 1 }),
 			line = (icon, text, tip) => `<div class="qg-cell qg-info" title="${QuestGuide.Tip(tip || text)}"><b>${icon}</b><span>${esc(text)}</span></div>`,
 			way = !s.open ? t(s.closed ? 'AllDone' : 'NoneKnown') : !s.next ? t('NoWay') : s.ways[s.next].steps === 0 ? t('Now', { quest: title(s.next) })
 				: t('Next', { quest: title(s.next), steps: s.ways[s.next].steps, from: title(s.ways[s.next].from) }),
@@ -1386,8 +1389,8 @@ let QuestGuide = {
 				+ line('💎', t('LeftShort', { sum: s.open ? FH.HTML.Format(s.diamonds) : 0, open: s.open, all: s.all }),
 					t('Left', { open: s.open, each: FH.HTML.Format(s.each), sum: s.open ? FH.HTML.Format(s.diamonds) : 0 }) + ' · ' + t(s.closed ? 'Circle' : 'Found', { count: s.all }) + '<br><br>' + t('LeftDesc')),
 			below: `<div class="qg-ahead"><h5 title="${QuestGuide.Tip(t('AgeDesc'))}">${esc(FH.t('Eras.' + FH.CurrentEraID))}</h5>`
-				+ line('🎲', t('Tries', { tries: s.ageTries, hits: s.ageHits }) + rate(s.ageHits, s.ageTries),
-					t('RateDesc') + '<br>' + t('TriesAll', { tries: s.tries, hits: s.hits }) + rate(s.hits, s.tries))
+				+ line('🎲', t('Tries', { rate: rate, tries: s.ageTries, hits: s.ageHits }),
+					t('RateDesc', { rate: rate }) + '<br>' + t('TriesAll', { tries: s.tries, hits: s.hits }))
 				+ line('⏭', t('Aborts', { count: FH.HTML.Format(Quests.Counter) })) + '</div>'
 		};
 	},
