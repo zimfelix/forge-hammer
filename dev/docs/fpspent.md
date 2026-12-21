@@ -12,6 +12,10 @@ Fork: letzte Kennzahl im Tab „Auswertung“ (`js/web/fpspent/`, gezeichnet von
 | Forschung (`research`) | Kosten aller freigeschalteten Technologien + angefangene, wird gemerkt | rückwirkend, sobald der Forschungsbaum einmal geöffnet war |
 | Sonstiges (`other`) | FP-Leiste sinkt mit der Antwort auf eine Anfrage, die weder LG noch Forschung ist (`by` = je Anfrage) | erst ab Einbau |
 
+**Ausgeschrieben** (N, 21.12.2026: „soll schön wachsen“), gekürzt erst ab 10 Mio. (`InvestChart.SpentFull`).
+
+**Balken:** höchstens 45 (`MaxSteps`), dann werden alle mit der nächsten Zeiteinheit (`Steps`) neu eingeteilt; das ergibt je nach Sprung 21–34 Balken, die wieder bis 45 wachsen. Im Kopf des Felds steht der Stand, z. B. „34/45 bars · 4h“ (N, 21.12.), im Tooltip der Kennzahl auch die nächste Einheit (`InvestChart.Bars`).
+
 Immer mit „≥“ zeigen, weil Fehlendes nicht belegbar ist. Gemessen wird nur die FP-Leiste, nicht der Vorrat: Pakete füllen die Leiste und sind keine Ausgabe. Speicher `FPSpent`; `techs`/`unpriced` dienen der Kontrolle der Forschung.
 
 Verlauf: `wealth` speichert je halbe Stunde `spOut`, `spOwn`, `spResearch`, `spOther` (ohne Index, keine neue Dexie-Version); `spOut` ohne `before`, das kommt beim Zeichnen dazu. Ältere Zeilen werden aus `openFp` und `bookings` abgeleitet (`Fill`), Forschung bekommt dort den ersten bekannten Wert, damit die Kurve beim ersten Öffnen des Forschungsbaums nicht springt. Die Kurve fällt nie.

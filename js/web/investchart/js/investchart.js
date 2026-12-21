@@ -67,6 +67,8 @@ let InvestChart = {
 	// since 20.12.2026 (wish of the user): the bars may get thinner for a while instead of jumping from 4 h to 8 h soon
 	Steps: [[1, 'hour'], [2, 'hour'], [4, 'hour'], [6, 'hour'], [8, 'hour'], [12, 'hour'], [1, 'day'], [2, 'day'], [4, 'day'], [1, 'week'], [2, 'week'], [1, 'month'], [2, 'month'], [3, 'month']],
 	MaxSteps: 45,
+	// the spent FP are written in full so they are seen growing (wish of the user, 21.12.2026), short only from here on
+	SpentFull: 1e7,
 	// more days / weeks than this are a line, the bars would be too thin
 	MaxBars: 45,
 	// the return is always the one of the last days, a single finished investment says nothing yet
@@ -163,7 +165,19 @@ let InvestChart = {
 		while (+m.add(step[0], step[1]) < now) if (+m > start) xs.push(+m);
 		// the last step stays even when it is tiny (20.12.2026): taking it away made the last bar jump between merged and not
 		xs.push(now);
-		return { xs: xs, ends: xs, days: step[1] !== 'hour' };
+		return { xs: xs, ends: xs, days: step[1] !== 'hour', step: step };
+	},
+
+
+	/**
+	 * Bars of the spent FP: { n, max, step, next } as text, e.g. 34 of at most 45, 4h each, 6h next. With more than MaxSteps all
+	 * bars are drawn again with the next step; from then on it is about 21 to 34 bars, growing to 45.
+	 */
+	Bars: (axis) => {
+		if (!axis?.step) return null;
+		let text = ([n, unit]) => n + FH.t('Boxes.InvestChart.Unit.' + unit),
+			next = InvestChart.Steps[InvestChart.Steps.findIndex(x => x === axis.step) + 1];
+		return { n: Math.min(axis.xs.length - 1, InvestChart.MaxSteps), max: InvestChart.MaxSteps, step: text(axis.step), next: next ? text(next) : null };
 	},
 
 
@@ -695,7 +709,7 @@ let InvestChart = {
 			if (m === 'friends') return InvestChart.FriendsFigure(InvestChart.Friends(all, s), classes);
 			// profit and its return share one figure, like the return of unsafe / safe ones (wish of the user, 21.12.2026)
 			if (m === 'profit') return `<span class="is-figure clickable${classes}" data-chart-metric="profit" style="--line:${InvestChart.Color(m)};--line-image:linear-gradient(90deg,${InvestChart.Color(m)} 55%,${InvestChart.Color('percent')} 55%)" title="${FH.HTML.escapeHtml(title('profit') + '\n\n' + FH.t('Boxes.InvestChart.Desc.percent'))}"><small>${FH.t('Boxes.InvestChart.Figure.profit')}</small><b>${InvestChart.FigShort(now.profit)} / ${InvestChart.FigShort(now.percent, true)}</b></span>`;
-			return `<span class="is-figure clickable${classes}" data-chart-metric="${m}" style="--line:${InvestChart.Color(m)}${m === 'out' ? ';--line-image:linear-gradient(90deg,' + InvestChart.Outs.map(x => x.color).join(',') + ')' : ''}" title="${FH.HTML.escapeHtml(title(m))}"><small>${InvestChart.Metrics[m].long ? FH.t('Boxes.InvestChart.Figure.' + m) : InvestChart.Label(m)}</small><b>${typeof now[m] === 'number' && Math.abs(now[m]) >= 1e5 ? (m === 'spent' ? '≥ ' : '') + InvestChart.FigShort(now[m]).replace('+', InvestChart.Metrics[m].signed ? '+' : '') : InvestChart.Text(now[m], m)}</b></span>`;
+			return `<span class="is-figure clickable${classes}" data-chart-metric="${m}" style="--line:${InvestChart.Color(m)}${m === 'out' ? ';--line-image:linear-gradient(90deg,' + InvestChart.Outs.map(x => x.color).join(',') + ')' : ''}" title="${FH.HTML.escapeHtml(title(m))}"><small>${InvestChart.Metrics[m].long ? FH.t('Boxes.InvestChart.Figure.' + m) : InvestChart.Label(m)}</small><b>${typeof now[m] === 'number' && Math.abs(now[m]) >= (m === 'spent' ? InvestChart.SpentFull : 1e5) ? (m === 'spent' ? '≥ ' : '') + InvestChart.FigShort(now[m]).replace('+', InvestChart.Metrics[m].signed ? '+' : '') : InvestChart.Text(now[m], m)}</b></span>`;
 		}).join('')}</div><div id="invest-chart"></div>`;
 	},
 
@@ -729,7 +743,7 @@ let InvestChart = {
 	 * Names of the values in the line above the plot; with the mouse over a chart their values at that time.
 	 */
 	Heads: () => {
-		let data = InvestChart.Data;
+		let data = InvestChart.Data, bars = InvestChart.Bars(data.axis);
 		$('#invest-chart .is-panel').each((n, panel) => {
 			let series = InvestChart.Charts[n].investSeries, i = InvestChart.At(InvestChart.Charts[n].investAxis.xs);
 			// short names where two share a head, so the Arc label keeps its room
@@ -740,7 +754,9 @@ let InvestChart = {
 					: series.length > 3 && typeof x.levels[i] === 'number' ? (x.levels[i] < 0 ? '−' : '') + InvestChart.Short(Math.abs(Math.round(x.levels[i])), 1)
 					: x.rate ? InvestChart.Text(x.values[i] ?? 0, x.key, true) : InvestChart.Text(data.mode === 'sum' ? x.levels[i] : x.values[i], x.key, data.mode !== 'sum')}</b>`}`).join(' ')
 				// the Arc marks: named in the head like the values, without the percentage (21.12.2026)
-				+ (i === null && series.some(x => x.key === 'profit') && InvestStats.Load().chart.arc ? ` <i style="background:#ffb539"></i>${FH.t('Boxes.InvestChart.Arc')}` : ''));
+				+ (i === null && series.some(x => x.key === 'profit') && InvestStats.Load().chart.arc ? ` <i style="background:#ffb539"></i>${FH.t('Boxes.InvestChart.Arc')}` : '')
+				// spent: how many bars of how many, and what one stands for (wish of the user, 21.12.2026)
+				+ (i === null && series[0].rate && bars ? ` <em class="is-bars">${FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Bars'), bars)}</em>` : ''));
 		});
 	},
 

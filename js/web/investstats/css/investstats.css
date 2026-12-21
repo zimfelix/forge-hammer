@@ -142,6 +142,13 @@
 	border-radius: 50%;
 }
 
+/* spent: number of bars and what one stands for (21.12.2026) */
+#invest-stats .is-panel .is-bars {
+	margin-left: 3px;
+	font-style: normal;
+	opacity: 0.6;
+}
+
 #invest-stats :is(.is-panel, .is-fan) > div {
 	position: relative;
 	height: 105px;

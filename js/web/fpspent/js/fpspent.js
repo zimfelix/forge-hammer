@@ -206,12 +206,13 @@ let FPSpent = {
 	 */
 	TipHtml: () => {
 		let now = FPSpent.Now, t = (key, values) => FH.helper.str.Replacer(FH.t('Boxes.FPSpent.' + key), values || {}), num = InvestStats.Num,
-			esc = FH.HTML.escapeHtml;
+			esc = FH.HTML.escapeHtml, bars = typeof InvestChart !== 'undefined' ? InvestChart.Bars(InvestChart.Data?.axis) : null;
 		if (!now) return `<div class="is-spent-tip">${esc(t('Desc'))}</div>`;
 		let parts = [['Out', now.out, '#338ced'], ['Own', now.own, '#0aac23'], ['Research', now.research, '#9887ef'], ['Other', now.other, '#d28e05']],
 			max = Math.max(1, ...parts.map(p => p[1] || 0)),
 			notes = [now.before ? t('Out') + ' ' + t('Before', { fp: num(now.before) }) : '', now.research === null ? t('Research') + ': ' + t('ResearchMissing') : '',
-				t('Other') + ' ' + t('Since', { date: moment(now.since).format('DD.MM.YYYY') })].filter(Boolean);
+				t('Other') + ' ' + t('Since', { date: moment(now.since).format('DD.MM.YYYY') }),
+				bars ? t('Bars', bars) + (bars.next ? ' ' + t('BarsNext', bars) : '') : ''].filter(Boolean);
 		return `<div class="is-spent-tip"><div class="is-spent-head">${esc(t('Desc'))}: <b>≥ ${num(now.total)}</b></div>`
 			+ parts.map(([key, value, color]) => `<div class="is-spent-row"><span class="is-spent-name">${esc(t(key))}</span>`
 				+ `<span class="is-spent-bar"><i style="width:${((value || 0) / max * 100).toFixed(1)}%;background:${color}"></i></span>`
