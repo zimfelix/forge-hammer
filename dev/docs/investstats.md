@@ -13,7 +13,7 @@ Tab „Stats“/„Auswertung“ der Investitionen-Box (`js/web/investstats/`) m
 ## Grundsätze der Grafen
 
 - **Fünf Felder nebeneinander, jedes mit einer anderen Form** (N, 19.12.: „immer der gleiche Graph“ war langweilig, sechs zu viele). Chart.js aus `vendor/`, Fächer eigenes SVG. **Nie eine gemeinsame Achse für verschiedene Arten von Werten.** Kennzahlen darüber sind Wert und Schalter zugleich, standardmäßig alle an.
-- **Gleiche Grundlage:** `profit`, `percent`, `count` und Gewinn / Invests zählen dieselben Investments, fertig + sicher. Unsichere laufende zählen nie mit, ihre Anzahl nur im Tooltip hinter „·“ (`openN` − `openSafeN`).
+- **Gleiche Grundlage:** `profit` und `percent` zählen dieselben Investments, fertig + sicher. Unsichere laufende zählen nie mit, ihre Anzahl nur im Tooltip hinter „·“ (`openN` − `openSafeN`).
 - **Ab `LiveSince` (18.12.2026, 22 Uhr) gleichartig** (dem Nutzer sehr wichtig): alle Kurven aus denselben Ständen (halbe Stunde, solange gespielt wird), dieselben Zeitpunkte (`Axis`), dieselbe Zeichenart: echte Werte, nur die Linie dazwischen gerundet. **Keine Kurve zusätzlich glätten.**
 - **Davor rekonstruiert, aber wie echte Daten gezeichnet** (ausdrücklicher Wunsch, 19.12.), ohne Strichelung und ohne ≈; Abweichungen dort sind kein Fehler:
   - Aufteilung nach Einsatzgröße, Anzahl und FP der sicheren Investments geschätzt (`Estimate`), nur zum Zeichnen, nie gespeichert.
@@ -43,7 +43,7 @@ Tab „Stats“/„Auswertung“ der Investitionen-Box (`js/web/investstats/`) m
 
 Maus 0,5 s zeigt eine kleine Box, Klick hält sie offen (`Pinned`, nicht gespeichert); immer nur eine offen, eine festgehaltene kommt nach dem Ansehen einer anderen zurück.
 
-- **„Invests“** (`count`, `ShowRatio`): Gewinn über Anzahl der Investments (`Ratio`); nach oben gebogen = neue bringen mehr als alte, gepunktet = Durchschnitt.
+- **„Σ Inv“** (`inv`, `InvViews`, `InvRows`; N, 21.12., statt „Gewinn / Invests“): Knopf „fertig / offen“ (Anzahl, immer gesamt), darunter zwei Grafen nebeneinander über die Zeit mit eigener Achse und gemeinsamem Mauszeitpunkt: fertige aufsummiert (Buchungen) und gerade offene (`openN` aus `wealth` und `daily`). Sicher / unsicher spielt hier **keine Rolle**, deshalb kein ✓ im Namen. Offene vor der ersten Zählung (18.12., 16:20) aus den offenen FP geschätzt (FP je Invest der ersten Zählung), gezeichnet wie echt.
 - **„Punkte“ und „Kämpfe“** (`OwnViews`, `OwnPoints`, `ShowRatio(kind)`): Wert im Knopf mit höchstens drei Ziffern (`OwnText`, 1,2M); Verlauf im Zeitraum aus den Zeilen selbst mit geraden Linien (nicht auf `Axis`, nicht gerundet, Sprünge bleiben), ab `MaxOwn` Zeilen die letzte je Schritt. Quelle: Tabelle `own`, davor aus ForgeDB rekonstruiert (→ `tracking.md`), gezeichnet wie echt.
 - **BP und Güter** stehen in eigenen Tabs (→ `investdepth.md`); Daten und Rekonstruktion liegen hier in `investchart` (`LoadOwn`). BP aus abgeschlossenen Investments zur Buchungszeit: `bp` der Buchung (→ `profittracker.md`), sonst 3 je Investment (`BpEach`, Angabe des Nutzers, × `c`). Güter = alle Zeitalter-Güter (`Stats.goodsSubTypes`) aus `statsTreasurePlayerH`, davor `D`; vor der ersten Messung (18.12., 16 Uhr) ab 16.12. die Summe des Güter-Journals (`GoodsBefore` aus `goods`, → `tracking.md`), jede Änderung ein Sprung, endet exakt auf der ersten Messung (Handel mit 1 ms Abstand = ein Sprung).
 

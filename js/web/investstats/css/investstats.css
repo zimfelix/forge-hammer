@@ -133,7 +133,7 @@
 	color: var(--text-bright);
 }
 
-#invest-stats :is(.is-panel, .is-ratio) > span i,
+#invest-stats :is(.is-panel, .is-view) > span i,
 #invest-stats .is-tip i {
 	display: inline-block;
 	width: 6px;
@@ -264,7 +264,7 @@
 	outline: 1px solid rgba(255, 255, 255, 0.16);
 }
 
-/* button with the number of investments, opens a small box with the profit per investment */
+/* buttons (investments, points, battles), open a small box with their charts over time */
 #invest-stats {
 	position: relative;
 }
@@ -278,7 +278,7 @@
 	position: absolute;
 	z-index: 3;
 	display: flex;
-	flex-direction: column;
+	gap: 10px;
 	box-sizing: border-box;
 	padding: 4px 6px 2px;
 	border: 1px solid rgba(255, 255, 255, 0.2);
@@ -287,7 +287,16 @@
 	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
 }
 
-#invest-stats .is-ratio > span {
+#invest-stats .is-view {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+#invest-stats .is-view > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
 	font-size: 10px;
 	line-height: 13px;
 	text-align: left;
@@ -295,7 +304,7 @@
 	color: var(--text-bright);
 }
 
-#invest-stats .is-ratio > div {
+#invest-stats .is-view > div {
 	position: relative;
 	flex: 1;
 	min-height: 0;

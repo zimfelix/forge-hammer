@@ -30,7 +30,7 @@ let InvestChart = {
 		openUnsafeFp: { kind: 'bank', panel: 'net', color: 3, state: true, sized: true, hidden: true },
 		openSafeProfit: { kind: 'bank', panel: 'net', color: 6, state: true, sized: true, signed: true, hidden: true },
 		free: { kind: 'bank', panel: 'net', color: 2, state: true, hidden: true },
-		// made so far: finished investments and the running ones with a safe place. All three (with count) count the same investments
+		// made so far: finished investments and the running ones with a safe place. Both count the same investments
 		profit: { kind: 'flow', color: 0, sized: true, signed: true },
 		// a strip below the profit, same time axis (group); its figure shares the one of the profit (21.12.2026)
 		percent: { kind: 'pct', group: 'flow', color: 5, sized: true, signed: true, hidden: true },
@@ -39,12 +39,10 @@ let InvestChart = {
 		// how the finished ones ended, without time (Out): unsafe with profit / all unsafe
 		out: { kind: 'out', color: 5, sized: true },
 		// everything ever spent (fpspent)
-		spent: { kind: 'spent', color: 2, state: true, rate: true },
-		// only on the button and in its view (ShowRatio)
-		count: { kind: 'count', color: 1, sized: true, hidden: true }
+		spent: { kind: 'spent', color: 2, state: true, rate: true }
 	},
 	// values that add up finished and safe investments: [part of the recorded state, part of InvestStats.Sum]
-	Made: { profit: ['openSafeProfit', 'profit'], count: ['openSafeN', 'n'] },
+	Made: { profit: ['openSafeProfit', 'profit'] },
 	Kinds: ['bank', 'flow', 'spent'],
 	// how the finished ones ended, by the state when they were last seen
 	// open = running unsafe ones, their outcome is not known yet
@@ -93,15 +91,17 @@ let InvestChart = {
 	// how many steps wide the state of now is drawn there: one to rise or fall, one to stay
 	NetNow: 2,
 	Observer: null,
-	// view of the button: { chart, points, active }, pinned = stays open until the next click
+	// view of the button: { kind, views: [{ key, chart, points, active }] }, pinned = stays open until the next click
 	Open: null,
-	// the small view that stays open: 'ratio', a key of OwnViews or false
+	// the small view that stays open: 'inv', a key of OwnViews or false
 	Pinned: false,
 	// own points and battles (tracking, table own), blueprints (bookings) and goods (stats), oldest first, one value per row
 	Own: [],
-	// small views beside "Invests": own points, won battles, blueprints and goods over time
+	// small views of the buttons: own points, won battles, blueprints and goods over time
+	// invDone / invOpen: number of finished and of running investments, side by side below one button (InvViews, 21.12.2026)
 	// depth: shown in the tab "Depth" (investdepth) instead of a button here (19.12.2026)
-	OwnViews: { score: { color: 4 }, battles: { color: 7 }, bp: { color: 6, depth: true }, goods: { color: 3, depth: true } },
+	OwnViews: { score: { color: 4 }, battles: { color: 7 }, bp: { color: 6, depth: true }, goods: { color: 3, depth: true }, invDone: { color: 1, inv: true }, invOpen: { color: 0, inv: true } },
+	InvViews: ['invDone', 'invOpen'],
 	OpenTimer: null,
 	OpenDelay: 500,
 	CloseDelay: 250,
@@ -299,21 +299,45 @@ let InvestChart = {
 	Load: async (d, all) => {
 		try { InvestChart.Rows = await InvestChart.States(d, all); }
 		catch (e) { console.warn('[InvestChart]', e); }
-		await InvestChart.LoadOwn(all);
+		await InvestChart.LoadOwn(d, all);
 	},
 
 
 	/**
 	 * Own points, battles, blueprints and goods (InvestChart.Own), also used by the tab "Depth" (investdepth).
 	 */
-	LoadOwn: async (all) => {
+	LoadOwn: async (d, all) => {
 		let own = [];
 		try { own = typeof Tracking !== 'undefined' && Tracking.db ? await Tracking.db.own.orderBy('slot').toArray() : []; }
 		catch (e) { console.warn('[InvestChart]', e); }
 		let goods = [];
 		try { goods = await InvestChart.Goods(); }
 		catch (e) { console.warn('[InvestChart]', e); }
-		InvestChart.Own = own.concat(InvestChart.BlueprintRows(all || []), goods).sort((a, b) => a.time - b.time);
+		let inv = [];
+		try { inv = await InvestChart.InvRows(d, all || []); }
+		catch (e) { console.warn('[InvestChart]', e); }
+		InvestChart.Own = own.concat(InvestChart.BlueprintRows(all || []), goods, inv).sort((a, b) => a.time - b.time);
+	},
+
+
+	/**
+	 * Number of finished investments, added up at the time of the booking, and of the running ones (wish of the user,
+	 * 21.12.2026), safe or not does not matter. Running ones: every recorded state and day; before the first counted one
+	 * (18.12.2026) only their FP are known, the number follows with the FP per investment of that first one.
+	 */
+	InvRows: async (d, all) => {
+		let now = Date.now(), num = v => typeof v === 'number', states = InvestChart.Rows,
+			days = typeof Tracking !== 'undefined' && Tracking.db ? await Tracking.db.daily.toArray() : [],
+			known = states.concat(days).filter(r => num(r.openN)).sort((a, b) => a.time - b.time), first = known[0],
+			open = (first?.openFp ? states.filter(r => r.time < first.time && num(r.openFp)) : [])
+				.map(r => ({ time: r.time, invOpen: Math.round(r.openFp * first.openN / first.openFp), est: 1 }))
+				.concat(known.map(r => ({ time: r.time, invOpen: r.openN })), { time: now, invOpen: Object.keys(d.open).length }),
+			dated = all.filter(o => o.date).sort((a, b) => a.date - b.date),
+			// both begin at the same time
+			start = Math.min(open[0].time, dated[0]?.date ?? now),
+			sum = InvestStats.Sum(all.filter(o => !o.date)).n;
+		if (open[0].time > start) open.unshift({ time: start, invOpen: open[0].invOpen });
+		return open.concat({ time: start, invDone: sum }, dated.map(o => ({ time: o.date, invDone: sum += o.c || 1 })), { time: now, invDone: sum });
 	},
 
 
@@ -566,8 +590,7 @@ let InvestChart = {
 			},
 			series: c.metrics.flatMap(m => m === 'net' ? InvestChart.Layers(s) : m).filter(m => !['out', 'friends'].includes(InvestChart.Metrics[m]?.kind)).map(one),
 			friends: InvestChart.Friends(all, s),
-			out: InvestChart.Out(list('out'), d, s),
-			ratio: () => InvestChart.Ratio(list('profit'), states, current, start, s)
+			out: InvestChart.Out(list('out'), d, s)
 		};
 	},
 
@@ -659,31 +682,16 @@ let InvestChart = {
 
 
 	/**
-	 * Profit over the number of investments, always as a total: [{ x, y }] from 0 to now, at most about 16 points.
-	 */
-	Ratio: (list, states, current, start, s) => {
-		let total = { ...s, chart: { ...s.chart, mode: 'sum' } }, axis = InvestChart.Axis(start, 'sum'),
-			[n, profit] = ['count', 'profit'].map(m => InvestChart.Values(m, axis, total, list, states, current[m] ?? null).levels),
-			end = { x: n.at(-1), y: profit.at(-1) }, points = [{ x: 0, y: 0 }];
-		if (!(end.x > 0)) return [];
-		n.forEach((x, i) => {
-			if (x !== null && profit[i] !== null && x - points.at(-1).x >= end.x / 16 && end.x - x >= end.x / 32) points.push({ x: x, y: profit[i] });
-		});
-		return points.concat(end);
-	},
-
-
-	/**
 	 * Buttons of the chart, they continue the row with the filters.
 	 */
 	Controls: (all, d, s) => {
-		let t = key => FH.t('Boxes.InvestChart.' + key), c = s.chart, count = InvestChart.Now(() => InvestStats.OfSize(all, s.size), d, s).count;
+		let t = key => FH.t('Boxes.InvestChart.' + key), c = s.chart,
+			last = key => InvestChart.Own.findLast(r => typeof r[key] === 'number')?.[key], text = key => last(key) === undefined ? '–' : InvestChart.OwnText(last(key));
 		return `<button class="btn btn-slim${c.arc ? ' btn-active' : ''}" data-chart-arc title="${FH.HTML.Tooltip(t('ArcDesc'))}">${t('Arc')}</button>
-			<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === 'ratio' ? ' btn-active' : ''}" data-chart-ratio="ratio" style="--line:${InvestChart.Color('count')}">${InvestChart.Label('count')} <b>${InvestChart.Text(count, 'count')}</b></button>`
-			+ Object.keys(InvestChart.OwnViews).filter(key => !InvestChart.OwnViews[key].depth).map(key => {
-				let last = InvestChart.Own.findLast(r => typeof r[key] === 'number');
-				return `<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === key ? ' btn-active' : ''}" data-chart-ratio="${key}" title="${FH.HTML.Tooltip(t('Desc.' + key))}" style="--line:${InvestChart.OwnColor(key)}">${t('Metric.' + key)} <b>${last ? InvestChart.OwnText(last[key]) : '–'}</b></button>`;
-			}).join('')
+			<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === 'inv' ? ' btn-active' : ''}" data-chart-ratio="inv" style="--line:${InvestChart.OwnColor('invDone')}">${t('Metric.inv')} <b>${InvestChart.InvViews.map(text).join(' / ')}</b></button>`
+			+ Object.keys(InvestChart.OwnViews).filter(key => !InvestChart.OwnViews[key].depth && !InvestChart.OwnViews[key].inv).map(key =>
+				`<button class="btn btn-slim is-ratio-btn${InvestChart.Pinned === key ? ' btn-active' : ''}" data-chart-ratio="${key}" title="${FH.HTML.Tooltip(t('Desc.' + key))}" style="--line:${InvestChart.OwnColor(key)}">${t('Metric.' + key)} <b>${text(key)}</b></button>`
+			).join('')
 			// value of the friends panel (21.12.2026)
 			+ `<span class="btn-group is-unit" title="${FH.HTML.Tooltip(t('Friends.UnitDesc'))}">${InvestChart.FriendsUnits.map(u => `<button class="btn btn-slim${(c.unit || 'fp') === u ? ' btn-active' : ''}" data-friends-unit="${u}">${t('Friends.Unit.' + u)}</button>`).join('')}</span>`;
 	},
@@ -1052,24 +1060,27 @@ let InvestChart = {
 
 
 	/**
-	 * Small box below the button: profit over the number of investments. Straight = every investment earns the same, bent
-	 * upwards = the new ones earn more than the old ones.
+	 * Small box below the button: a value over time; finished and running investments are two charts side by side, each with
+	 * its own axis.
 	 */
-	ShowRatio: (kind = 'ratio') => {
+	ShowRatio: (kind) => {
 		clearTimeout(InvestChart.OpenTimer);
 		if (InvestChart.Open?.kind === kind) return;
 		InvestChart.HideRatio();
 		// the tab was left or the window lost the focus before the timer ran (wish of the user, 20.12.2026)
 		if (!$('#invest-stats').is(':visible') || !document.hasFocus()) return;
-		let button = $(`#invest-stats [data-chart-ratio="${kind}"]`)[0], points = kind === 'ratio' ? InvestChart.Data?.ratio() : InvestChart.OwnPoints(kind);
-		if (!button || !points?.length) return;
-		let $stats = $('#invest-stats'), $view = $('<div class="is-ratio"><span></span><div><canvas></canvas></div></div>').appendTo($stats),
+		let button = $(`#invest-stats [data-chart-ratio="${kind}"]`)[0],
+			views = (kind === 'inv' ? InvestChart.InvViews : [kind]).map(key => ({ key: key, points: InvestChart.OwnPoints(key), active: null })).filter(v => v.points.length);
+		if (!button || !views.length) return;
+		let $stats = $('#invest-stats'), $view = $(`<div class="is-ratio">${'<div class="is-view"><span></span><div><canvas></canvas></div></div>'.repeat(views.length)}</div>`).appendTo($stats),
 			body = $('#InvestmentBody')[0].getBoundingClientRect(), stats = $stats[0].getBoundingClientRect(), at = button.getBoundingClientRect(),
-			size = Math.max(120, Math.min(180, body.bottom - at.bottom - 10));
-		$view.css({ width: size, height: size, top: at.bottom - stats.top + 4, left: Math.max(4, Math.min(at.left - stats.left, stats.width - size - 4)) });
-		InvestChart.Open = { points: points, active: null, kind: kind };
-		InvestChart.Open.chart = new Chart($view.find('canvas')[0], kind === 'ratio' ? InvestChart.RatioConfig(points) : InvestChart.OwnConfig(points, kind));
-		InvestChart.RatioHead();
+			size = Math.max(120, Math.min(180, body.bottom - at.bottom - 10)),
+			// two: a bit wider, the names are longer
+			width = views.length > 1 ? Math.min(views.length * 205, stats.width - 8) : size;
+		$view.css({ width: width, height: size, top: at.bottom - stats.top + 4, left: Math.max(4, Math.min(at.left - stats.left, stats.width - width - 4)) });
+		InvestChart.Open = { kind: kind, views: views };
+		views.forEach((v, i) => v.chart = new Chart($view.find('canvas')[i], InvestChart.OwnConfig(v.points, v.key, () => v.active)));
+		InvestChart.OwnHeads();
 	},
 
 
@@ -1085,47 +1096,9 @@ let InvestChart = {
 
 	HideRatio: () => {
 		clearTimeout(InvestChart.OpenTimer);
-		InvestChart.Open?.chart.destroy();
+		InvestChart.Open?.views.forEach(v => v.chart?.destroy());
 		InvestChart.Open = null;
 		$('#invest-stats .is-ratio').remove();
-	},
-
-
-	/**
-	 * Name and average profit per investment, with the mouse over the curve the values of that point.
-	 */
-	RatioHead: () => {
-		if (InvestChart.Open.kind !== 'ratio') return InvestChart.OwnHead();
-		let { points, active, chart } = InvestChart.Open, p = points[active ?? points.length - 1], each = p.x ? InvestStats.Num(p.y / p.x) : '–';
-		$('#invest-stats .is-ratio > span').attr('title', FH.t('Boxes.InvestChart.Desc.ratio'))
-			.html(`<i style="background:${InvestChart.Color('count')}"></i>` + (active === null ? `${FH.HTML.escapeHtml(InvestChart.Label('ratio'))} <b>ø ${each}</b>`
-				: `${InvestStats.Num(p.x)} → <b>${InvestStats.Signed(p.y)}</b> (ø ${each})`));
-		chart.draw();
-	},
-
-
-	RatioConfig: (points) => {
-		let ink = 'rgba(216,207,196,0.75)', end = points.at(-1), color = InvestChart.Color('count'),
-			axis = { beginAtZero: true, bounds: 'data', border: { display: false }, afterBuildTicks: InvestChart.ValueTicks },
-			ticks = { color: ink, font: { size: 9 }, autoSkip: false, maxRotation: 0, callback: v => InvestChart.Short(v) };
-		return {
-			type: 'line',
-			data: { datasets: [
-				{ data: points, borderColor: color, borderWidth: 2, cubicInterpolationMode: 'monotone', clip: 8, pointBackgroundColor: color, pointBorderColor: '#2a2522', pointBorderWidth: 1.5,
-					pointRadius: ctx => ctx.dataIndex === (InvestChart.Open?.active ?? points.length - 1) ? 4 : 0 },
-				// all investments as good as the average
-				{ data: [{ x: 0, y: 0 }, end], borderColor: 'rgba(216,207,196,0.45)', borderWidth: 1, borderDash: [2, 3], pointRadius: 0 }
-			] },
-			options: {
-				animation: false, responsive: true, maintainAspectRatio: false, events: [],
-				layout: { padding: { top: 6, right: 8 } },
-				plugins: { legend: { display: false }, tooltip: { enabled: false } },
-				scales: {
-					x: { type: 'linear', ...axis, ticks: { ...ticks, padding: 2 }, grid: { display: false, drawTicks: false } },
-					y: { ...axis, ticks: ticks, grid: { drawTicks: false, color: ctx => ctx.tick.value === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.055)' } }
-				}
-			}
-		};
 	},
 
 
@@ -1161,18 +1134,21 @@ let InvestChart = {
 	},
 
 
-	OwnHead: () => {
-		let { points, active, chart, kind } = InvestChart.Open, p = points[active ?? points.length - 1],
-			first = points[0], growth = p.y - first.y, t = key => FH.t('Boxes.InvestChart.' + key);
-		$('#invest-stats .is-ratio > span').attr('title', t('Desc.' + kind))
-			.html(`<i style="background:${InvestChart.OwnColor(kind)}"></i>${FH.HTML.escapeHtml(t('Metric.' + kind))} <b>${InvestStats.Num(p.y)}</b>`
+	/**
+	 * Name and value above each chart of the open view, with the mouse on it the time too.
+	 */
+	OwnHeads: () => InvestChart.Open.views.forEach(({ key, points, active, chart }, i) => {
+		let p = points[active ?? points.length - 1], growth = p.y - points[0].y, t = text => FH.t('Boxes.InvestChart.' + text),
+			value = InvestChart.OwnViews[key].inv ? InvestChart.OwnText(p.y) : InvestStats.Num(p.y);
+		$('#invest-stats .is-view > span').eq(i).attr('title', t('Desc.' + (InvestChart.OwnViews[key].inv ? 'inv' : key)))
+			.html(`<i style="background:${InvestChart.OwnColor(key)}"></i>${FH.HTML.escapeHtml(t('Metric.' + key))} <b>${value}</b>`
 				+ (active === null ? ` (${growth >= 0 ? '+' : ''}${InvestChart.OwnText(growth)})` : ` · ${moment(p.x).format('DD.MM. HH:mm')}`));
 		chart.draw();
-	},
+	}),
 
 
-	// active: index of the point under the mouse, null = the last one
-	OwnConfig: (points, kind, active = () => InvestChart.Open?.active) => {
+	// active: gives the index of the point under the mouse, null = the last one
+	OwnConfig: (points, kind, active) => {
 		let ink = 'rgba(216,207,196,0.75)', color = InvestChart.OwnColor(kind), days = points.at(-1).x - points[0].x > 3 * InvestStats.Day,
 			ticks = { color: ink, font: { size: 9 }, autoSkip: false, maxRotation: 0 };
 		return {
@@ -1594,20 +1570,25 @@ let InvestChart = {
 				// a pinned view comes back when another one was only looked at
 				InvestChart.OpenTimer = setTimeout(() => InvestChart.Pinned ? InvestChart.ShowRatio(InvestChart.Pinned) : InvestChart.HideRatio(), InvestChart.CloseDelay);
 			})
-			.on('mousemove', '.is-ratio', (e) => {
-				let open = InvestChart.Open;
-				if (!open) return;
-				let n = open.chart.scales.x.getValueForPixel(e.clientX - open.chart.canvas.getBoundingClientRect().left);
-				if (n === undefined || n === null) return;
-				open.active = open.points.reduce((best, p, i) => Math.abs(p.x - n) < Math.abs(open.points[best].x - n) ? i : best, 0);
-				open.chart.update('none');
-				InvestChart.RatioHead();
+			// both charts of the investments show the same moment
+			.on('mousemove', '.is-view', function (e) {
+				let open = InvestChart.Open, chart = open?.views[$(this).index()]?.chart;
+				if (!chart) return;
+				let time = chart.scales.x.getValueForPixel(e.clientX - chart.canvas.getBoundingClientRect().left);
+				if (time === undefined || time === null) return;
+				for (let v of open.views) {
+					v.active = v.points.reduce((best, p, i) => Math.abs(p.x - time) < Math.abs(v.points[best].x - time) ? i : best, 0);
+					v.chart.update('none');
+				}
+				InvestChart.OwnHeads();
 			})
 			.on('mouseleave', '.is-ratio', () => {
 				if (!InvestChart.Open) return;
-				InvestChart.Open.active = null;
-				InvestChart.Open.chart.update('none');
-				InvestChart.RatioHead();
+				for (let v of InvestChart.Open.views) {
+					v.active = null;
+					v.chart.update('none');
+				}
+				InvestChart.OwnHeads();
 			})
 			.on('mousemove', '.is-fan', function (e) {
 				let x = e.clientX - this.getBoundingClientRect().left;
