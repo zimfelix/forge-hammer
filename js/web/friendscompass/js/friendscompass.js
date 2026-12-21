@@ -1182,12 +1182,12 @@ let FriendsCompass = {
 
 
 	/**
-	 * Short points with the unit marked: thousands are grey as a whole, millions and billions bright with a white letter
+	 * Short points with the unit marked: thousands are grey, millions and billions brighter, number and letter in one color
 	 * (wish of the user, 21.12.2026: K and M looked the same at a glance). text = result of ShortNumber, also with a sign.
 	 */
 	UnitHtml: (text) => {
 		let unit = String(text).slice(-1);
-		return 'KMB'.includes(unit) ? `<span class="fc-unit-${unit.toLowerCase()}">${String(text).slice(0, -1)}<b>${unit}</b></span>` : text;
+		return 'KMB'.includes(unit) ? `<span class="fc-unit-${unit.toLowerCase()}">${text}</span>` : text;
 	},
 
 
