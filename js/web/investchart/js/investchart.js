@@ -863,9 +863,26 @@ let InvestChart = {
 		if (mode === 'sum' && series.length > 2 && series.every(v => v.share)) return InvestChart.BankTip($tip, panel, chart, x, time, series, index);
 		if (series[0].drawn && series.length > 2) lines.push(`${InvestChart.Label('net')}: <b>${InvestStats.Num(series.reduce((sum, v) => sum + (v.levels[index] ?? 0), 0))}</b>`);
 		for (let v of series) if (InvestChart.Made[v.key] || v.key === 'percent') lines.push(counted(v.key, index));
-		$tip.html([`<strong>${time}</strong>`].concat(lines).join('<br>'));
+		// where the Arc marks are: its level at that time (wish of the user, 21.12.2026)
+		if (InvestStats.Load().chart.arc && series.some(v => v.key === 'profit')) lines.push(InvestChart.ArcText(index === axis.xs.length - 1 ? Infinity : axis.ends[index]));
+		$tip.html([`<strong>${time}</strong>`].concat(lines.filter(x => x)).join('<br>'));
 
 		InvestChart.PlaceTip($tip, panel, chart.scales.x.getPixelForValue(x));
+	},
+
+
+	/**
+	 * Level (own recording, GBLevels) and bonus (ProfitTracker) of the own Arc at a time. Only what was recorded by then,
+	 * never guessed from the bonus: many levels share the same one. Empty if nothing is known.
+	 */
+	ArcText: (time) => {
+		let gb = 'X_FutureEra_Landmark1', data = InvestChart.Data,
+			// once per drawing, not with every move of the mouse
+			points = data.arcLevels ||= typeof GBLevels !== 'undefined' ? GBLevels.Times(gb, GBLevels.Levels(gb)) : [],
+			level = points.findLast(p => p.t <= time)?.level,
+			bonus = (ProfitTracker.Peek()?.boosts || []).findLast(b => b.t <= time)?.c,
+			parts = [level ? `<b>${FH.t('Boxes.GreatBuildings.Level')} ${level}</b>` : '', bonus ? (level ? `(+${bonus}%)` : `<b>+${bonus}%</b>`) : ''].filter(x => x);
+		return parts.length ? `<i style="background:#ffb539"></i>${FH.t('Boxes.InvestChart.Arc')}: ${parts.join(' ')}` : '';
 	},
 
 
