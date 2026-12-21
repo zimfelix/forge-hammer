@@ -27,14 +27,16 @@
 	align-items: baseline;
 	gap: 8px;
 	min-width: 26px;
-	font-size: 30px;
+	font-size: 45px;
 	font-weight: 900;
-	line-height: 30px;
+	line-height: 45px;
 }
 
-/* bright and standing out (wish of the user, 20.12.2026) */
-#OwnPartBox > .gb-sign .sign-normal { color: #ffe100; text-shadow: 0 0 8px rgba(255, 225, 0, 0.7); }
-#OwnPartBox > .gb-sign .sign-special { color: #1e90ff; text-shadow: 0 0 8px rgba(30, 144, 255, 0.9); }
+/* special GBs neon blue and bright on the left, the normal ones bronze and quiet on the right, a thin grey line between
+   (wish of the user, 21.12.2026: the Ark matters, the other count hardly) */
+#OwnPartBox > .gb-sign .sign-special { color: #2ec5ff; text-shadow: 0 0 6px #2ec5ff, 0 0 14px rgba(0, 150, 255, 0.9); }
+#OwnPartBox > .gb-sign .sign-normal { color: #b07a48; }
+#OwnPartBox > .gb-sign .sign-special + .sign-normal { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.2); }
 
 #OwnPartBox > .gb-sign .gb-sign-name {
 	min-width: 0;

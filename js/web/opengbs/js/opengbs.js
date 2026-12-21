@@ -101,15 +101,15 @@ let OpenGBs = {
 	/**
 	 * Sign at the bottom left of the GB calculator (wish of the user, 20.12.2026: first in the filter bar of the
 	 * investments, moved as the calculator is where the eyes are): while the GB list of a player is open (AutoFold.Stack),
-	 * two big numbers one above the other: yellow = normal GBs still open for an investment, blue = special ones
+	 * two big numbers side by side: neon blue = special GBs still open for an investment (left), bronze = normal ones
 	 * (Investment.GetSpecial). Open = not MAX and nothing paid in by the user yet. A strip of its own below the body, never
 	 * over the lines of the calculator. Nothing open, list closed or no calculator: no strip.
 	 * Whether a place is free or pays off is only known in the GB itself, so it is not counted.
 	 */
 	// height of one number in the sign (px), like font-size in opengbs.css
-	SignLine: 30,
+	SignLine: 45,
 	// choice in the strip (wish of the user, 20.12.2026): per category a chip that cycles bright + ◆ (special GBs apart, blue)
-	// → only ◆ (only the blue number, 21.12.2026) → bright (all in one yellow number) → dark (no numbers) → bright + ◆.
+	// → only ◆ (only the blue number, 21.12.2026) → bright (all in one bronze number) → dark (no numbers) → bright + ◆.
 	// plain = categories without ◆, blue = categories with only the special GBs
 	SignCats: ['friend', 'group', 'snipe', 'unknown', 'stranger'],
 	SignLetters: { friend: 'F', group: 'B', snipe: 'S', unknown: '?', stranger: '–' },
@@ -160,8 +160,9 @@ let OpenGBs = {
 			// side by side; a 0 is not shown, only what is really open supports the eye (wish of the user, 21.12.2026)
 			showBlue = !set.off.includes(cat) && !set.plain.includes(cat),
 			onlyBlue = set.blue.includes(cat) && showBlue,
-			nums = (!set.off.includes(cat) && !onlyBlue && normal.length ? `<b class="sign-normal" title="${esc(t('SignNormal', { n: normal.length }) + '\n' + list(normal))}">${normal.length}</b>` : '')
-				+ (showBlue && special.length ? `<b class="sign-special" title="${esc(t('SignSpecial', { n: special.length }) + (special.length ? '\n' + list(special) : ''))}">${special.length}</b>` : ''),
+			// special (neon blue) left and bright, the normal ones (bronze) right and quiet (wish of the user, 21.12.2026)
+			nums = (showBlue && special.length ? `<b class="sign-special" title="${esc(t('SignSpecial', { n: special.length }) + (special.length ? '\n' + list(special) : ''))}">${special.length}</b>` : '')
+				+ (!set.off.includes(cat) && !onlyBlue && normal.length ? `<b class="sign-normal" title="${esc(t('SignNormal', { n: normal.length }) + '\n' + list(normal))}">${normal.length}</b>` : ''),
 			chips = OpenGBs.SignCats.map(c => `<span class="inv-cat inv-cat-${c}${set.off.includes(c) ? ' off' : ''}${set.blue.includes(c) && !set.plain.includes(c) && !set.off.includes(c) ? ' only-special' : ''}${c === cat ? ' current' : ''}" data-cat="${c}" title="${esc(t('SignCat'))}">${OpenGBs.SignLetters[c]}${set.off.includes(c) || set.plain.includes(c) ? '' : '<i class="gb-sign-special">◆</i>'}</span>`).join(''),
 			// no "open at <name>" any more (wish of the user, 21.12.2026): numbers left, chips right
 			html = `<div class="gb-sign-nums">${nums}</div><span class="gb-sign-cats">${chips}</span>`;

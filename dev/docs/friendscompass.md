@@ -15,6 +15,8 @@ Freunde-Kompass (`js/web/friendscompass/`): Freundesliste, Kategorien, offene An
 
 Vier Spalten rechts vom Gewinn (`ProfitTracker.BPCols`, `BPCells`, Summen `ProfitTracker.BP` aus `LoadDone`): **BP braun** = Bronze, **BP gold** = Gold (Buchung auf Gold-Stufe, `g`), **◆ Bronze** und **◆ Gold** = nur Spezial-LGs (N, 21.12.: zwei Spalten statt Schalter). Zahlen in der Farbe ihrer Art, ◆-Köpfe blau mit Strich in der Farbe der Art (`::after`; ein `box-shadow` überschrieb den Schatten der Upstream-Köpfe), Spalten mittig. Jede einzeln im Zahnrad ausblendbar (`bpBronze`, `bpGold`, `bpSpecBronze`, `bpSpecGold` in `FriendsCompassSettings`); eine ausgeblendete sortiert nicht. Klick auf den Kopf sortiert.
 
+**Laden:** `ProfitTracker.LoadDone` braucht die Tracking-Datenbank (`Tracking.Init`, 5 s nach Start); ist der Kompass vorher offen (Box-Layout), lädt `Tracking.Init` die BP nach und zeichnet einmal neu.
+
 **Werte** (Rechnung → `profittracker.md`, „Blaupausen“): gespeicherte `bp`, ältere Buchungen aus Endplatz nachgerechnet, wo das nicht exakt geht die sichere Untergrenze. **Die Zelle zeigt nur die Zahl, ohne „≥“** (N, 21.12.: der Kompass soll Freunde nur nach BP ordnen); „≥“ und die Zahl ungenauer Buchungen stehen im Tooltip.
 
 ## Kategorien, Anfragen, Kapazität (gesicherte Fakten, Welt de1)
