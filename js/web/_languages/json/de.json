@@ -1333,7 +1333,6 @@
   "Boxes.Investment.ProfitPercentDesc": "Gewinn % der gezählten LGs: +20 % = 1,2x zurück, +100 % = 2x",
   "Boxes.Investment.Short.Return": "↩︎:",
   "Boxes.Investment.Short.Safe": "Inv ✓:",
-  "Boxes.Investment.Short.Unsafe": "Unsicher ⧗:",
   "Boxes.Investment.SafeDesc": "Deine FP auf sicheren Plätzen laufender LGs",
   "Boxes.Investment.RiskDesc": "⧗ = FP auf unsicheren Plätzen: offen, ob sie zurückkommen, deshalb nicht in ↩",
   "Boxes.Investment.ReturnDesc": "Sicherer Rückfluss: FP auf sicheren Plätzen + deren Gewinn (unsichere zählen erst, wenn sie zurück sind)",

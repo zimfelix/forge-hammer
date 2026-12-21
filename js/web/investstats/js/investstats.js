@@ -70,6 +70,8 @@ let InvestStats = {
 		}
 		for (let o of d.done) if (o.k) all[o.k] = o;
 		for (let k of Object.keys(d.open).concat((d.wait || []).map(o => o.k))) delete all[k];
+		// a safe one is booked when the list without it arrives, its event has the time it was really finished
+		let event = o => o.n && ProfitTracker.EventKey ? d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)]?.t : null;
 		return Object.values(all).map(o => ({
 			fp: o.fp, rw: o.rw, bp: o.bp,
 			// gold blueprints (bp counts them then), for the friends panel
@@ -77,7 +79,9 @@ let InvestStats = {
 			// player, for the friends panel (InvestChart.Friends)
 			p: o.p ?? o.player ?? null,
 			// without the day of the level-up: last time it was seen running
-			date: o.d || o.t || o.date || null,
+			date: event(o) || o.d || o.t || o.date || null,
+			// last time it was in a list of the game (InvestChart.Rebuild)
+			seen: o.t || null,
 			// reconstructed from before the tracker; c = several investments in one booking
 			est: !!o.est, c: o.c || 1,
 			// safe place when last seen running

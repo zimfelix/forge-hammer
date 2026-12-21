@@ -1335,7 +1335,6 @@
   "Boxes.Investment.ProfitPercentDesc": "Profit % of the counted GBs: +20% = 1.2x back, +100% = 2x",
   "Boxes.Investment.Short.Return": "↩︎:",
   "Boxes.Investment.Short.Safe": "Inv ✓:",
-  "Boxes.Investment.Short.Unsafe": "Unsafe ⧗:",
   "Boxes.Investment.SafeDesc": "Your FP in safe places of running GBs",
   "Boxes.Investment.RiskDesc": "⧗ = FP in unsafe places: open if they come back, so not in ↩",
   "Boxes.Investment.ReturnDesc": "Safe return: FP in safe places + their profit (unsafe ones count once they are back)",

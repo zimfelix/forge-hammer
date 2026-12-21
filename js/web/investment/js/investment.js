@@ -245,9 +245,9 @@ let Investment = {
 		if (showStock === 1) {
 			t.push(`<div id="stock-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.StockDesc'))}">${FH.t('Boxes.Investment.Short.Stock')} <strong class="stock-storage">0</strong></div>`);
 		}
-		// fork (wish of the user, 21.12.2026): safe and unsafe FP apart instead of the sum and the FP per day
+		// fork (wish of the user, 21.12.2026): safe FP instead of the sum and the FP per day, the unsafe
+		// ones are in the chart Σ Net and in the filter bar
 		t.push(`<div id="invest-bar" class="invest-tooltip">${FH.t('Boxes.Investment.Short.Safe')} <strong class="invest-safe">0</strong></div>`);
-		t.push(`<div id="unsafe-bar" class="invest-tooltip">${FH.t('Boxes.Investment.Short.Unsafe')} <strong class="invest-unsafe">0</strong></div>`);
 		// fork: no profit figure (wish of the user, 20.12.2026): it is in ↩ and Σ and in the tab "statistics"
 		if (showProfitPercent === 1) {
 			t.push(`<div id="profit-percent-bar" class="invest-tooltip" title="${FH.HTML.Tooltip(FH.t('Boxes.Investment.ProfitPercentDesc'))}">${FH.t('Boxes.Investment.Short.ProfitPercent')} <strong class="profit-percent">–</strong></div>`);
@@ -923,7 +923,6 @@ let Investment = {
 				$(id).attr({ 'title': text, 'data-original-title': text, 'data-bs-original-title': text });
 			};
 		$('.invest-safe').text(short(Investment.SafeFp));
-		$('.invest-unsafe').text(short(Einsatz - Investment.SafeFp));
 
 		let rewardstart = (startvalues.rewardsto !== Ertrag) ? startvalues.rewardsto : 0;
 
@@ -945,7 +944,7 @@ let Investment = {
 		// the top bar, only visible on the tab Contributions)
 		let risk = Einsatz - Investment.SafeFp;
 		$('.return-risk').text(risk > 0 ? '⧗ ' + FH.HTML.Format(risk) : '');
-		for (let [id, n, key] of [['#invest-bar', Investment.SafeFp, 'SafeDesc'], ['#unsafe-bar', risk, 'RiskDesc'], ['#return-bar', sumReturn, 'ReturnDesc']]) title(id, full(n) + ' FP<br>' + FH.t('Boxes.Investment.' + key));
+		for (let [id, n, key] of [['#invest-bar', Investment.SafeFp, 'SafeDesc'], ['#return-bar', sumReturn, 'ReturnDesc']]) title(id, full(n) + ' FP<br>' + FH.t('Boxes.Investment.' + key));
 		$('.return-storage').text(short(sumReturn));
 
 		// fork (wish of the user, 21.12.2026): the own FP in unsafe places count too, a reward only where the place is safe

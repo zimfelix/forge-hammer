@@ -242,13 +242,64 @@ let InvestChart = {
 	/**
 	 * After a break the stock already has the rewards of what was finished meanwhile, but the running ones are still those of
 	 * the last list, so their FP count twice until the town hall sends a new one: a peak that never was (21.12.2026, 18:59,
-	 * 10,659 FP too much). Such a state is kept in the database but not drawn. Rows from before the time of the list was
+	 * 10,659 FP too much). Such a state is stored as it is and corrected for the drawing (Rebuild). Rows from before the time of the list was
 	 * recorded: a break and exactly the same safe FP and profit as before it.
 	 */
 	StaleTime: 2 * 3600000,
 	Stale: (row, before) => typeof row.list === 'number' ? row.time - row.list > InvestChart.StaleTime
 		: !!before && row.time - before.time > InvestChart.StaleTime && typeof row.openSafeFp === 'number' && typeof row.openSafeProfit === 'number'
 			&& row.openSafeFp === before.openSafeFp && row.openSafeProfit === before.openSafeProfit,
+
+
+	/**
+	 * The break before an outdated state (Stale), rebuilt from what was finished meanwhile (wish of the user, 21.12.2026):
+	 * each investment leaves the running ones at the time of its event and its reward goes to the free FP. Without an event
+	 * it was finished at the latest when the player came back. The free FP of the state itself are real and stay, what they
+	 * have more than the rewards (collected on coming back) appears there. Only for the chart, never stored.
+	 */
+	Rebuild: (wealth, d, all) => {
+		let out = [], base = null, start = 0,
+			gone = all.filter(o => !o.est && o.seen).concat((d.wait || []).map(o => ({ fp: o.fp, rw: 0, safe: o.safe, seen: o.t, wait: true }))),
+			// a state without the finished ones, free = the free FP there
+			without = (row, list, time, free) => {
+				let r = Object.assign({}, row, { time: time, fp: free }),
+					take = (key, part) => { if (typeof r[key] === 'number') r[key] -= list.reduce((s, o) => s + part(o), 0); },
+					small = o => o.fp <= InvestStats.Sizes[0].max, safe = o => o.safe && !o.wait;
+				for (let [end, fits] of [['', () => true], ['Small', small]]) {
+					take('openN' + end, o => fits(o) ? 1 : 0);
+					take('openFp' + end, o => fits(o) ? o.fp : 0);
+					take('openSafeN' + end, o => fits(o) && o.safe ? 1 : 0);
+					take('openSafeFp' + end, o => fits(o) && o.safe ? o.fp : 0);
+					take('openSafeProfit' + end, o => fits(o) && safe(o) ? o.rw - o.fp : 0);
+				}
+				return r;
+			};
+		wealth.forEach((r, i) => {
+			if (!InvestChart.Stale(r, wealth[i - 1])) {
+				out.push(base = r);
+				return;
+			}
+			// the last list before the break: everything finished later was still in it
+			let seen = gone.filter(o => o.seen < r.time - 60000), list = typeof r.list === 'number' ? r.list : Math.max(0, ...seen.map(o => o.seen)),
+				done = base && list > base.time - InvestChart.StaleTime ? seen.filter(o => o.seen >= list - 5000) : [];
+			// nothing known yet: the list of the town hall is still missing
+			if (!done.length) {
+				if (i < wealth.length - 1) out.push(r);
+				return;
+			}
+			// booked only with the next list = no event
+			for (let o of done) if (!o.date || o.date > r.time) o.date = r.time;
+			if (start !== list) {
+				for (let time of [...new Set(done.map(o => o.date))].filter(t => t > base.time && t < r.time).sort((a, b) => a - b)) {
+					let until = done.filter(o => o.date <= time);
+					out.push(without(base, until, time, base.fp + until.reduce((s, o) => s + o.rw, 0)));
+				}
+				start = list;
+			}
+			out.push(without(r, done.filter(o => o.date <= r.time), r.time, r.fp));
+		});
+		return out;
+	},
 
 
 	/**
@@ -261,7 +312,7 @@ let InvestChart = {
 		// rows (every 5 min, one per half hour) stay as they are, so the past is never written over by it
 		let live = typeof Tracking.WealthRow === 'function' ? await Tracking.WealthRow().catch(() => null) : null;
 		if (live && live.time > (wealth.at(-1)?.time || 0)) wealth = wealth.concat([live]);
-		wealth = wealth.filter((r, i) => !InvestChart.Stale(r, wealth[i - 1]));
+		wealth = InvestChart.Rebuild(wealth, d, all);
 		let rows = (await Tracking.db.daily.toArray()).filter(r => r.time < from).concat(wealth)
 			.map(r => Object.assign({}, r, { free: r.fp }));
 		if (typeof FPSpent !== 'undefined') rows = FPSpent.Fill(rows, d, all);
