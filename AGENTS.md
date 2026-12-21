@@ -12,8 +12,8 @@ Kommunikation auf Deutsch, Code und Bezeichner englisch im Stil des bestehenden 
 - Änderungen klein und nah am bestehenden Code halten, damit Upstream-Updates mergebar bleiben. Keine Umformatierung fremden Codes, keine neuen Dependencies ohne Rückfrage.
 - Neue sichtbare Texte über `FH.t(...)` und die Sprachdateien unter `js/web/_languages/json/` (mindestens `de` und `en`).
 - **Prozente sind immer Zuwachs:** Gewinn / Einsatz mit Vorzeichen, +20 % = 1,2x zurück, +100 % = 2x. Gewinn und Einsatz müssen dieselben LGs zählen. Ausgenommen sind Anteile (Eigenanteil, Fortschritt) und die Förderfaktoren des LG-Rechners (1,9 = 190 %, Upstream und Spielkonvention).
-- **Geschwindigkeit: Erfassen immer, Anzeigen nur bei Bedarf** (Entscheidung des Nutzers, 21.12.2026). Server-Antworten werden sofort und vollständig gespeichert. Boxen, Tabs und Grafen werden nur neu gebaut, wenn sie sichtbar werden (öffnen, aufklappen, Tab wechseln); sonst wird nur „veraltet“ gemerkt. Im Rathaus aktualisieren sich live nur die Zeilen in „Neu“ und „Finished GBs“; übrige Zeilen bekommen neue Werte ohne neue Sortierung. Zeitgeber laufen nur bei sichtbarer Box. Lange Listen ohne Filter sind begrenzt. Messwerte und Umsetzung: `dev/docs/investment.md` („Geschwindigkeit“).
-  - **Jede Zeichenfunktion prüft selbst**, ob ihr Bereich sichtbar ist (Box offen, Tab aktiv); sonst nur „veraltet“ (`Dirty`), beim Sichtbarwerden einmal zeichnen. Aufrufer müssen davon nichts wissen (20.12.2026: die Bremse kam über alte Aufrufwege zurück, die neue Features häufiger und teurer machten).
+- **Geschwindigkeit: Erfassen immer, Anzeigen nur bei Bedarf** (Entscheidung des Nutzers). Server-Antworten werden sofort und vollständig gespeichert. Boxen, Tabs und Grafen werden nur gebaut, wenn sie sichtbar werden (öffnen, aufklappen, Tab wechseln, auch ohne Klick aktiv); sonst nur „veraltet“. Im Rathaus aktualisieren sich live nur „Neu“ und „Finished GBs“; übrige Zeilen bekommen neue Werte ohne neue Sortierung. Zeitgeber laufen nur bei sichtbarer Box. Lange Listen ohne Filter sind begrenzt. Umsetzung: `dev/docs/investment.md` („Geschwindigkeit“).
+  - **Jede Zeichenfunktion prüft selbst**, ob ihr Bereich sichtbar ist; sonst nur `Dirty`, beim Sichtbarwerden einmal zeichnen. Aufrufer müssen davon nichts wissen (sonst kommt die Bremse über alte Aufrufwege zurück).
   - **Speichern und Neuzeichnen nur bei echter Änderung** (Vergleich mit dem gespeicherten Stand).
   - **Messung bei neuen Auslösern** (Entscheidung des Nutzers, 20.12.2026): Hängt ein Feature an neuen Server-Antworten oder bringt neue Zeichenwege, 2 min `perfprobe` beim Durchklicken der Freunde; Grenze **Fork-Long-Tasks unter 300 ms pro Minute** (ohne Start). Darüber ist das Feature nicht fertig.
 - **Nur anzeigen und auswerten, nichts im Spiel automatisieren:** Keine Features, die Spielaktionen auslösen (Klicks, FP einzahlen, Requests senden). Das hält die Extension innerhalb der Regeln von InnoGames.
@@ -56,7 +56,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 |---|---|
 | `js/web/investment/js/investment.js` | Investitionen-Box: Daten aus `GreatBuildingsService.getContributions`, Speicherung in IndexedDB (`investhistory`), Tabelle mit `tableSorter()` |
 | `js/web/investment/` (Contributions, „Neu“) | Fork: Orange = noch nicht angeschaute FP je LG (**nie nach Zeit** zurücksetzen), Haken ✓, abgeschlossene LGs als Zeilen über der Tabelle → `dev/docs/investment.md` |
-| `js/web/opengbs/` | Fork: speichert jede geöffnete LG-Liste anderer Spieler ganz; solange eine offen ist, zeigt eine Leiste unten links im GB-Rechner die offenen LGs (gelb normal, blau Spezial). Nie Upstream → `dev/docs/investment.md` |
+| `js/web/opengbs/` | Fork: speichert fremde LG-Listen, Leiste offener LGs im GB-Rechner (gelb normal, blau Spezial). Nie Upstream → `dev/docs/investment.md` |
 | `js/web/investnews/`, `js/web/investview/` | Fork: eigene Funktionen des Objekts `Investment` (`investnews` = „Neu“, `investview` = Filter, Kompass, Sortierung, Markierung). Neue Funktionen hier ergänzen, nicht in `investment.js` → `dev/docs/architecture.md` |
 | `js/web/indexdb/` | IndexedDB-Schema (Dexie) |
 | `js/web/_languages/` | Übersetzungen |
@@ -72,8 +72,8 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/gblevels/` | Fork: Tab „Meine LGs“ (Gebäude, Mäzene, Übersicht), Stufen passiv mitgelesen. Bonus und fehlende FP **nie verrechnen**. Muss in 807 × 281 px passen → `dev/docs/gblevels.md` |
 | `js/web/questguide/` | Fork: Wegweiser und Diamanten in der Box „Wiederkehrende Quests“, Speicher `QuestGuide` → `dev/docs/questguide.md` |
 | `js/web/questguide/data/`, `dev/quest-data.py` | Fork: Quest-Sammlung aus dem Fandom-Wiki (CC BY-SA 3.0, **Quelle nennen**), Skript von Hand starten. Unbekanntes **nie als „kann weg“** zeigen → `dev/docs/questguide.md` |
-| `js/web/profittracker/` | Fork: Rendite und Gewinn je Spieler. Endplatz **nie schätzen**, Verbuchtes ändert sich nie. Nicht für Upstream → `dev/docs/profittracker.md` |
-| `js/web/gbhistory/` | Fork: im LG-Rechner drei Zeilen je Spieler (sicher grün, unsicher gelb mit gehalten/überholt/raus/?, Net blau; **seit 20.12.2026 ausgeschaltet**, `GBHistory.Lines`) und Log 📜 der fertigen LGs (3 Tage), nur aus Buchungen, Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
+| `js/web/profittracker/` | Fork: Rendite, Gewinn und BP je Spieler. Endplatz **nie schätzen**, Verbuchtes ändert sich nie, gespeichert wird nur exaktes `bp`. Nicht für Upstream → `dev/docs/profittracker.md` |
+| `js/web/gbhistory/` | Fork: Log 📜 der fertigen LGs (3 Tage) und Σ im LG-Rechner; Ausgang-Zeilen ausgeschaltet (`GBHistory.Lines`). Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
 | `js/web/investstats/` | Fork: Tab „Auswertung“ der Investitionen-Box, nur Grafen, Filter 1–10 / > 10 / alle → `dev/docs/investstats.md` |
 | `js/web/investdepth/` | Fork: Tabs „BP“ und „Güter“ der Investitionen-Box: LGs je Spalte wählbar, Ziele in Stufen, Güter-Ziele aus Forschung und BP-Tausch. Muss in 807 × 281 px passen → `dev/docs/investdepth.md` |
 | `js/web/investchart/` | Fork: Grafen im Tab „Auswertung“ (Chart.js), fünf verschiedene Formen, nie eine gemeinsame Achse. Daten **vor 18.12.2026, 22 Uhr sind rekonstruiert**, aber bewusst wie echte gezeichnet. Muss in 807 × 281 px passen → `dev/docs/investstats.md` |
@@ -83,27 +83,18 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 ## Stand
 
-**Maximum der Freundesliste (bestätigt 20.12.2026):** Es zählt nur Σ 140/140, gesendet oder erhalten ist egal, keine eigene Sendegrenze. Details: `dev/docs/friendscompass.md`.
-
 | Version | Datum | Status |
 |---|---|---|
-| `fork-v1.0` | 16.12.2026 | **Live-Test läuft** (seit 16.12.2026): Investitionen-Box (Status, Filter, Seite/Zeile, Seitenkompass ◉, Markierung + Notiz, kompaktes Layout, Inaktiv-„!“), Boxen an Rändern ziehbar, GB-Rechner mit Spalte „Sicher“. Issue [#54](https://github.com/outoftheline/forge-hammer/issues/54) am 16.12.2026 eingereicht (alle drei Themen, PR-Branches verlinkt); wartet auf Antwort, PRs erst danach. |
-| `main` (ohne Tag) | 17.12.2026 | **Nur persönliche Version, bleibt im Fork:** Investitionen-Box mit Frei, /Tag, Gewinn %, ↩, Spalten Akt. (Spielwert bzw. Schätzung ○) und ✓ (neue FP als gesehen abhaken, Kopf = alle), gemerkte Sortierung; Freunde-Kompass (Kategorien Freunde/Boostgruppe/Snipe/Unbekannt, Working, Suche, Sortierung, Snipe-Vorschlag, Gilde, Aktivität, Anfragen live); Box-Standard-Layout und Wiederöffnen nach Start; Hotkeys; Backup (Spiegel, Tagesdatei, Sichern/Wiederherstellen). |
+| `fork-v1.0` | 16.12.2026 | Live-Test seit 16.12.2026. Issue [#54](https://github.com/outoftheline/forge-hammer/issues/54) eingereicht (drei Themen, PR-Branches verlinkt). |
+| `main` (ohne Tag) | laufend | **Nur persönliche Version, bleibt im Fork** (Kompass, Profit-Tracker, Auswertung, BP/Güter, Backup, Hotkeys, Box-Layout …). |
 
-**Upstream-Rückmeldung zu #54** (17.12.2026, Maintainer): Die Spalte „Sicher“ im GB-Rechner wird **abgelehnt**, weil sie das Snipen erleichtert; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen. Branch `pr/calculator-safe-cost` wird **nicht eingereicht** (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. Antwort im Issue ist gepostet. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und anhand dieser Antwort prüfen, welche Fork-Funktionen upstream passen. Funktionen, die vor allem dem Snipen dienen (Spalte „Sicher“, Snipe-Teile des Freunde-Kompass), sind nicht dafür vorgesehen.
+**Upstream** (#54, Maintainer 17.12.2026): Spalte „Sicher“ im GB-Rechner **abgelehnt** (erleichtert Snipen; InnoGames ließ 2020 eine ähnliche Spalte im FoE Helper entfernen). `pr/calculator-safe-cost` wird nicht eingereicht (bleibt bestehen, nicht löschen ohne Auftrag). `pr/investment-overview` und `pr/box-edge-resize` warten auf Review. **Nächster Schritt (ca. 24.12.2026):** neues Issue vorbereiten und prüfen, welche Fork-Funktionen upstream passen; Snipe-Funktionen (Spalte „Sicher“, Snipe-Teile des Kompass, `opengbs`, `gbhistory`) nicht.
 
-**Plan Freundesliste für Upstream** (18.12.2026):
+**Plan Freundesliste für Upstream** (18.12.2026): Rückmeldung zu den beiden PRs abwarten → neues Issue mit Screenshots („Interesse an einer Freundesliste?“) → erst nach Zusage `pr/friends-list` auf `upstream/main`, abgespeckt: **hinein** Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen; **nicht hinein** Kategorie Snipe und Snipe-Vorschlag, Verknüpfung mit Investitionen, Backup, Hotkeys, Box-Layout, Aktivitäts-Schätzung.
 
-1. Vor dem Issue weiter im Spiel testen (siehe „Offene Tests“). Diagnose `fcprobe` am 21.12.2026 beendet und entfernt.
-2. Rückmeldung zu `pr/investment-overview` und `pr/box-edge-resize` abwarten.
-3. Neues Issue mit Screenshots: Interesse an einer Freundesliste?
-4. Erst nach Zusage `pr/friends-list` auf `upstream/main` anlegen, abgespeckt. Vorschlag: **hinein** Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen; **nicht hinein** Kategorie Snipe und Snipe-Vorschlag, Verknüpfung mit Investitionen, Backup, Hotkeys, Box-Layout, Aktivitäts-Schätzung.
+**Offene Tests:** keine (Stand 21.12.2026; abgehakte nicht mehr ansprechen). Ab 26.12.2026: Punkte-Änderung im Kompass ohne ForgeDB-Anker prüfen (→ `dev/docs/friendscompass.md`).
 
-**Offene Tests** (bereinigt 21.12.2026; Arche-Tausch und Gold-Stufen im Rechner bestanden, alle anderen vom Nutzer abgehakt, nicht mehr ansprechen):
-
-- keine (perfprobe für `newEvent` am 21.12.2026 bestanden: Fork ≈ 230 ms/min).
-
-**Diagnose:** `js/web/perfprobe/` (Messung der Bremsen, `copy(FHPerf())` in der Konsole) liegt nur lokal (`.git/info/exclude`), **nie committen**. Seit 20.12.2026 nicht geladen (Messung abgeschlossen, Nutzer: „Ruckeln passt“); für eine Messung nach der Regel oben den Eintrag `perfprobe` in `js/internal.json` vorübergehend ergänzen und vor dem Commit wieder entfernen. Ebenso `js/web/wsprobe/` und der Eintrag `wsprobe` (seit 20.12.2026: schickt das Spiel per WebSocket etwas, wenn andere in LGs einzahlen? `copy(FHWs())`).
+**Diagnose, nur lokal, nie committen** (`.git/info/exclude`): `js/web/perfprobe/` (Bremsen messen, `copy(FHPerf())`) und `js/web/wsprobe/` (Websocket-Nachrichten, `copy(FHWs())`). Für eine Messung den Eintrag in `js/internal.json` vorübergehend ergänzen und vor dem Commit wieder entfernen (`js/internal.json` dann nicht mit committen).
 
 Tag-Namen mit `fork-` beginnen, da `v*`-Tags von Upstream belegt sind.
 

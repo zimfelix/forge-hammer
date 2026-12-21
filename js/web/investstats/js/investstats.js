@@ -130,10 +130,18 @@ let InvestStats = {
 		// right after the start the database is not open yet
 		if (typeof Tracking !== 'undefined' && !Tracking.db) setTimeout(InvestStats.Refresh, 3000);
 
-		let s = InvestStats.Load();
-		InvestChart.Destroy();
-		$('#invest-stats').html(InvestStats.Html(d, all, s));
-		InvestChart.Draw(all, d, s, id);
+		// an error while drawing left the tab empty until the next click (21.12.2026, "Stats empty at the first look"): try again
+		try {
+			let s = InvestStats.Load();
+			InvestChart.Destroy();
+			$('#invest-stats').html(InvestStats.Html(d, all, s));
+			InvestChart.Draw(all, d, s, id);
+		}
+		catch (e) {
+			console.warn('[InvestStats]', e);
+			InvestStats.Dirty = true;
+			setTimeout(InvestStats.Refresh, 3000);
+		}
 	},
 
 
@@ -157,9 +165,17 @@ let InvestStats = {
 	// draws what was left out while it was not seen (Refresh), the now point included
 	WatchShow: () => {
 		let box = document.getElementById('Investment');
-		if (!box || box.dataset.statsLazy) return;
-		box.dataset.statsLazy = '1';
+		if (!box) return;
 		let check = () => { if (InvestStats.Dirty || !$('#invest-stats').children().length) InvestStats.Refresh(); };
+		// the tab can also become active without a click (the remembered tab when the box is built, 21.12.2026); the tabs
+		// are built again with the body, so every new one is watched
+		let tab = box.querySelector('.investment-tabs > ul.horizontal > li.tab-stats');
+		if (tab && !tab.dataset.statsLazy) {
+			tab.dataset.statsLazy = '1';
+			new MutationObserver(() => tab.classList.contains('active') && setTimeout(check, 0)).observe(tab, { attributes: true, attributeFilter: ['class'] });
+		}
+		if (box.dataset.statsLazy) return;
+		box.dataset.statsLazy = '1';
 		new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['class'] });
 		$(box).on('click.statslazy', '.investment-tabs > ul.horizontal > li.tab-stats', () => setTimeout(check, 0));
 	},

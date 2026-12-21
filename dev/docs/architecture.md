@@ -37,8 +37,11 @@ investment (Upstream + Anpassungen: Box, Tabelle, Speichern)
   ├─ investnews   was neu ist: Orange, ✓, abgeschlossene LGs
   ├─ investview   Filter, Seitenkompass, Sortierung, Markierung, Zellen
   ├─ gblevels     Tab „Meine LGs“
-  └─ investstats → investchart   Tab „Auswertung“
-       ↑ Daten: profittracker (Verbuchtes), tracking (Verlauf), fpspent (Ausgegeben)
+  ├─ investstats → investchart   Tab „Stats“
+  ├─ investdepth  Tabs „BP“ und „Güter“
+  └─ gbhistory    Log 📜 der fertigen LGs (und Zeilen im LG-Rechner, ausgeschaltet)
+       ↑ Daten: profittracker (Verbuchtes, BP), tracking (Verlauf), fpspent (Ausgegeben)
+opengbs: speichert fremde LG-Listen, Leiste offener LGs im LG-Rechner
 ```
 
 `investnews` und `investview` erweitern das Objekt `Investment` per `Object.assign`. Aufgerufen wird deshalb immer `Investment.X`, egal in welcher Datei X steht. Neue eigene Funktionen gehören dorthin, nicht in `investment.js`.
@@ -49,11 +52,12 @@ Schlüssel nie umbenennen, bestehende Dexie-Versionen nie ändern: sonst fehlen 
 
 | Modul | Schlüssel in `FH.Storage` |
 |---|---|
-| `investment`, `investnews`, `investview` | `InvestmentSettings`, `InvestmentArcBonus`, `InvestmentLook`, `InvestmentNews`, `InvestmentMarks`, `InvestmentFilter`, `InvestmentSort`, `InvestmentPositions` |
+| `investment`, `investnews`, `investview` | `InvestmentSettings`, `InvestmentArcBonus`, `InvestmentLook`, `InvestmentNews`, `InvestmentNewsSort`, `InvestmentMarks`, `InvestmentSpecial`, `InvestmentOut`, `InvestmentFilter`, `InvestmentSort`, `InvestmentPositions` |
+| `investdepth`, `opengbs` | `InvestBP`, `InvestGoods`, `OpenGBsSign` |
 | `profittracker`, `investstats`, `fpspent` | `ProfitTracker`, `InvestStats`, `FPSpent` |
-| `gblevels` | `GBLevels` |
-| `friendscompass` | `FriendsCompass`, `FriendsCompassSettings`, `FriendsCompassOrigin`, `FriendsCompassGuilds` |
-| `playertrace`, `questguide`, `autofold` | `PlayerTrace`, `QuestGuide`, `AutoFold` |
+| `gblevels` | `GBLevels`, `GBLevelsSupport` |
+| `friendscompass` | `FriendsCompass`, `FriendsCompassSettings`, `FriendsCompassOrigin`, `FriendsCompassGuilds`, `FriendsCompassDateCol`, `FriendsCompassDots` |
+| `playertrace`, `questguide`, `autofold`, `tracking` | `PlayerTrace`, `QuestGuide`, `AutoFold`, `GoodsFlowLast` |
 | `hotkeys`, `boxlayout` | `HotkeysConfig`, `BoxLayoutDefaults`, `BoxLayoutOpen`, `BoxLayoutOpeners` |
 
 Dazu IndexedDB: `investhistory` (Upstream) und `ForgeHammerDB_Tracking_<id>` (Fork, `tracking.md`). `backup` und `fullbackup` sichern beides (`backup.md`).
