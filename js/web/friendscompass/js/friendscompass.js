@@ -646,6 +646,7 @@ let FriendsCompass = {
 
 		FriendsCompass.Filter = 'all';
 		FriendsCompass.Search = '';
+		FriendsCompass.Adv.On = {};
 		await FriendsCompass.BuildBody();
 		FriendsCompass.Flash(id);
 	},
@@ -726,6 +727,8 @@ let FriendsCompass = {
 		// special GBs (◆) next to the search: choice and bronze/gold of the ◆ column (wish of the user, 21.12.2026)
 		// dots per page (◉) on or off like in the investments, off by default (wish of the user, 21.12.2026)
 		h.push(`<button id="fc-compass-toggle" class="btn${FriendsCompass.ShowDots() ? ' btn-active' : ''}" title="${esc(FH.t('Boxes.FriendsCompass.DotsToggle'))}">◉</button>`);
+		// more filters for sorting friends out now and then (wish of the user, 21.12.2026)
+		h.push(`<button id="fc-adv-toggle" class="btn${FriendsCompass.Adv.Active() ? ' btn-active' : ''}" title="${esc(FH.t('Boxes.FriendsCompass.Adv.Toggle'))}"><i>◉</i>${FriendsCompass.Adv.Icon}</button>`);
 		// two ◆ columns instead of the Br/Au switch (21.12.2026), so only the choice is left here
 		h.push(`<span class="fc-bp-switch"><span class="fc-bp-special" title="${esc(FH.t('Boxes.ProfitTracker.BP.SpecialPick'))}">◆</span></span>`);
 		h.push(`<div class="fc-summary">`);
@@ -780,15 +783,22 @@ let FriendsCompass = {
 		// all finished investments per player (database), loaded in the background, the column follows (20.12.2026)
 		if (typeof ProfitTracker !== 'undefined') ProfitTracker.LoadDone();
 		let profits = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
-			sortCol = FriendsCompass.SortCol || (profits && FriendsCompass.Filter === 'snipe' ? 'profit' : null),
-			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : -1;
+			adv = await FriendsCompass.Adv.Apply(ranked.filter(p => !p.self), arcs, profits),
+			sortCol = FriendsCompass.SortCol || (adv ? 'adv' : null) || (profits && FriendsCompass.Filter === 'snipe' ? 'profit' : null),
+			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : adv ? 1 : -1;
+		if (adv) {
+			rows = rows.filter(p => adv[p.id] !== undefined);
+			// their columns give way to the rank
+			if (['role', 'grank', 'guild'].includes(sortCol)) { sortCol = 'adv'; sortDir = 1; }
+		}
+		else if (sortCol === 'adv') sortCol = null;
 		if (!profits && ['stake', 'return', 'profit', 'run'].includes(sortCol)) sortCol = null;
 		// the single ◆ column of before (bpp) is gone, a hidden BP column does not sort either
 		if (sortCol === 'bpp' || (sortCol?.startsWith('bp') && !ProfitTracker.BPCols?.().some(c => c.sort === sortCol))) sortCol = null;
 
 		// column sort (click on a header), before working mode so it orders inside the open / sorted blocks
 		if (sortCol) {
-			let key = FriendsCompass.SortKey(sortCol, invest, profits, arcs),
+			let key = sortCol === 'adv' ? p => adv[p.id] : FriendsCompass.SortKey(sortCol, invest, profits, arcs),
 				dir = sortDir;
 			rows = rows.slice().sort((a, b) => {
 				let x = key(a), y = key(b);
@@ -815,9 +825,10 @@ let FriendsCompass = {
 			${th('rank', '', '#')}
 			${th('name', 'fc-name', FH.t('Boxes.FriendsCompass.Player'))}
 			${th('arc', 'text-center fc-arc', FH.t('Boxes.FriendsCompass.Arc'), false, FH.t('Boxes.FriendsCompass.ArcDesc'))}
-			${th('role', 'text-center fc-role', '👑', false, FH.t('Boxes.FriendsCompass.RoleDesc'))}
-			${th('grank', 'text-center fc-grank', FH.t('Boxes.FriendsCompass.GuildRankShort'), false, FH.t('Boxes.FriendsCompass.GuildRankDesc'))}
-			${th('guild', 'fc-guild', FH.t('Boxes.FriendsCompass.Guild'))}
+			${adv ? th('adv', 'text-right fc-adv', FriendsCompass.Adv.Icon + '%', false, esc(FH.t('Boxes.FriendsCompass.Adv.ColDesc')))
+				: th('role', 'text-center fc-role', '👑', false, FH.t('Boxes.FriendsCompass.RoleDesc'))
+				+ th('grank', 'text-center fc-grank', FH.t('Boxes.FriendsCompass.GuildRankShort'), false, FH.t('Boxes.FriendsCompass.GuildRankDesc'))
+				+ th('guild', 'fc-guild', FH.t('Boxes.FriendsCompass.Guild'))}
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
@@ -838,9 +849,7 @@ let FriendsCompass = {
 				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
 				<td class="fc-name">${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '', p.note)}</td>
 				${FriendsCompass.BuildArcCell(p, arcs)}
-				${gc.role}
-				${gc.rank}
-				${gc.guild}
+				${adv ? FriendsCompass.Adv.Cell(p, adv) : gc.role + gc.rank + gc.guild}
 				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.UnitHtml(FriendsCompass.ShortNumber(p.score))}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}</td>
@@ -850,7 +859,7 @@ let FriendsCompass = {
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${(showDate ? 10 : 9) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 10 : 9) - (adv ? 2 : 0) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 		// never guessed: weak friends whose Arc is not known are only counted
@@ -1208,6 +1217,159 @@ let FriendsCompass = {
 	},
 
 
+	/**
+	 * More filters (funnel next to ◆; wish of the user, 21.12.2026): the lowest x % of the friends by points, growth, BP,
+	 * profit or Arc, several at once (all must fit), on top of category and search. The rank of a value is taken once, when
+	 * it is first needed, and stays until the game is loaded again: else others would move up into the lowest 25 % with
+	 * every removed friend. Only in memory.
+	 */
+	Adv: {
+		Keys: ['score', 'g7', 'g30', 'bp', 'spec', 'profit', 'arc'],
+		Steps: [10, 25, 50],
+		// { key: limit in % }
+		On: {},
+		// { key: { id: { p: share of the friends with less in %, v: value } } }
+		Rank: {},
+		Info: null,
+		// choice of special GBs the rank of ◆ BP belongs to
+		Special: undefined,
+		Icon: '<svg class="fc-funnel" viewBox="0 0 10 10" width="9" height="9"><path d="M0 1h10L6.2 5.4V9L3.8 7.6V5.4z" fill="currentColor"/></svg>',
+
+		// open requests and removed ones have no values
+		Active: () => Object.keys(FriendsCompass.Adv.On).length > 0 && !['removed', 'pending'].includes(FriendsCompass.Filter),
+
+		T: (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Adv.' + key), o),
+
+		/**
+		 * { id: { v, group } } of all friends with a known value, null while its data is not loaded yet (then nothing is kept)
+		 */
+		Values: async (key, friends, arcs, profits) => {
+			let res = {}, P = FriendsCompass.Points,
+				all = get => { for (let p of friends) { let v = get(p); if (typeof v === 'number') res[p.id] = { v: v, group: 0 }; } return res; };
+			if (key === 'score') return all(p => p.score || undefined);
+			if (key === 'arc') return arcs ? all(p => arcs[p.id]?.level) : null;
+			if (key === 'profit') return profits ? all(p => profits[p.id]?.profit || 0) : null;
+			if (key === 'bp' || key === 'spec') {
+				let bp = typeof ProfitTracker !== 'undefined' ? ProfitTracker.BP : null;
+				return bp ? all(p => { let b = bp[p.id]; return !b ? 0 : key === 'bp' ? b.b + b.g : b.pb + b.pg; }) : null;
+			}
+			if (typeof Tracking === 'undefined' || !Tracking.db) return null;
+			await P.Load();
+			// growth only beside friends of the same size, like the rank below a row
+			for (let x of P.Growth(P.KnownAll(), Number(key.slice(1)))) res[x.id] = { v: x.pct, group: x.group };
+			return res;
+		},
+
+		Freeze: async (key, friends, arcs, profits) => {
+			let A = FriendsCompass.Adv, values = await A.Values(key, friends, arcs, profits), rank = {};
+			if (!values || A.Rank[key]) return;
+			for (let id in values) {
+				let x = values[id], group = Object.values(values).filter(y => y.group === x.group);
+				if (group.length >= FriendsCompass.Points.GroupMin) rank[id] = { p: group.filter(y => y.v < x.v).length / group.length * 100, v: x.v };
+			}
+			if (Object.keys(rank).length) A.Rank[key] = rank;
+		},
+
+		/**
+		 * { id: mean share } of the friends that fit all filters, null = none on (or its data still missing)
+		 */
+		Apply: async (friends, arcs, profits) => {
+			let A = FriendsCompass.Adv;
+			A.Info = null;
+			if (!A.Active()) return A.ShowInfo(), null;
+			// another choice of special GBs (◆): its BP are other ones now
+			let special = typeof ProfitTracker !== 'undefined' ? ProfitTracker.DoneRaw?.split('|').at(-1) : '';
+			if (special !== A.Special) { delete A.Rank.spec; A.Special = special; }
+			for (let key of Object.keys(A.On)) if (!A.Rank[key]) await A.Freeze(key, friends, arcs, profits);
+			let keys = Object.keys(A.On).filter(key => A.Rank[key]), res = {}, none = 0;
+			if (keys.length) {
+				for (let p of friends) {
+					let r = keys.map(key => A.Rank[key][p.id]);
+					if (r.some(x => !x)) none++;
+					else if (r.every((x, i) => x.p < A.On[keys[i]])) res[p.id] = r.reduce((n, x) => n + x.p, 0) / r.length;
+				}
+				A.Info = { n: Object.keys(res).length, all: friends.length, none: none };
+			}
+			A.ShowInfo();
+			return keys.length ? res : null;
+		},
+
+		ValueText: (key, v) => key === 'g7' || key === 'g30' ? FriendsCompass.Points.PctText(v) + ' %' : key === 'arc' ? String(v || '–')
+			: v ? FriendsCompass.ShortNumber(v) : '0',
+
+		Share: (v) => Math.max(1, Math.round(v)),
+
+		Cell: (p, adv) => {
+			let A = FriendsCompass.Adv,
+				tip = Object.keys(A.On).filter(key => A.Rank[key]?.[p.id]).map(key => `${A.T(key)}: ${A.Share(A.Rank[key][p.id].p)} % (${A.ValueText(key, A.Rank[key][p.id].v)})`).join('\n');
+			return `<td class="text-right fc-adv" title="${FH.HTML.escapeHtml(tip)}">${A.Share(adv[p.id])}</td>`;
+		},
+
+		// hits in the open menu
+		ShowInfo: () => {
+			let A = FriendsCompass.Adv, i = A.Info;
+			$('#fc-adv .fc-adv-info').text(i ? A.T('Hits', i) + (i.none ? ' · ' + A.T('None', i) : '') : '');
+		},
+
+		Set: (key, limit) => {
+			let A = FriendsCompass.Adv;
+			if (limit) A.On[key] = limit;
+			else delete A.On[key];
+			A.Mark();
+			FriendsCompass.BuildBody();
+		},
+
+		// buttons and fields as chosen; the field in use is left alone
+		Mark: () => {
+			let A = FriendsCompass.Adv;
+			$('#fc-adv .fc-adv-row').each(function () {
+				let limit = A.On[this.dataset.key], own = limit && !A.Steps.includes(limit), $input = $(this).find('input');
+				$(this).toggleClass('on', !!limit);
+				// braces: toggle returns false and that would end each() after the first button
+				$(this).find('button').each((i, el) => { el.classList.toggle('on', Number(el.dataset.limit) === limit); });
+				$input.toggleClass('on', !!own);
+				if ($input[0] !== document.activeElement) $input.val(own ? limit : '');
+			});
+		},
+
+		Toggle: () => {
+			let A = FriendsCompass.Adv, esc = FH.HTML.escapeHtml;
+			if ($('#fc-adv').length) return A.Close();
+			let rect = $('#fc-adv-toggle')[0].getBoundingClientRect(),
+				$menu = $(`<div id="fc-adv"><div class="fc-adv-head"><b>${esc(A.T('Head'))}</b><button data-reset>${esc(A.T('Reset'))}</button></div>`
+					+ A.Keys.map(key => `<div class="fc-adv-row" data-key="${key}" title="${esc(A.T(key + 'Desc'))}"><span>${esc(A.T(key))}</span>`
+						+ A.Steps.map(n => `<button data-limit="${n}">${n}</button>`).join('') + `<input type="number" min="1" max="99" placeholder="%"></div>`).join('')
+					+ `<div class="fc-adv-info"></div><div class="fc-adv-note">${esc(A.T('Note'))}</div></div>`).appendTo('body');
+			$menu.css({ left: Math.max(4, Math.min(rect.left, window.innerWidth - $menu.outerWidth() - 4)), top: Math.max(4, Math.min(rect.bottom + 2, window.innerHeight - $menu.outerHeight() - 4)) });
+			$menu.on('click', '[data-reset]', () => {
+				A.On = {};
+				$menu.find('input').val('').trigger('blur');
+				A.Mark();
+				FriendsCompass.BuildBody();
+			}).on('click', '[data-limit]', function () {
+				// the same one again = off
+				let key = $(this).closest('.fc-adv-row')[0].dataset.key, limit = Number(this.dataset.limit);
+				A.Set(key, A.On[key] === limit ? 0 : limit);
+			}).on('input', 'input', function () {
+				A.Set($(this).closest('.fc-adv-row')[0].dataset.key, Math.min(99, Math.max(0, Math.round(Number(this.value) || 0))));
+			}).on('keydown', e => {
+				e.stopPropagation();
+				if (e.key === 'Escape') A.Close();
+			});
+			// the button itself toggles; a box closed or folded by a hotkey takes the menu along
+			$(document).on('mousedown.fcadv', e => { if (!$(e.target).closest('#fc-adv, #fc-adv-toggle').length) A.Close(); })
+				.on('keydown.fcadv', e => { if (e.key === 'Escape') A.Close(); else setTimeout(() => { if (!$('#FriendsCompass').not('.closed').length) A.Close(); }, 50); });
+			A.Mark();
+			A.ShowInfo();
+		},
+
+		Close: () => {
+			$(document).off('.fcadv');
+			$('#fc-adv').remove();
+		}
+	},
+
+
 	SortKey: (col, invest, profits, arcs) => {
 		let catOrder = { friend: 1, group: 2, snipe: 3, unknown: 4 };
 		let date = FriendsCompass.Filter === 'removed' ? 'removed' : 'firstSeen',
@@ -1372,6 +1534,8 @@ let FriendsCompass = {
 			FH.Storage.setItem('FriendsCompassDots', FriendsCompass.ShowDots() ? '0' : '1');
 			FriendsCompass.BuildBody();
 		});
+
+		$('#fc-adv-toggle').on('click', () => FriendsCompass.Adv.Toggle());
 
 		$('#fc-log-toggle').on('click', function () {
 			FriendsCompass.ShowLog = !FriendsCompass.ShowLog;

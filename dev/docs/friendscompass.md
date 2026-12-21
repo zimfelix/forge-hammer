@@ -14,6 +14,10 @@ Freunde-Kompass (`js/web/friendscompass/`): Freundesliste, Kategorien, offene An
 
 - **Spalte „Arc“** (N, 21.12., statt Activity, die fast überall ● zeigte; `Arcs`, `BuildArcCell`): Stufe der Arche aus `othergbs`, gold ab Stufe 100, „–“ = Liste gesehen, keine Arche, „?“ = Liste nie geöffnet; Datum im Tooltip. Weniger aktive behalten ihr farbiges „!“, die Aktivität steht im Tooltip. Neu gezeichnet nur, wenn sich die Arche ändert (`OpenGBs.Save`).
 - **Filter „Check“** (N, 21.12.; `Points.Weak`, `CheckDays` = 7): Zuwachs im unteren Drittel der Größengruppe **und** keine Goldarche, schwächste zuerst. Mit unbekannter Arche **nie in der Liste**, nur mit Namen darunter.
+- **Weitere Filter** (Trichter zwischen ◉ und ◆; N, 21.12.; `Adv`): schwebendes Menü, je Wert (Punkte, Zuwachs 7/30 T, BP, ◆ BP, Gewinn, Arche) die untersten 10 / 25 / 50 % oder eine eigene Zahl; derselbe Knopf noch einmal = aus. Mehrere gelten zusammen (UND), zusätzlich zu Kategorie und Suche; Sortieren per Spaltenkopf bleibt.
+  - **Ränge fest bis zum Neuladen des Spiels** (N: sonst rücken beim Entfernen andere in die unteren 25 % nach), je Wert beim ersten Gebrauch genommen und erst, wenn seine Daten geladen sind. Nichts davon wird gespeichert.
+  - Zuwachs nur innerhalb der Größengruppe, wie im Vergleich. Gleiche Werte haben denselben Rang (viele mit 0 BP erscheinen alle). Ohne Wert (z. B. Arche unbekannt) nie in der Liste, nur gezählt.
+  - Solange aktiv, stehen statt 👑, Gildenrang und Gilde der Rang in % (Mittel der Filter, einzeln im Tooltip), niedrigste zuerst. Nicht bei „Anfragen“ und „Entfernt“.
 
 ## BP-Spalten
 

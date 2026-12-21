@@ -21,8 +21,9 @@
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 4px 6px;
-	padding: 3px 8px;
+	/* 4px instead of 6px: room for the funnel in one line (21.12.2026) */
+	gap: 4px;
+	padding: 3px 5px;
 	position: sticky;
 	top: 0;
 	z-index: 2;
@@ -468,7 +469,6 @@
 #FriendsCompassBody .fc-bp-switch {
 	display: inline-flex;
 	align-items: center;
-	margin-left: 4px;
 	flex-shrink: 0;
 }
 
@@ -722,3 +722,58 @@
 	padding-left: 2px;
 	padding-right: 2px;
 }
+
+/* more filters (21.12.2026): funnel next to ◆, floating menu, rank instead of the guild while one is on */
+#FriendsCompassBody #fc-adv-toggle {
+	position: relative;
+	flex-shrink: 0;
+	padding: 0 4px;
+	line-height: 18px;
+}
+/* an invisible ◉ gives it exactly the size of the button beside it */
+#FriendsCompassBody #fc-adv-toggle i { visibility: hidden; font-style: normal; }
+#FriendsCompassBody #fc-adv-toggle svg { position: absolute; inset: 0; margin: auto; }
+#FriendsCompassBody .fc-table .fc-adv {
+	width: 1%;
+	padding-left: 2px;
+	padding-right: 4px;
+	color: #e0962f;
+}
+#fc-adv {
+	position: fixed;
+	z-index: 10000;
+	width: 232px;
+	box-sizing: border-box;
+	padding: 5px 6px;
+	background: #2a2522;
+	border: 1px solid var(--border-table-top, #5a4a3a);
+	border-radius: 3px;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+	font-size: 12px;
+	color: #e8d9b5;
+}
+#fc-adv .fc-adv-head,
+#fc-adv .fc-adv-row { display: flex; align-items: center; gap: 3px; height: 20px; }
+#fc-adv .fc-adv-head b,
+#fc-adv .fc-adv-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fc-adv .fc-adv-row.on span { color: #e0962f; font-weight: bold; }
+#fc-adv button,
+#fc-adv input {
+	box-sizing: border-box;
+	height: 17px;
+	margin: 0;
+	padding: 0 4px;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.06);
+	color: inherit;
+	font-size: 11px;
+	line-height: 1;
+	cursor: pointer;
+}
+#fc-adv input { width: 34px; cursor: text; text-align: center; appearance: textfield; }
+#fc-adv input::-webkit-inner-spin-button { display: none; }
+#fc-adv button:hover { background: rgba(255, 255, 255, 0.16); }
+#fc-adv .on:is(button, input) { border-color: #e0962f; background: rgba(224, 150, 47, 0.3); }
+#fc-adv .fc-adv-info { min-height: 15px; margin-top: 3px; }
+#fc-adv .fc-adv-note { font-size: 10px; line-height: 13px; opacity: 0.65; }
