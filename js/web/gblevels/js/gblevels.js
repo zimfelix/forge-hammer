@@ -280,6 +280,21 @@ let GBLevels = {
 	LoadBonuses: async () => {
 		if (GBLevels.Bonuses) return;
 		GBLevels.Bonuses = await fetch(FH.extUrl + 'js/web/gblevels/data/gb-bonuses.json').then(r => r.ok ? r.json() : { gbs: {} }).catch(() => ({ gbs: {} }));
+		GBLevels.UseArcBonus();
+	},
+
+
+	/**
+	 * The Arc table of the great buildings box is outdated: replaced by the local values. Not in the code, for the same
+	 * reason as above (21.12.2026). Without the file the box keeps the upstream table.
+	 */
+	UseArcBonus: () => {
+		let gb = 'X_FutureEra_Landmark1',
+			values = GBLevels.Bonuses.gbs?.[gb]?.bonuses?.find(b => b.label === 'Mäzen-Bonus')?.values,
+			data = GreatBuildings.GreatBuildingsData.find(o => o.ID === gb);
+		if (!values?.length || !data) return;
+		data.Rewards = values.map(v => v / 100);
+		if ($('#greatbuildingsBody').length) GreatBuildings.CalcBody();
 	},
 
 
