@@ -88,6 +88,8 @@ let InvestChart = {
 	// user) 2 days in steps of 1 h, the steps of MaxSteps would give 2 h there; any stored netDays above 0 means this window
 	NetDays: 2,
 	NetStep: [1, 'hour'],
+	// how many steps wide the state of now is drawn there: one to rise or fall, one to stay
+	NetNow: 2,
 	Observer: null,
 	// view of the button: { chart, points, active }, pinned = stays open until the next click
 	Open: null,
@@ -756,7 +758,8 @@ let InvestChart = {
 
 		let { mode, counted } = InvestChart.Data, n = $(panel).index('#invest-chart .is-panel'), chart = InvestChart.Charts[n], series = chart.investSeries,
 			axis = chart.investAxis, index = InvestChart.At(axis.xs),
-			x = axis.xs[index],
+			// where it is drawn (net bank: now is wider than its time)
+			x = (axis.places ?? axis.xs)[index],
 			time = InvestChart.TimeText(index, axis),
 			lines = series.map(v => `<i style="background:${v.color}"></i>${FH.HTML.escapeHtml(v.name)}: ` + (v.hint?.[index] ? '<b>?</b>' : mode === 'sum' && !v.rate ? `<b>${InvestChart.Text(v.levels[index], v.key)}</b>${v.share?.[index] != null ? ` (${Math.round(v.share[index])} %)` : ''}`
 				: `<b>${InvestChart.Text(v.values[index] ?? (v.rate ? 0 : null), v.key, true)}</b> → ${InvestChart.Text(v.levels[index], v.key)}`));
@@ -1011,6 +1014,19 @@ let InvestChart = {
 	},
 
 
+	/**
+	 * Net bank: where the points are drawn. One hour is only 2-3 px wide and now is at most one hour after the last step, so a
+	 * jump of now was thinner than a pixel right after the full hour. Now gets a whole step to rise or fall and stays for
+	 * the rest of NetNow (wish of the user, 21.12.2026). Only the drawing: xs, tooltip and values keep the real time.
+	 * One place more than xs, the last one repeats the value of now; null with too few points.
+	 */
+	Places: (xs) => {
+		if (xs.length < 3) return null;
+		let last = xs.at(-2), step = last - xs.at(-3);
+		return xs.slice(0, -1).concat([last + step, last + InvestChart.NetNow * step]);
+	},
+
+
 	TimeText: (index, axis = InvestChart.Data.axis) => {
 		let { mode } = InvestChart.Data, x = axis.xs[index];
 		// the points are the ends of the steps: midnight belongs to the day before
@@ -1227,7 +1243,7 @@ let InvestChart = {
 				netAxis = net.axis;
 			}
 			InvestChart.Stack(panels[0], netAxis.xs, s.chart.net);
-			netAxis = Object.assign({}, netAxis, { net: days });
+			netAxis = Object.assign({}, netAxis, { net: days, places: InvestChart.Places(netAxis.xs) });
 		}
 		panels.forEach((p, i) => {
 			let axis = i === 0 && netAxis ? netAxis : data.axis,
@@ -1311,7 +1327,7 @@ let InvestChart = {
 
 
 	// labels = with the labels of the Arc marks
-	Config: ({ xs, days, net }, series, c, boosts, labels) => {
+	Config: ({ xs, days, net, places }, series, c, boosts, labels) => {
 		let sum = c.mode === 'sum',
 			// never more than MaxSteps, so the bars of a total do not get thinner and thinner
 			rate = sum && series[0].rate,
@@ -1326,7 +1342,7 @@ let InvestChart = {
 			pct = series.find(x => x.kind === 'pct'), strip = !!pct && series.length > 1;
 		if (pct) pct.axis = strip ? 'pct' : 'y';
 		let datasets = series.map((x, n) => {
-				let data = xs.map((t, i) => ({ x: t, y: (x.drawn ?? x.values)[i] })), axis = x.axis ?? 'y';
+				let data = (places ?? xs).map((t, i) => ({ x: t, y: (x.drawn ?? x.values)[Math.min(i, xs.length - 1)] })), axis = x.axis ?? 'y';
 				if (bars) return { type: 'bar', data: data, yAxisID: axis, grouped: !strip, backgroundColor: ctx => x.color + (InvestChart.Active === null || ctx.dataIndex === InvestChart.At(xs) ? 'ff' : 'b0'), borderRadius: 2, barThickness: rate ? 'flex' : undefined, maxBarThickness: 16, categoryPercentage: 0.8, barPercentage: 0.9 };
 				if (stack) return {
 					// 100 %: straight between the points, curves of neighbouring layers could cross (20.12.2026)
@@ -1383,7 +1399,7 @@ let InvestChart = {
 				plugins: { legend: { display: false }, tooltip: { enabled: false } },
 				scales: {
 					x: {
-						type: 'time', min: start, max: xs[xs.length - 1], offset: bars,
+						type: 'time', min: start, max: (places ?? xs).at(-1), offset: bars,
 						afterBuildTicks: axis => InvestChart.TimeTicks(axis, net !== undefined),
 						// 1–4 days: the days with weekday at midnight (net bank, 20.12.2026: the hours alone were unclear)
 						ticks: { color: ink, font: { size: 9 }, padding: 2, maxRotation: 0, autoSkip: false, callback: v => moment(v).format(xs.at(-1) - start > 300 * InvestStats.Day ? 'MM.YY'
@@ -1393,7 +1409,7 @@ let InvestChart = {
 					...scales
 				}
 			},
-			plugins: [InvestChart.Crosshair(xs, bars ? [] : series)].concat(strip ? [InvestChart.StripBack()] : [], share ? [InvestChart.Frame()] : [], net !== undefined ? [InvestChart.NetLabel(net, series, share)] : [], c.arc && labels ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
+			plugins: [InvestChart.Crosshair(xs, bars ? [] : series, places)].concat(strip ? [InvestChart.StripBack()] : [], share ? [InvestChart.Frame()] : [], net !== undefined ? [InvestChart.NetLabel(net, series, share)] : [], c.arc && labels ? [InvestChart.ArcMarks(xs, boosts, c.mode, labels)] : [])
 		};
 	},
 
@@ -1442,12 +1458,12 @@ let InvestChart = {
 	/**
 	 * Line at the time under the mouse, with a dot on every curve that has a value there.
 	 */
-	Crosshair: (xs, series) => ({
+	Crosshair: (xs, series, places) => ({
 		id: 'investCrosshair',
 		afterDatasetsDraw: (chart) => {
 			let i = InvestChart.At(xs);
 			if (i === null) return;
-			let x = chart.scales.x.getPixelForValue(xs[i]), ctx = chart.ctx;
+			let x = chart.scales.x.getPixelForValue((places ?? xs)[i]), ctx = chart.ctx;
 			InvestChart.VLine(chart, x, 'rgba(255,255,255,0.4)', []);
 			for (let v of series) {
 				let y = (v.drawn ?? v.values)[i];
@@ -1535,10 +1551,10 @@ let InvestChart = {
 				if (metrics.length) InvestChart.Set({ metrics: Object.keys(InvestChart.Metrics).filter(x => metrics.includes(x)) });
 			})
 			.on('mousemove', '.is-panel', function (e) {
-				let chart = InvestChart.Charts[$(this).index('#invest-chart .is-panel')], xs = chart?.investAxis?.xs;
+				let chart = InvestChart.Charts[$(this).index('#invest-chart .is-panel')], xs = chart?.investAxis?.xs, places = chart?.investAxis?.places ?? xs;
 				if (!chart || !xs) return;
 				let time = chart.scales.x.getValueForPixel(e.clientX - chart.canvas.getBoundingClientRect().left),
-					near = xs.reduce((best, x, i) => Math.abs(x - time) < Math.abs(xs[best] - time) ? i : best, 0);
+					near = xs.reduce((best, x, i) => Math.abs(places[i] - time) < Math.abs(places[best] - time) ? i : best, 0);
 				// the time of the nearest point of this panel, the other panels show their point nearest to it
 				InvestChart.Hover(xs[near], this);
 			})
