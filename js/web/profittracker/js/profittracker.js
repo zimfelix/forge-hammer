@@ -514,7 +514,9 @@ let ProfitTracker = {
 		if (!s) return cols.map(c => `<td class="${c.cls}"></td>`).join('');
 		// "≥" per column: only where a booking of that kind has no exact number (21.12.2026)
 		let ge = v => s['m' + v] ? '≥' : '',
-			n = v => s[v] ? ge(v) + FriendsCompass.ShortNumber(s[v]) : (ge(v) ? '≥0' : ''),
+			// the cell without "≥" (wish of the user, 21.12.2026: the compass only ranks friends, the lower bound is near enough);
+			// the tooltip keeps "≥" and the number of bookings without an exact number, nothing of it is stored
+			n = v => s[v] ? FriendsCompass.ShortNumber(s[v]) : '',
 			f = v => ge(v) + FH.HTML.Format(s[v]),
 			tip = FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Tip'), { b: f('b'), g: f('g'), pb: f('pb'), pg: f('pg') })
 				+ (s.re ? '\n' + FH.helper.str.Replacer(FH.t('Boxes.ProfitTracker.BP.Rebuilt'), { n: s.re }) : '')
