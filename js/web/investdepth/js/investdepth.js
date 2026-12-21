@@ -315,8 +315,6 @@ let InvestDepth = {
 		InvestBP.Menu = null;
 		InvestGoods.Detail = null;
 		InvestGoods.Big = false;
-		for (let [key, defaults] of [[InvestBP.Key, InvestBP.Defaults], [InvestGoods.Key, InvestGoods.Defaults]])
-			if (InvestDepth.Load(key, defaults).days) InvestDepth.Save(key, defaults, { days: 0 });
 	},
 
 
@@ -613,8 +611,7 @@ let InvestBP = {
 				InvestBP.Menu = null;
 				InvestBP.Set({ target: target });
 			};
-		$tab.on('click', '[data-bp-days]', function () { InvestBP.Set({ days: Number(this.dataset.bpDays) }); })
-			.on('click', '[data-bp-menu]', function (e) {
+		$tab.on('click', '[data-bp-menu]', function (e) {
 				e.stopPropagation();
 				let i = Number(this.dataset.bpMenu);
 				InvestBP.Menu = InvestBP.Menu === i ? null : i;

@@ -39,7 +39,7 @@ investment (Upstream + Anpassungen: Box, Tabelle, Speichern)
   ├─ gblevels     Tab „Meine LGs“
   ├─ investstats → investchart   Tab „Stats“
   ├─ investdepth  Tabs „BP“ und „Güter“
-  └─ gbhistory    Log 📜 der fertigen LGs (und Zeilen im LG-Rechner, ausgeschaltet)
+  └─ gbhistory    Log 📜 der fertigen LGs
        ↑ Daten: profittracker (Verbuchtes, BP), tracking (Verlauf), fpspent (Ausgegeben)
 opengbs: speichert fremde LG-Listen, Leiste offener LGs im LG-Rechner
 ```

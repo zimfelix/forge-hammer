@@ -4,7 +4,7 @@ Tabs „BP“ und „Güter“ der Investitionen-Box (`js/web/investdepth/`), er
 
 ## Gemeinsam
 
-- Gestaltung mit dem Nutzer im Browser-Entwurf abgestimmt (`dev/mockups/bp-goods2.html`, „bunt“; lokal, nicht im Repo). Links Spalten flach im Stil von „Stats“ (Name, Wert, farbiger Strich, Kurve, keine Kästen), Mitte schmale Kennzahlen, rechts eine abgesetzte Spalte (eigener Hintergrund, goldener Rand) mit zwei Kurven. **Kein Zeitraum**, es zählt immer „alle“ (N, 20.12.; `days`/`layout` bleiben im Speicher, ignoriert).
+- Gestaltung mit dem Nutzer im Browser-Entwurf abgestimmt (`dev/mockups/bp-goods2.html`, „bunt“; lokal, nicht im Repo). Links Spalten flach im Stil von „Stats“ (Name, Wert, farbiger Strich, Kurve, keine Kästen), Mitte schmale Kennzahlen, rechts eine abgesetzte Spalte (eigener Hintergrund, goldener Rand) mit zwei Kurven. **Kein Zeitraum**, es zählt immer „alle“ (N, 20.12.; `days`/`layout` bleiben im Speicher, ignoriert; Code dafür am 21.12. entfernt).
 - **Zeichnen** beim Öffnen des Tabs über das Tabslet-Event `_before` (nicht `click`: Tabslet beendet den Klick mit `return false`). Fehler als Zeile ⚠ im Tab. Offen jede Minute neu, nicht solange die Maus darauf ist oder ein Ziel bearbeitet wird. `Fit` nur bei offenem Tab. Rathaus verlassen, Tab wechseln oder Box neu öffnen ruft `Reset`.
 - **Kurven:** eigenes SVG (`InvestDepth.Plot`), gerade Linien zwischen echten Werten, Sprünge bleiben Sprünge, Achse vom kleinsten zum größten Wert (`InvestChart.Room`); geglättet (`data-smooth`) mit dezenter X- und Y-Achse (`data-axes`). Maus auf jeder Kurve (`InvestDepth.Hover`): senkrechte Linie, Punkt, Datum, Wert; rekonstruierte Werte mit „≈“.
 

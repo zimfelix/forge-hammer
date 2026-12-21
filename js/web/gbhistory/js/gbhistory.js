@@ -2,19 +2,13 @@
  * Copyright (C) 2026 Forge Hammer
  * Licensed under AGPL - See LICENSE.md for full license details.
  *
- * Fork module: in the GB calculator, below "Remaining FPs to level", where the own finished investments at this player
- * (all of their GBs) ended: places 1-7, how often safe / unsafe at the last look, and the net of each. Only bookings of the
- * profit tracker (tracking DB + the latest ones), nothing new is recorded or requested. A final place is never guessed:
- * unknown ones count under "?". Not for upstream (helps sniping).
+ * Fork module: log 📜 of the own finished investments in the investments box, how each ended (final place, safe / unsafe
+ * at the last look). Only bookings of the profit tracker (tracking DB + the latest ones), nothing new is recorded or
+ * requested. A final place is never guessed: unknown ones show "?". Not for upstream (helps sniping). The lines in the
+ * GB calculator were removed on 21.12.2026 (wish of the user).
  */
 
-FH.HTML.AddCssFile('gbhistory');
-
 let GBHistory = {
-
-	// player id => { sig, html }
-	Cache: {},
-
 
 	/**
 	 * Final place of a booking, 0 = unknown. Since 20.12.2026 stored when booked (rf); older ones: the event of the
@@ -33,17 +27,6 @@ let GBHistory = {
 	},
 
 
-	Load: async (playerId) => {
-		let d = ProfitTracker.Peek() || { done: [] }, rows = {};
-		if (typeof Tracking !== 'undefined' && Tracking.db) {
-			for (let o of await Tracking.db.bookings.where('player').equals(playerId).toArray()) rows[o.key || o.k] = o;
-		}
-		// the latest ones may not be in the database yet
-		for (let o of d.done) if (o.p === playerId) rows[o.k] = o;
-		return { list: Object.values(rows), d: d };
-	},
-
-
 	/**
 	 * How an investment ended: safe (safe at the last look), held (unsafe, final place not worse than the last seen one),
 	 * passed (unsafe, overtaken but still a reward), out (no reward), unknown (no last place or no safe flag, e.g.
@@ -57,74 +40,8 @@ let GBHistory = {
 			else if (place && last) kind = place <= last ? 'held' : 'passed';
 		}
 		return { kind, place, last };
-	},
-
-
-	Sum: (list, d) => {
-		let s = { n: list.length, net: 0, safe: { n: 0, net: 0 }, unsafe: { n: 0, net: 0, held: 0, passed: 0, out: 0, unknown: 0 } };
-		for (let o of list) {
-			let value = (o.rw || 0) - (o.fp || 0), k = GBHistory.Outcome(o, d).kind;
-			s.net += value;
-			if (k === 'safe') { s.safe.n++; s.safe.net += value; }
-			else if (o.safe === false) { s.unsafe.n++; s.unsafe.net += value; s.unsafe[k]++; }
-		}
-		return s;
-	},
-
-
-	// three lines: safe (green), unsafe with how they ended (yellow), net (blue) (wish of the user, 20.12.2026)
-	Html: (s, name) => {
-		let t = key => FH.t('Boxes.GBHistory.' + key), esc = FH.HTML.escapeHtml,
-			signed0 = n => !Math.round(n) ? '0' : (Math.round(n) > 0 ? '+' : '') + FH.HTML.Format(Math.round(n)),
-			u = s.unsafe,
-			part = (key, n) => n ? `<span title="${esc(t(key + 'Desc'))}">${t(key)} ${n}</span>` : '';
-		return `<div class="gbh">
-			<div class="gbh-title">${FH.helper.str.Replacer(t('Title'), { name: esc(name || ''), n: s.n })}</div>
-			<div class="gbh-line gbh-safe" title="${esc(t('SafeDesc'))}"><span>${t('Safe')} ${s.safe.n}×</span><b>${signed0(s.safe.net)}</b></div>
-			<div class="gbh-line gbh-unsafe" title="${esc(t('UnsafeDesc'))}"><span>${t('Unsafe')} ${u.n}×${u.n ? ':' : ''} ${[part('Held', u.held), part('Passed', u.passed), part('Out', u.out), part('Unknown', u.unknown)].filter(Boolean).join(' · ')}</span><b>${signed0(u.net)}</b></div>
-			<div class="gbh-line gbh-net" title="${esc(t('NetAll'))}"><span>${t('Net')} · Σ ${s.n}</span><b>${signed0(s.net)}</b></div>
-		</div>`;
-	},
-
-
-	/**
-	 * After every drawing of the calculator: from the cache at once, otherwise when the bookings are read.
-	 */
-	// the three lines in the calculator are off for now (wish of the user, 20.12.2026: "can go for now"), the log 📜 stays
-	Lines: false,
-	Show: () => {
-		if (!GBHistory.Lines) return;
-		let gb = FH.Main.CurrentGB, playerId = gb?.Entity?.player_id;
-		if (!gb || gb.isPreviousLevel || !playerId || playerId === FH.Player.ID || typeof ProfitTracker === 'undefined') return;
-		let d = ProfitTracker.Peek(), sig = (d?.done?.length || 0) + '|' + (d?.done?.at(-1)?.k || ''),
-			name = FH.Players.Dict[playerId]?.PlayerName || Calculator.PlayerName,
-			put = html => {
-				if (FH.Main.CurrentGB?.Entity?.player_id !== playerId) return;
-				let $line = $('#OwnPartBoxBody #up-to-level-up').closest('div');
-				$('#OwnPartBoxBody .gbh').remove();
-				if ($line.length) $line.after(html);
-			},
-			cached = GBHistory.Cache[playerId];
-		if (cached && cached.sig === sig) return put(cached.html);
-		GBHistory.Load(playerId).then(({ list, d }) => {
-			if (!list.length) return;
-			let html = GBHistory.Html(GBHistory.Sum(list, d), name);
-			GBHistory.Cache[playerId] = { sig, html };
-			put(html);
-		}).catch(e => console.warn('[GBHistory]', e));
 	}
 };
-
-
-{
-	// ShowBody draws the whole body (also on a new bonus or settings), Show only calls it
-	let show = Calculator.ShowBody;
-	Calculator.ShowBody = (...args) => {
-		let res = show(...args);
-		try { GBHistory.Show(); } catch (e) { console.warn('[GBHistory]', e); }
-		return res;
-	};
-}
 
 
 /**

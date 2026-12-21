@@ -73,7 +73,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/questguide/` | Fork: Wegweiser und Diamanten in der Box „Wiederkehrende Quests“, Speicher `QuestGuide` → `dev/docs/questguide.md` |
 | `js/web/questguide/data/`, `dev/quest-data.py` | Fork: Quest-Sammlung aus dem Fandom-Wiki (CC BY-SA 3.0, **Quelle nennen**), Skript von Hand starten. Unbekanntes **nie als „kann weg“** zeigen → `dev/docs/questguide.md` |
 | `js/web/profittracker/` | Fork: Rendite, Gewinn und BP je Spieler. Endplatz **nie schätzen**, Verbuchtes ändert sich nie, gespeichert wird nur exaktes `bp`. Nicht für Upstream → `dev/docs/profittracker.md` |
-| `js/web/gbhistory/` | Fork: Log 📜 der fertigen LGs (3 Tage) und Σ im LG-Rechner; Ausgang-Zeilen ausgeschaltet (`GBHistory.Lines`). Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
+| `js/web/gbhistory/` | Fork: Log 📜 der fertigen LGs (3 Tage) und Σ im LG-Rechner. Endplatz **nie schätzen**. Nie Upstream → `dev/docs/profittracker.md` |
 | `js/web/investstats/` | Fork: Tab „Auswertung“ der Investitionen-Box, nur Grafen, Filter 1–10 / > 10 / alle → `dev/docs/investstats.md` |
 | `js/web/investdepth/` | Fork: Tabs „BP“ und „Güter“ der Investitionen-Box: LGs je Spalte wählbar, Ziele in Stufen, Güter-Ziele aus Forschung und BP-Tausch. Muss in 807 × 281 px passen → `dev/docs/investdepth.md` |
 | `js/web/investchart/` | Fork: Grafen im Tab „Auswertung“ (Chart.js), fünf verschiedene Formen, nie eine gemeinsame Achse. Daten **vor 18.12.2026, 22 Uhr sind rekonstruiert**, aber bewusst wie echte gezeichnet. Muss in 807 × 281 px passen → `dev/docs/investstats.md` |
