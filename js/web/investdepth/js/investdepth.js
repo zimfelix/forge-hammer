@@ -390,7 +390,8 @@ let InvestBP = {
 			count = 3, shown = order.slice(0, count), bar = '';
 		if (!shown.length) return `<div class="idw"><p class="id-empty">${t('NoBlueprints')}</p></div>`;
 
-		InvestBP.Pasts = Object.fromEntries(Object.keys(snaps).map(gb => [gb, InvestBP.Past(gb)]));
+		let tracker = ProfitTracker.Peek() || ProfitTracker.Empty(), table = ProfitTracker.BPTable(InvestDepth.Raw.concat(Object.values(tracker.open)));
+		InvestBP.Pasts = Object.fromEntries(Object.keys(snaps).map(gb => [gb, InvestBP.Past(gb, tracker, table)]));
 		let cells = shown.map((gb, i) => InvestBP.Cell(gb, i, s)).join(''),
 			all = Object.values(snaps),
 			gross = key => all.reduce((n, l) => n + InvestBP.Gross(l, key), 0),
@@ -446,33 +447,46 @@ let InvestBP = {
 
 
 	/**
-	 * A GB worked back from its first stock seen to Start (wish of the user, 20.12.2026): the blueprints of the investments
-	 * into this GB at their real time (gold for gold levels, g), the rest (quests, gifts, fights, use) evenly, at the rate
-	 * seen since the first stock: received at least minus the investments, per day. Rows { time, c, g, est }; computed anew
-	 * with every drawing, a real stock always wins. Bookings without a number count InvestChart.BpEach each.
+	 * A GB worked back from its first stock seen to Start (wish of the user, 21.12.2026: at the start there are 0 of
+	 * everything; before, the blueprints spent until the first stock were kept, so the Arc started at 36). The totals (stock +
+	 * spent) go from 0 to the exact total of the first stock:
+	 *  - blueprints of the investments into this GB at their real time (gold for gold levels, g), each coming in over Ramp
+	 *    around it, so the curve is calm and not a stair; scaled down if they would be more than the total;
+	 *  - the rest (quests, gifts, fights: time not known) grows exponentially (Growth), like everything else in these days;
+	 *  - never less than the levels reached by then have cost (GBLevels.Progress).
+	 * Rows { time, tc, tg, est }, never falling; computed anew with every drawing, a real stock always wins.
 	 */
 	Start: new Date(2026, 11, 16).getTime(),
+	Growth: 3,
+	Ramp: 12 * 3600000,
 	Pasts: {},
-	Past: (gb) => {
-		let list = InvestDepth.Snaps[gb], first = list?.[0], day = InvestStats.Day;
+	// blueprints of a booking: the exact number, else rebuilt from its final place (0 beyond the paid ones), else BpEach
+	BookedBP: (o, d, table) => {
+		if (typeof o.bp === 'number') return o.bp;
+		return ProfitTracker.BPRebuild(o, d, table) ?? InvestChart.BpEach * (o.c || 1);
+	},
+	Past: (gb, d, table) => {
+		let first = InvestDepth.Snaps[gb]?.[0], start = InvestBP.Start;
 		// only with a known time before the recording (Tracking.Before): a new installation starts with its first stock
-		if (!first || first.time <= InvestBP.Start || typeof Tracking === 'undefined' || !Tracking.Before) return [];
-		let t1 = first.time, mine = InvestDepth.Raw.filter(o => o.e === gb && o.date),
-			bp = o => typeof o.bp === 'number' ? o.bp : (typeof InvestChart !== 'undefined' ? InvestChart.BpEach : 3) * (o.c || 1),
-			booked = (k, from, to) => mine.filter(o => (o.g ? 'g' : 'c') === k && o.date > from && o.date <= to).reduce((n, o) => n + bp(o), 0),
-			days = (Date.now() - t1) / day,
-			rest = { c: 0, g: 0 };
-		// careful (wish of the user, 20.12.2026): the rate of the rest only from a full day of real stocks on; before, a few
-		// hours of rewards counted as a whole day and pulled the past down to 0 (Arc: +28 in some hours). Until then only the
-		// investments move the past
-		if (days >= 1) for (let k of ['c', 'g']) rest[k] = Math.max(0, (InvestBP.Gross(list, k) - first[k] - booked(k, t1, Date.now())) / days);
-		let times = new Set([InvestBP.Start, t1 - 1]);
-		for (let t = InvestBP.Start + day; t < t1; t += day) times.add(t);
-		for (let o of mine) if (o.date > InvestBP.Start && o.date < t1) times.add(o.date);
-		return [...times].sort((a, b) => a - b).map(time => {
-			let v = k => Math.max(0, Math.round(first[k] - booked(k, time, t1) - rest[k] * (t1 - time) / day));
-			return { time: time, c: v('c'), g: v('g'), tc: v('c') + (first.sc || 0), tg: v('g') + (first.sg || 0), est: 1 };
-		});
+		if (!first || first.time <= start || typeof Tracking === 'undefined' || !Tracking.Before) return [];
+		let t1 = first.time,
+			mine = InvestDepth.Raw.filter(o => o.e === gb && o.date && o.date < t1)
+				.map(o => ({ from: Math.max(start, o.date - InvestBP.Ramp / 2), to: Math.max(start + 1, Math.min(t1 - 1, o.date + InvestBP.Ramp / 2)), k: o.g ? 'g' : 'c', n: InvestBP.BookedBP(o, d, table) })),
+			levels = typeof GBLevels !== 'undefined' ? (GBLevels.Progress[gb] || []).filter(p => p.time < t1).map(p => ({ time: p.time, spent: InvestBP.Spent(gb, Math.max(p.level, 1)) })) : [],
+			part = Object.fromEntries(['c', 'g'].map(k => {
+				let total = first['t' + k] || 0, sum = mine.reduce((n, o) => n + (o.k === k ? o.n : 0), 0), scale = sum > total ? total / sum : 1;
+				return [k, { total: total, scale: scale, rest: total - sum * scale }];
+			})),
+			value = (k, time) => {
+				let { total, scale, rest } = part[k],
+					grown = (Math.exp(InvestBP.Growth * (time - start) / (t1 - start)) - 1) / (Math.exp(InvestBP.Growth) - 1),
+					booked = mine.reduce((n, o) => n + (o.k === k && time > o.from ? o.n * Math.min(1, (time - o.from) / Math.max(1, o.to - o.from)) : 0), 0),
+					least = levels.reduce((n, l) => l.time <= time ? Math.max(n, l.spent[k]) : n, 0);
+				return Math.min(total, Math.max(least, Math.round(rest * grown + booked * scale)));
+			},
+			times = new Set([start, t1 - 1].concat(levels.map(l => l.time)));
+		for (let t = start; t < t1; t += 2 * 3600000) times.add(t);
+		return [...times].sort((x, y) => x - y).map(time => ({ time: time, tc: value('c', time), tg: value('g', time), est: 1 }));
 	},
 
 
