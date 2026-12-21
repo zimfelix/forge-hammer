@@ -1182,7 +1182,7 @@ let FriendsCompass = {
 
 
 	/**
-	 * Short points with the unit marked: thousands are grey as a whole, only the letter of the millions is gold, billions white
+	 * Short points with the unit marked: thousands are grey as a whole, millions and billions bright with a white letter
 	 * (wish of the user, 21.12.2026: K and M looked the same at a glance). text = result of ShortNumber, also with a sign.
 	 */
 	UnitHtml: (text) => {

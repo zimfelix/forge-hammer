@@ -681,11 +681,11 @@
 	font-style: italic;
 }
 
-/* points: K grey, the letter M gold, B white, so the size shows at a glance (21.12.2026); pale is only K, estimates are italic */
+/* points: K grey, M and B bright with a white letter, so the size shows at a glance (21.12.2026); pale is only K, estimates are italic */
 #FriendsCompassBody .fc-score small:has([class^="fc-unit-"]),
 #FriendsCompassBody .fc-date small:has([class^="fc-unit-"]) { opacity: 1; }
 #FriendsCompassBody .fc-unit-k { opacity: 0.45; }
-#FriendsCompassBody .fc-unit-m b { color: #ffc94d; }
+#FriendsCompassBody .fc-unit-m b,
 #FriendsCompassBody .fc-unit-b b { color: #fff; }
 #FriendsCompassBody [class^="fc-unit-"] b { margin-left: 1px; }
 
