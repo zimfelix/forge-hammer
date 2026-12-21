@@ -240,6 +240,8 @@ let ProfitTracker = {
 		let need = ProfitTracker.NeedPlaces, from = places.length - ProfitTracker.DoneLimit;
 		d.places = Object.fromEntries(need ? places.filter(([k], i) => i >= from || need.has(k)) : places);
 		ProfitTracker.Settle(d);
+		// the finished GBs were drawn before the final place was known here (module order)
+		if ($('#invest-news').is(':visible') && ProfitTracker.Finished(d).length) Investment.ShowNews();
 	},
 
 
@@ -248,6 +250,44 @@ let ProfitTracker = {
 
 
 	EventKey: (playerId, name, level) => `${playerId}|${name}|${level}`,
+
+
+	/**
+	 * Result of a finished one (reward, blueprints, final place, time) written into it; false = not certain yet.
+	 */
+	Resolve: (d, o) => {
+		let event = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)],
+			place = event?.r || event, // a plain number in the first version
+			boost = ProfitTracker.BoostAt(d, event?.t || Date.now(), o.g);
+		if (!o.sure) {
+			if (!place || !GreatBuildings.Levels[o.e]?.FPCosts[o.l]) return false;
+			o.b = GreatBuildings.GetLevelRewards(o.e, o.l)[place - 1] || 0;
+		}
+		else if (!event?.t && o.t && ProfitTracker.BoostAt(d, o.t, o.g) !== boost) return false;
+
+		if (o.b !== undefined) {
+			o.a = boost;
+			o.rw = FH.Main.round(o.b * (1 + boost / 100));
+		}
+		// blueprints only where the place is known to be the one they were read for
+		if (typeof o.bb === 'number' && (o.sure || (place && place === o.r))) o.bp = FH.Main.round(o.bb * (1 + boost / 100));
+		// a final place without any reward gives no blueprints for sure (20.12.2026: overtaken to place 6 stayed "–")
+		else if (place && place > ProfitTracker.Paid(o)) o.bp = 0;
+		// final place, for the places table in the calculator (gbhistory, 20.12.2026); unknown stays unknown
+		if (place) o.rf = place;
+		else if (o.sure && o.r) o.rf = o.r;
+		o.d = event?.t || Date.now();
+		return true;
+	},
+
+
+	/**
+	 * Finished ones the list of the town hall has not dropped yet: the event already told the final place, booked is only
+	 * with the next full list. Copies with their result for the log and the finished GBs (21.12.2026: they showed "?" and
+	 * were missing in the log). Never stored: the charts count them as running until that list (InvestChart.Rebuild).
+	 */
+	Finished: (d) => Object.entries(d?.open || {}).filter(([k, o]) => d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)])
+		.map(([k, o]) => Object.assign({ k: k }, o)).filter(o => ProfitTracker.Resolve(d, o)),
 
 
 	/**
@@ -269,27 +309,7 @@ let ProfitTracker = {
 		for (let o of d.done) if (o.bp == null && o.rf && o.rf > ProfitTracker.Paid(o)) o.bp = 0;
 
 		d.wait = (d.wait || []).filter(o => {
-			let event = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)],
-				place = event?.r || event, // a plain number in the first version
-				boost = ProfitTracker.BoostAt(d, event?.t || Date.now(), o.g);
-			if (!o.sure) {
-				if (!place || !GreatBuildings.Levels[o.e]?.FPCosts[o.l]) return true;
-				o.b = GreatBuildings.GetLevelRewards(o.e, o.l)[place - 1] || 0;
-			}
-			else if (!event?.t && o.t && ProfitTracker.BoostAt(d, o.t, o.g) !== boost) return true;
-
-			if (o.b !== undefined) {
-				o.a = boost;
-				o.rw = FH.Main.round(o.b * (1 + boost / 100));
-			}
-			// blueprints only where the place is known to be the one they were read for
-			if (typeof o.bb === 'number' && (o.sure || (place && place === o.r))) o.bp = FH.Main.round(o.bb * (1 + boost / 100));
-			// a final place without any reward gives no blueprints for sure (20.12.2026: overtaken to place 6 stayed "–")
-			else if (place && place > ProfitTracker.Paid(o)) o.bp = 0;
-			// final place, for the places table in the calculator (gbhistory, 20.12.2026); unknown stays unknown
-			if (place) o.rf = place;
-			else if (o.sure && o.r) o.rf = o.r;
-			o.d = event?.t || Date.now();
+			if (!ProfitTracker.Resolve(d, o)) return true;
 			ProfitTracker.Add(d, o, 1);
 			d.done.push(o);
 			return false;

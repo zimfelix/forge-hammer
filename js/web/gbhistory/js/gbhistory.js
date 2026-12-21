@@ -78,7 +78,8 @@ Object.assign(GBHistory, {
 		if (typeof Tracking !== 'undefined' && Tracking.db) {
 			for (let o of await Tracking.db.bookings.where('date').above(from).toArray()) rows[o.key || o.k] = o;
 		}
-		for (let o of d.done) if ((o.d || 0) > from) rows[o.k] = o;
+		// finished by the event, not booked yet; a booking of the same one replaces it
+		for (let o of ProfitTracker.Finished(d).concat(d.done)) if ((o.d || 0) > from) rows[o.k] = o;
 		let wait = (d.wait || []).filter(o => (o.t || 0) > from).map(o => Object.assign({ wait: true }, o));
 		return { d, list: Object.values(rows).concat(wait).sort((a, b) => (b.d || b.t || 0) - (a.d || a.t || 0)) };
 	},

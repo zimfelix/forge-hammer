@@ -340,7 +340,8 @@ Object.assign(Investment, {
 		let top = $('.invest-news-list').scrollTop() || 0;
 		$('#invest-news').remove();
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
-			booked = Object.fromEntries((typeof ProfitTracker !== 'undefined' && ProfitTracker.Peek()?.done || []).map(o => [o.k, o])),
+			tracked = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Peek() : null,
+			booked = Object.fromEntries((tracked ? ProfitTracker.Finished(tracked).concat(tracked.done || []) : []).map(o => [o.k, o])),
 			positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}') || {},
 			look = Investment.PeekLook(),
 			byPlace = FH.Storage.getItem('InvestmentNewsSort') !== 'time',
