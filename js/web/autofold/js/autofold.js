@@ -29,6 +29,8 @@ let AutoFold = {
 	// open windows, the last one is on top: 'town', 'player', 'gb'
 	Stack: [],
 	LastGB: 0,
+	// owner of the great building opened last: only his list can be a refresh behind it
+	GBPlayer: null,
 	TownOpen: false,
 	// the lists follow a great building within this time (ms)
 	Refresh: 800,
@@ -75,6 +77,12 @@ let AutoFold = {
 	Enter: (id) => {
 		let box = AutoFold.Boxes[id];
 		if (!AutoFold.IsOn(id)) return;
+		// hidden by "close all" (hotkeys) counts as closed, it comes back like a closed one
+		let $hidden = $('#' + id + '.hk-hidden');
+		if ($hidden.length && typeof Hotkeys !== 'undefined') {
+			Hotkeys.Unhide($hidden);
+			box.active = false;
+		}
 		if (!$('#' + id).length) box.create();
 		else if (!box.active) AutoFold.Toggle(id, true);
 		box.active = true;
@@ -115,8 +123,9 @@ let AutoFold = {
 	},
 
 
-	OpenGB: () => {
+	OpenGB: (post) => {
 		let opened = AutoFold.LastGB = Date.now();
+		AutoFold.GBPlayer = post?.requestData?.[1] ?? null;
 		AutoFold.Closed = false;
 		AutoFold.Stack = AutoFold.Stack.filter(w => w !== 'gb').concat('gb');
 		AutoFold.Seen = [];
@@ -129,9 +138,14 @@ let AutoFold = {
 	},
 
 
-	OpenList: (list) => {
+	OpenList: (list, pid) => {
 		let stack = AutoFold.Stack,
-			since = Date.now() - AutoFold.LastGB;
+			// the list of another player is never a refresh: it was opened right after closing a great building (22.12.2026,
+			// the numbers of the open GBs stayed away when going through the friends quickly)
+			other = pid != null && AutoFold.GBPlayer != null && String(pid) !== String(AutoFold.GBPlayer),
+			since = other ? Infinity : Date.now() - AutoFold.LastGB;
+		// the check that is still to come after the great building must keep it
+		if (other) AutoFold.Seen.push(list);
 		if (AutoFold.Closed && since < AutoFold.LateRefresh) return;
 		// a box that is open anyway (by hand, from before) folds with the list as well: nothing must stay open outside the
 		// town hall after leaving it (wish of the user, 20.12.2026; probe: it stayed open as it was not opened by autofold)
@@ -227,7 +241,7 @@ let AutoFold = {
 		on('GreatBuildingsService', 'getContributions', () => AutoFold.OpenList('town'));
 		// events are another tab of the same window
 		on('OtherPlayerService', 'getEventsPaginated', () => AutoFold.OpenList('town'));
-		on('GreatBuildingsService', 'getOtherPlayerOverview', () => AutoFold.OpenList('player'));
+		on('GreatBuildingsService', 'getOtherPlayerOverview', (post) => AutoFold.OpenList('player', post?.requestData?.[0]));
 		for (let service in AutoFold.Elsewhere) {
 			let methods = AutoFold.Elsewhere[service];
 			for (let method of methods === true ? ['all'] : methods) on(service, method, AutoFold.Leave);
