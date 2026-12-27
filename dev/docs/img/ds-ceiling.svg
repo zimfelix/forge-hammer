@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 378" width="800" height="378" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"><title>Investment profit per day against the estimated production of a late city</title>
+<rect x="0.0" y="0.0" width="800.0" height="378.0" rx="10" fill="#191919"/>
+<text x="32.0" y="40.0" font-size="20" fill="#efefef" text-anchor="start" font-weight="600">Why optimising stops paying off</text>
+<text x="32.0" y="64.0" font-size="14" fill="#9c9c9c" text-anchor="start" font-weight="400">Net profit of investments finished per day, in FP</text>
+<line x1="80.0" y1="310.0" x2="768.0" y2="310.0" stroke="#474747" stroke-width="1"/>
+<text x="70.0" y="315.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">0</text>
+<line x1="80.0" y1="236.7" x2="768.0" y2="236.7" stroke="#303030" stroke-width="1"/>
+<text x="70.0" y="241.7" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">20K</text>
+<line x1="80.0" y1="163.3" x2="768.0" y2="163.3" stroke="#303030" stroke-width="1"/>
+<text x="70.0" y="168.3" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">40K</text>
+<line x1="80.0" y1="90.0" x2="768.0" y2="90.0" stroke="#303030" stroke-width="1"/>
+<text x="70.0" y="95.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">60K</text>
+<rect x="154.0" y="225.4" width="24.0" height="84.6" rx="4" fill="#338ced"/>
+<rect x="154.0" y="304.0" width="24.0" height="6.0" rx="0" fill="#338ced"/>
+<text x="166.0" y="216.4" font-size="14" fill="#efefef" text-anchor="middle" font-weight="600">23.1K</text>
+<text x="166.0" y="332.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">19 Dec</text>
+<rect x="326.0" y="190.2" width="24.0" height="119.8" rx="4" fill="#338ced"/>
+<rect x="326.0" y="304.0" width="24.0" height="6.0" rx="0" fill="#338ced"/>
+<text x="338.0" y="181.2" font-size="14" fill="#efefef" text-anchor="middle" font-weight="600">32.7K</text>
+<text x="338.0" y="332.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">20 Dec</text>
+<rect x="498.0" y="219.5" width="24.0" height="90.5" rx="4" fill="#338ced"/>
+<rect x="498.0" y="304.0" width="24.0" height="6.0" rx="0" fill="#338ced"/>
+<text x="510.0" y="210.5" font-size="14" fill="#efefef" text-anchor="middle" font-weight="600">24.7K</text>
+<text x="510.0" y="332.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">21 Dec</text>
+<rect x="670.0" y="246.1" width="24.0" height="63.9" rx="4" fill="#338ced"/>
+<rect x="670.0" y="304.0" width="24.0" height="6.0" rx="0" fill="#338ced"/>
+<text x="682.0" y="237.1" font-size="14" fill="#efefef" text-anchor="middle" font-weight="600">17.4K</text>
+<text x="682.0" y="332.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">22 Dec*</text>
+<line x1="80.0" y1="126.7" x2="768.0" y2="126.7" stroke="#9c9c9c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="768.0" y="117.7" font-size="14" fill="#efefef" text-anchor="end" font-weight="400">Production of a late city: about 50K (my estimate)</text>
+<text x="32.0" y="358.0" font-size="13" fill="#9c9c9c" text-anchor="start" font-weight="400">* until 19:03. The friends list is limited to 140 places, the city keeps growing.</text>
+</svg>

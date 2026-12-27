@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 322" width="800" height="322" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"><title>Investments that finished during a break are all booked on the day of the return</title>
+<rect x="0.0" y="0.0" width="800.0" height="322.0" rx="10" fill="#191919"/>
+<text x="32.0" y="40.0" font-size="20" fill="#efefef" text-anchor="start" font-weight="600">Known bug: a break becomes one day</text>
+<text x="32.0" y="64.0" font-size="14" fill="#9c9c9c" text-anchor="start" font-weight="400">Schematic. One dot = one finished investment with a safe place</text>
+<rect x="364.0" y="84.0" width="352.0" height="190.0" rx="6" fill="#232323"/>
+<text x="540.0" y="104.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">not in the game</text>
+<text x="180.0" y="300.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">21 Dec</text>
+<text x="272.0" y="300.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">22 Dec</text>
+<text x="364.0" y="300.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">23 Dec</text>
+<text x="456.0" y="300.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">24 Dec</text>
+<text x="548.0" y="300.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">25 Dec</text>
+<text x="640.0" y="300.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">26 Dec</text>
+<text x="732.0" y="300.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">27 Dec</text>
+<line x1="160.0" y1="150.0" x2="762.0" y2="150.0" stroke="#474747" stroke-width="1"/>
+<text x="32.0" y="155.0" font-size="14" fill="#efefef" text-anchor="start" font-weight="400">What happened</text>
+<line x1="160.0" y1="232.0" x2="762.0" y2="232.0" stroke="#474747" stroke-width="1"/>
+<text x="32.0" y="229.0" font-size="14" fill="#efefef" text-anchor="start" font-weight="400">What the</text>
+<text x="32.0" y="247.0" font-size="14" fill="#efefef" text-anchor="start" font-weight="400">charts show</text>
+<circle cx="382.4" cy="150.0" r="7" fill="#338ced" stroke="#191919" stroke-width="2"/>
+<circle cx="419.2" cy="150.0" r="7" fill="#338ced" stroke="#191919" stroke-width="2"/>
+<circle cx="465.2" cy="150.0" r="7" fill="#338ced" stroke="#191919" stroke-width="2"/>
+<circle cx="520.4" cy="150.0" r="7" fill="#338ced" stroke="#191919" stroke-width="2"/>
+<circle cx="566.4" cy="150.0" r="7" fill="#338ced" stroke="#191919" stroke-width="2"/>
+<circle cx="621.6" cy="150.0" r="7" fill="#338ced" stroke="#191919" stroke-width="2"/>
+<circle cx="676.8" cy="150.0" r="7" fill="#338ced" stroke="#191919" stroke-width="2"/>
+<circle cx="732.0" cy="232.0" r="7" fill="#e76624" stroke="#191919" stroke-width="2"/>
+<circle cx="732.0" cy="223.0" r="7" fill="#e76624" stroke="#191919" stroke-width="2"/>
+<circle cx="732.0" cy="214.0" r="7" fill="#e76624" stroke="#191919" stroke-width="2"/>
+<circle cx="732.0" cy="205.0" r="7" fill="#e76624" stroke="#191919" stroke-width="2"/>
+<circle cx="732.0" cy="196.0" r="7" fill="#e76624" stroke="#191919" stroke-width="2"/>
+<circle cx="732.0" cy="187.0" r="7" fill="#e76624" stroke="#191919" stroke-width="2"/>
+<circle cx="732.0" cy="178.0" r="7" fill="#e76624" stroke="#191919" stroke-width="2"/>
+</svg>

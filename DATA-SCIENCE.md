@@ -1,131 +1,100 @@
-# Data science deep dive: is my friends list getting better?
+# Data science in 5 minutes: is my friends list getting better?
 
-A case study from the [main project](README.md). Less fun, more numbers. As of 21 December 2026.
+A case study from the [main project](README.md). How it is built: [Engineering](ENGINEERING.md). Recorded 16 to 22 December 2026, paused since 27 December.
 
-**The decision behind it:** a friends list has 140 places. Which friends are worth theirs, and does swapping them help?
+**The question:** a friends list has 140 places. In Forge of Empires you can pay forge points (FP) into a friend's building and get more back. **Which friends are worth their place?**
 
-```text
-question ──► decision ──► metric ──► what do the data allow? ──► only then: the chart
-```
+![Left: the friends list, where I decide. Right: the Stats tab, which shows whether it worked](dev/docs/img/compass-stats.png)
 
-## The idea: the list and the chart improve each other
-
-![Friends compass and Stats tab side by side: the list on the left, the result on the right](dev/docs/img/compass-stats.png)
-
-The friends compass (left) is where I decide. The Stats tab (right) shows whether the decisions were any good. Neither works alone: a list without a result is an address book, and a chart without a list has nothing you could change.
+*Left: where I decide. Right: whether it worked.*
 
 ```mermaid
 flowchart LR
-    L["Friends list<br/>who is on it, which category"] -->|"all friends, also the silent ones"| M["Metric<br/>net profit per friend and day"]
+    L["Friends list"] --> M["Net profit<br/>per friend and day"]
     I["Finished investments"] --> M
-    M --> C["Chart<br/>is it getting better?"]
-    C -->|"no: look closer"| D["Columns per friend<br/>profit, blueprints, safe running profit"]
-    D -->|"swap a friend"| L
+    M --> C{"Getting better?"}
+    C -->|no| D["Look at single friends"]
+    D -->|swap| L
 ```
 
-**It went back and forth for days.** Each view raised a question the data could not answer yet, so the recording had to grow first:
+## What I found
 
-| Day | The question | What was missing | What it became |
-|---|---|---|---|
-| 18 Dec, night | What does a friend bring me? | the outcome per friend | a ledger of finished investments, then profit and return in the list |
-| 18 Dec, evening | Which stakes pay off? | a view across all friends | the first version of the Stats tab |
-| 19–20 Dec | What if blueprints matter more than FP? | blueprints per investment | exact recording, one day later as columns per friend |
-| 21 Dec | Is the *list* getting better? | the size of the list at any past moment | date added and removed per friend became the denominator |
-| 21 Dec | A friend shows no profit yet. Useless? | profit that is certain but not paid out | the column ⧗, right next to the profit |
+### 1. Small and risky beats large and safe
 
-The date a friend joined was recorded from the first version on, for the log of new and lost friends. Days later it turned out to be half of the most important metric.
+![FP paid in against net profit by stake size: stakes of 1 to 10 FP are 2% of the money and 57% of the profit](dev/docs/img/ds-stakes.svg)
 
-## The data
+I expected safe places to matter most. Most of the profit came from tiny stakes on places that nobody overtook.
 
-| | |
-|---|---|
-| **Source** | what the game sends anyway, recorded while playing. No extra requests |
-| **Main table** | one row per finished investment: friend, building, level, stake, reward, blueprints |
-| **Size** | 348 finished investments, one player, one world |
-| **Period** | recorded since 16 December 2026, so only a few days |
+| | Investments | Paid in | Net profit | Median return |
+|---|---|---|---|---|
+| **Risky** place | 309 | 6,467 FP | **+69,905 FP** | +1,700% |
+| **Safe** place | 218 | 57,972 FP | +39,204 FP | +56% |
 
-**What is not measured but reconstructed**
+**Careful:** 739 small stakes were still running at the end. Their result is missing here.
 
-* Recording became complete on 18 December, 22:00. Earlier values are partly rebuilt from the event list and from backups
-* For 53 investments from before the tracker, player, building and place are exact. The stake is an estimate for 41 of them
-* Blueprints are exact since 20 December. Before that they follow from the final place, or a safe lower bound is used
-* The time an investment was *paid in* is often unknown, only when it was last seen
+### 2. The average is useless
 
-Reconstructed rows are marked in the database, and recorded rows are never overwritten by them. In the Stats charts both look the same, so read the first days with care.
+![The top 10% of the investments bring 58% of the profit. Mean return +5,356%, median +163%](dev/docs/img/ds-skew.svg)
 
-## What the data say
+1 FP that brings back 500 is a return of 49,900%. A few of those lift the mean far away from everything normal, so I use the **median** and show the big hits separately.
 
-| Finding | Number | Consequence |
-|---|---|---|
-| Very uneven | the top 10% of the investments bring 56% of the profit | averages mislead |
-| Mean and median are worlds apart | return: mean +6,527%, median +171% | report the median, show outliers separately |
-| Two businesses in one | lucky hits on risky places: 1,000 FP in, +43,000 net. Safe places: 21,000 FP in, +15,000 net | never mix them in one figure |
-| A few friends carry the list | top 5 = 44% of the snipe profit | 41 of 109 snipe friends had brought nothing yet |
-| One category loses | boost group, risky places: median −72%, −1,163 FP in total | the only clearly negative group |
+### 3. Silent friends must count
+
+![127 friends as dots: 94 with a finished investment, 33 without](dev/docs/img/ds-silent.svg)
+
+**Net profit per friend and day** = profit of the last 24 hours / **all** friends. Counting only the active ones would hide exactly the places worth swapping.
+
+### 4. There is a ceiling
+
+![Net profit per day from 19 to 22 December, 17K to 33K, against an estimated 50K from a late city](dev/docs/img/ds-ceiling.svg)
+
+The number of friends is limited, the production of a city is not. At some point the city wins, and by my estimate a single high building level then costs as much as a week of investing brings in. **Optimising the list pays off early in the game.** That is also why this project is paused.
+
+## From question to chart
+
+```mermaid
+flowchart LR
+    A["Pareto curve"] -->|"correct, but<br/>what do I do now?"| B["Box plot, matrix,<br/>treemap"]
+    B -->|"only a snapshot"| C["One line<br/>per category"]
+    C -->|"all close to 0"| D["Bars per day"]
+    D -->|"too coarse"| E["Smooth curve<br/>per friend"]
+```
+
+![Left: the dropped Pareto curve. Right: the curve that stayed](dev/docs/img/ds-before-after.png)
+
+*Left: dropped on the day it was built. Right: what stayed.*
 
 ## Can the numbers be trusted?
 
-Four problems that no chart would have shown. Each of them looked like a normal number.
-
-| Trap | What went wrong | Fix |
-|---|---|---|
-| **The final place** | 1 FP on place 1 looks like a huge profit, until somebody overtakes you | booked only when the place is certain or the game reports it. Never estimated |
-| **The moving bonus** | my Arc raises every reward. After an upgrade, old investments would have been booked with the new bonus | the bonus at the time of the level-up is stored, and a booked row never changes |
-| **The wrong clock** | "last seen" was stored as the time of a score, although the score was older. The growth landed on the wrong day | a score only gets a time if the game really sent it |
-| **The rounded zero** | about 0.04 gold blueprints per friend and day was displayed as 0 | small rates keep two significant digits |
-
-**Filling gaps, but checked:** older investments had no blueprint count. In 1,017 readings the number depended only on place, level and gold, never on the building. So a missing value is filled in only if the nearest known levels above and below agree. Tested on 383 rows with a known answer: **383 right, 0 wrong**. Where they disagree, a safe lower bound is used, and the tooltip says so.
-
-## The metric
-
-**Net profit per friend and day** = (rewards − stakes of the investments finished in the last 24 hours) / all friends at that time
-
-| Choice | Why | Rejected |
-|---|---|---|
-| all friends in the denominator | the friends without any profit are the ones to swap | active friends only: hides exactly those |
-| mean per friend | on most days more than half of the friends bring nothing, so the median is almost always 0 | median, kept for single investments |
-| a rate | shows whether things get better | a running total: rises almost always, it measures time |
-| FP, not percent | tiny stakes produce absurd percentages | return in percent |
-
-## The charts that did not survive
-
-![Left: the Pareto curve that was dropped. Right: net profit per friend and day](dev/docs/img/ds-before-after.png)
-
-*Left: the Pareto curve, built and dropped on the same day. Right: what is in the game now.*
-
-| Attempt | Why it went |
+| Trap | Fix |
 |---|---|
-| Return by stake size | always looked the same, answered nothing new |
-| Pareto curve ("top 20% bring 78%") | correct, but abstract. It does not say what to do |
-| Box plot, portfolio matrix, treemap | snapshots. They cannot show whether something improves |
-| One line per category | four lines on 150 pixels, all close to 0 |
-| Bars per day | too coarse to see a change in the list |
-| **Smoothed curve per friend, last 24 hours** | **stayed.** The dashed line shows safe places only, without the lucky hits |
+| **Final place:** 1 FP on place 1 looks great until somebody overtakes you | booked only when the place is certain, never estimated |
+| **Moving bonus:** my own bonus rises and would change old results | the bonus of that moment is stored |
+| **Missing blueprints** in old rows | filled in only where the readings above and below agree. Test on known rows: 383 right, 0 wrong |
+| **Rounded zero:** 0.04 per day was shown as 0 | small rates keep two digits |
+| **Wrong day after a break** | ❌ **open**, see below |
 
-**One chart was read the wrong way.** In "Outcome", the width of a band is the FP paid in. I read it as profit, although I had asked for the chart. The tooltip now starts with what the width means. If the person who ordered a chart misreads it, the chart is the problem.
+### Known bug: the wrong day after a break
 
-**Drafts for a future that has not happened yet:** with four real days, nobody can judge how a chart will look after two weeks. So 14 days were simulated for the draft by drawing real days from friends of the same category. This was only used to choose the form. No simulated value is in the game or on this page.
+![Schematic: investments finished on different days of a break all appear on the day of the return](dev/docs/img/eng-date-bug.svg)
 
-## Result
+After some days away, FP, blueprints and goods all look as if they came in on the day of the return. **Totals are right, the dates are not.** So this page only uses data up to 22 December. The cause: [Engineering](ENGINEERING.md#known-bug-the-wrong-day-after-a-break).
 
-On 21 December: between **+160 and +200 FP** and about **4 blueprints** per friend and day.
+## Limits
 
-**Limits**
+* **One player, one world, one week.** A method, not a law of the game
+* 53 of the 580 investments are reconstructed. They are left out of the chart by stake size and the table below it
+* My own activity and a rising bonus are mixed into the profit per day
+* The 50K of a late city and the cost of a high level are my estimates, not measurements
 
-* A few days, one player. This shows a method, not a law of the game
-* My own activity is mixed in: on a lazy day the curve falls, and the friends are not to blame
-* A few large hits move the curve a lot
-* A shorter list raises the value per friend without any extra profit
+## What I take with me
 
-## What I would do again
+1. **Decision first, chart last.** The Pareto curve had no decision behind it
+2. **"Getting better?" needs a course over time**, never a snapshot
+3. **Show outliers as their own group** instead of deleting them
+4. **Record early.** A chart can be added later, a missing day cannot
+5. **Look for the ceiling.** Knowing when to stop optimising is a result, too
 
-1. **Settle the decision before the chart.** The Pareto curve was built without one, and it showed
-2. **Try drafts in their real size with real data.** Many ideas die at 150 pixels, and that is cheap
-3. **For "is it getting better?", show a course over time**, never a snapshot
-4. **Keep outliers visible as their own group** instead of filtering them away
-5. **Record more than the current question needs.** A chart can be added later, a missing day cannot
-6. **Test a reconstruction on rows with a known answer** before using it
+The same works for any list with a long tail, such as customers or subscriptions: value per head over **all** heads.
 
-The same approach fits any list with a long tail: customers, sales areas, subscriptions. Value per head and day over *all* heads, including the silent ones.
-
-Raw data and analysis scripts stay local, because they contain other players' names.
+*The charts are drawn by [`dev/doc-figures.py`](dev/doc-figures.py) from sums. The raw data stay local, because they contain other players' names.*

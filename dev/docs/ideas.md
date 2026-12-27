@@ -2,9 +2,18 @@
 
 Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12.2026): nur Offenes; Erledigtes und Verworfenes fliegt raus und steht in `git log`.
 
+**Projekt pausiert seit 27.12.2026** (N). Bei Wiederaufnahme mit dem bekannten Fehler beginnen.
+
+## Bekannte Fehler
+
+- **Falsches Datum nach einer Pause** (N, 27.12.2026): Nach mehreren Tagen ohne Spiel liegen FP, Blaupausen und Güter in Stats, BP und Goods alle auf dem Tag der Rückkehr, auch nach dem Durchblättern der Ereignisse. Die Summen stimmen, nur die Zeit nicht.
+  - **Ursache FP und BP** (mit dem echten Code nachgestellt): `ProfitTracker.Resolve` setzt `o.d = event?.t || Date.now()`. Sichere (`sure`) werden schon mit der ersten LG-Liste verbucht, bevor das Ereignis gelesen ist; `Settle` prüft danach nur noch `wait`, nie `done`. Unsichere warten auf das Ereignis und haben das richtige Datum. Kommen die Ereignisse vor der LG-Liste, stimmt auch das Datum der sicheren.
+  - **Ursache Güter und BP-Bestand:** `Tracking.SeeGoods` und `Tracking.Blueprints` kennen nur den Bestand beim Hinschauen, die Änderung wird ein Sprung (Sicherung 27.12., 16:53: +11.216 Güter als `other`).
+  - **Lösungsidee:** Beträge bleiben fest, aber ein später gelesenes Ereignis darf das **Datum** einer Buchung in `done` und `bookings` korrigieren (Merkmal „Zeit unsicher“ speichern). „Verbuchtes ändert sich nie“ gilt dann nur für Beträge. Ohne Ereignis: Zeitraum seit der letzten Liste (`listAt`) merken und in den Grafen als Lücke zeigen, nicht als Sprung. Danach die schon falsch datierten Buchungen vom 27.12. einmal berichtigen, soweit Ereignisse in der Ereignis-DB stehen.
+
 ## Größere Vorhaben
 
-- **Bald: README, Engineering und Data Science überarbeiten** (N, 21.12.2026): `README.md`, `ENGINEERING.md` (Entwurf, noch nicht im Repo) und `DATA-SCIENCE.md` sollen deutlich besser werden; der Nutzer sagt, wann es losgeht. Bis dahin bleibt die README der Text von v1. Verworfener v2-Entwurf als Material: `dev/docs/readme-v2.md`. Für `DATA-SCIENCE.md` fehlen noch zwei Screenshots: Friends compass → Filter Snipe → Profit aufsteigend; Your FP Investments Summary → Tab Stats → Feld Friends mit Tooltip.
+- **README überarbeiten** (N, 21.12.2026): Bis dahin bleibt sie der Text von v1. Verworfener v2-Entwurf als Material: `dev/docs/readme-v2.md`. `DATA-SCIENCE.md` und `ENGINEERING.md` sind seit 27.12.2026 neu (kurz, bildlich); ihre Grafiken zeichnet `dev/doc-figures.py` aus festen Summen.
   - **Material: Erkenntnis fürs Early Game** (N, 21.12.2026): Am Anfang zählt vor allem, einen Vorsprung an FP aufzubauen, weil sich das Wachstum selbst verstärkt. Ab einem gewissen Punkt sind FP nicht mehr der Engpass, sondern Goldblaupausen. Deshalb sind gute Freunde (sehr aktiv, Goldarche, zum Zusammenschließen oder Snipen) die wichtigste Investition in späteres Wachstum. Dazu: wie man die Freundesliste auswertet und aktiv gute Freunde findet.
   - **Beleg dazu** (Sicherung 21.12., 09:14, FP in fremde LGs, `wealth.spOut`): bis Ende 19.12. 37.484 (+ mindestens 2.342 vor dem Trackerstart), allein am 20.12. +36.458. Ein Tag also fast so viel wie alle davor zusammen. „Parabolisch“ belegt das noch nicht (nur wenige Tage); brutto, wieder angelegte Rückflüsse zählen mit.
   - **Material: Story, auch für einen Tweet** (N, 21.12.2026): Die Überraschung des Projekts. Am Anfang schien Absicherung das Wichtigste, der größte Gewinn kam aber aus kleinen, unsicheren Einsätzen. Zugespitzt: überall 10 FP einzahlen und offline gehen brächte schon den Großteil.
