@@ -18,6 +18,8 @@ let InvestChart = {
 	// fixed colour per value, order checked for colour blindness on the dark box (also used by gblevels)
 	Colors: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
 	Rest: '#8f8a85',
+	// top edge of the net bank: the dark green that the line between purple and green has on the screen, its own colour vanishes on the background
+	TopEdge: '#22503f',
 	// the order of the figures above the chart, color = fixed place in Colors, sized = can be split by stake size,
 	// panel = drawn and switched together with that value, hidden = no figure, long = the figure has the name in full, rate = the total is drawn as what was added
 	// in each step (bars)
@@ -1612,7 +1614,7 @@ let InvestChart = {
 				if (bars) return { type: 'bar', data: data, yAxisID: axis, grouped: !strip, backgroundColor: ctx => x.color + (InvestChart.Active === null || ctx.dataIndex === InvestChart.At(xs) ? 'ff' : 'b0'), borderRadius: 2, barThickness: rate ? 'flex' : undefined, maxBarThickness: 16, categoryPercentage: 0.8, barPercentage: 0.9 };
 				if (stack) return {
 					// 100 %: straight between the points, curves of neighbouring layers could cross (20.12.2026)
-					type: 'line', data: data, borderColor: '#2d2825', borderWidth: 1, spanGaps: true, ...(share ? { tension: 0 } : { cubicInterpolationMode: 'monotone' }),
+					type: 'line', data: data, borderColor: !share && n === series.length - 1 ? InvestChart.TopEdge : '#2d2825', borderWidth: !share && n === series.length - 1 ? 1.5 : 1, spanGaps: true, ...(share ? { tension: 0 } : { cubicInterpolationMode: 'monotone' }),
 					backgroundColor: x.color + 'c8', fill: n ? '-1' : 'origin', pointRadius: 0
 				};
 				let few = x.values.filter(v => v !== null).length < 3;
