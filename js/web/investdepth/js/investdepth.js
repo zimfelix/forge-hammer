@@ -396,11 +396,12 @@ let InvestBP = {
 
 		let tracker = ProfitTracker.Peek() || ProfitTracker.Empty(), table = ProfitTracker.BPTable(InvestDepth.Raw.concat(Object.values(tracker.open)));
 		InvestBP.Pasts = Object.fromEntries(Object.keys(snaps).map(gb => [gb, InvestBP.Past(gb, tracker, table)]));
+		InvestBP.Curves = Object.fromEntries(Object.keys(snaps).map(gb => [gb, InvestBP.Between(gb, tracker, table)]));
 		let cells = shown.map((gb, i) => InvestBP.Cell(gb, i, s)).join(''),
 			all = Object.values(snaps),
 			gross = key => all.reduce((n, l) => n + InvestBP.Gross(l, key), 0),
 			// every GB worked back to the start before its first stock seen (Past), the net curves are their sum
-			lists = Object.keys(snaps).map(gb => InvestBP.Pasts[gb].concat(snaps[gb])),
+			lists = Object.keys(snaps).map(gb => InvestBP.Pasts[gb].concat(InvestBP.Curves[gb])),
 			guessed = Math.max(0, ...Object.keys(snaps).filter(gb => InvestBP.Pasts[gb].length).map(gb => snaps[gb][0].time)),
 			// with the spent blueprints, so unlocking does not pull the net curves down (wish of the user, 20.12.2026)
 			bronzeRows = InvestDepth.Total(lists, 'tc'), goldAll = InvestDepth.Total(lists, 'tg'),
@@ -469,6 +470,23 @@ let InvestBP = {
 		if (typeof o.bp === 'number') return o.bp;
 		return ProfitTracker.BPRebuild(o, d, table) ?? InvestChart.BpEach * (o.c || 1);
 	},
+	/**
+	 * Stocks of a GB for its curve, with the blueprints of the investments finished between two of them at their real time if
+	 * they are far apart (28.12.2026: a week away was one jump). Never more than the next stock has, the rest stays there.
+	 */
+	Curves: {},
+	Between: (gb, d, table) => (InvestDepth.Snaps[gb] || []).flatMap((r, i, list) => {
+		let before = list[i - 1];
+		if (!before || r.time - before.time <= InvestChart.StaleTime) return [r];
+		let now = { tc: before.tc, tg: before.tg }, out = [];
+		for (let o of InvestDepth.Raw.filter(o => o.e === gb && o.date > before.time && o.date < r.time).sort((a, b) => a.date - b.date)) {
+			let key = o.g ? 'tg' : 'tc', n = Math.min(InvestBP.BookedBP(o, d, table), r[key] - now[key]);
+			if (n <= 0) continue;
+			now[key] += n;
+			out.push({ time: o.date, tc: now.tc, tg: now.tg });
+		}
+		return out.concat(r);
+	}),
 	Past: (gb, d, table) => {
 		let first = InvestDepth.Snaps[gb]?.[0], start = InvestBP.Start;
 		// only with a known time before the recording (Tracking.Before): a new installation starts with its first stock
@@ -542,7 +560,7 @@ let InvestBP = {
 			past = InvestBP.Pasts[gb] || [],
 			// what is missing, gold first; bronze when gold is full or not needed (wish of the user, 20.12.2026)
 			key = need.g && (now.g < need.g || now.c >= need.c) ? 'g' : 'c', other = key === 'g' ? 'c' : 'g',
-			points = list.length ? InvestDepth.Series(past.concat(list).map(r => ({ time: r.time, v: r['t' + key] ?? r[key] })), s.days) : [],
+			points = list.length ? InvestDepth.Series(past.concat(InvestBP.Curves[gb] || list).map(r => ({ time: r.time, v: r['t' + key] ?? r[key] })), s.days) : [],
 			rateOf = k => list.length ? InvestDepth.Rate(InvestDepth.Series(list.map(r => ({ time: r.time, v: r['t' + k] ?? r[k] })), s.days)) : null, fillOf = k => need[k] ? Math.min(1, (now[k] + spent[k]) / (need[k] + spent[k])) : 1;
 
 		// the bar fills up from below in the colour of the curve, bright edge on top
@@ -715,7 +733,7 @@ let InvestGoods = {
 		catch (e) { console.warn('[InvestDepth]', e); }
 		InvestGoods.FlowRows = flow;
 		InvestGoods.Trades = trades;
-		InvestGoods.Readings = readings;
+		InvestGoods.Readings = await InvestChart.TradesBetween(readings);
 		InvestGoods.Ledger = ledger;
 		InvestGoods.Netto = netto;
 	},

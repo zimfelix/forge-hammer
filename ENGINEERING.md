@@ -1,6 +1,6 @@
 # Engineering in 5 minutes: a live tracker inside someone else's game
 
-How the [main project](README.md) is built, and why. What the numbers say: [Data science](DATA-SCIENCE.md). As of 27 December 2026, paused.
+How the [main project](README.md) is built, and why. What the numbers say: [Data science](DATA-SCIENCE.md). As of 28 December 2026, paused.
 
 **The problem:** the game shows the present and forgets the rest. Something has to remember, **without asking the server** and **without slowing the game down**.
 
@@ -28,7 +28,7 @@ flowchart LR
 | [1](#1-listen-never-ask) | extra requests are off limits | read along | only as fresh as the last look |
 | [2](#2-the-database-only-grows) | the schema changes with real data in it | versions only add | nothing is cleaned up |
 | [3](#3-collect-always-draw-only-what-is-seen) | the game stuttered | draw only what is visible | every view has to check itself |
-| [4](#4-save-reload-look) | reloading by hand after every change | automatic reload | no automated tests |
+| [4](#4-save-reload-look) | reloading by hand after every change | automatic reload | tests by hand, automated ones came late |
 | [5](#5-never-overwrite-a-backup) | a backup replaced a good state | a new file each time | disk space |
 | [6](#6-stay-close-to-the-original) | the original keeps changing | own folders | one large exception |
 
@@ -94,31 +94,25 @@ flowchart LR
 
 A trial merge on 27 December gave **one conflict**, in the module list. The investments box is the exception and the most likely place for more.
 
-## Known bug: the wrong day after a break
+## Case study: the wrong day after a break
 
-![Schematic: investments finished on different days of a break all appear on the day of the return](dev/docs/img/eng-date-bug.svg)
+![Schematic: investments finished on different days of a break all appear on one day](dev/docs/img/eng-date-bug.svg)
 
-An investment with a safe place is booked as soon as it is missing from the list. If the event with the real date has not been read yet, it gets the **current time**, and a booking never changes afterwards.
+After a week away, FP, blueprints and goods all appeared on one day. **The totals were right, the days were not.** My first diagnosis explained only a part of it. Replaying a real backup through the real code showed four causes:
+
+| Cause | Fix |
+|---|---|
+| The chart moved everything to the **first** visit, although I had looked in twice | an event keeps its own time |
+| A safe place was booked before its event had been read | the event may correct the time, never the amounts |
+| Only 300 events were kept, and the newest are read first | events of running investments are always kept |
+| Goods are only known when somebody looks | accepted trades have a time in the event log, so they go there |
 
 ```mermaid
-sequenceDiagram
-    participant G as Game
-    participant T as Tracker
-    Note over G: 23 Dec: building levels up, nobody is looking
-    G->>T: 27 Dec: list without this building
-    T->>T: safe place, book it with "now" = 27 Dec
-    G->>T: event list: it was 23 Dec
-    T->>T: already booked, date ignored
+flowchart LR
+    A["Real backup"] --> B["Old code:<br/>same wrong chart"] --> C["Find the step that<br/>changes the dates"] --> D["New code:<br/>same totals, right days"] --> E["4 tests"]
 ```
 
-| | After a break |
-|---|---|
-| Safe places (FP, blueprints) | ❌ day of the return, even after paging through the events |
-| Risky places | ✅ they wait for the event and get its date |
-| Goods and blueprint stock | ❌ only the new stock is known, so the change is one jump. On 27 December: +11,216 goods at once |
-| Totals | ✅ right |
-
-**Idea for the fix:** keep amounts fixed, but let a later event correct the **date**. Where no event exists, show the change as "sometime during the break" instead of on one day. Reproduced with the real booking code, not fixed yet.
+What nobody can know, such as goods without an event, is drawn as a slope over the break instead of a jump on one day.
 
 ## Side experiment: does a script need to look?
 
@@ -135,7 +129,7 @@ A small local simulation of repeating quests, **not the real game**, with moving
 
 | Again | Differently |
 |---|---|
-| **Feedback loop first.** Auto reload served every feature after it | **Automated tests**, first for profit, safe places and dates. A test with a break in it could have caught the bug above |
+| **Feedback loop first.** Auto reload served every feature after it | **Automated tests** from the start. The first four came with the bug above |
 | **Turn a painful bug into a rule** | **Test absence**, not only active play |
 | **Collect early** | **Measure before optimising**, to have a real before and after |
 | **Write decisions down**, with the reason | **Separate modules from day one** |

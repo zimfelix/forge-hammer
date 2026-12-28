@@ -82,6 +82,8 @@ let InvestStats = {
 			p: o.p ?? o.player ?? null,
 			// without the day of the level-up: last time it was seen running
 			date: event(o) || o.d || o.t || o.date || null,
+			// the date is the one of its event (InvestChart.Rebuild)
+			event: !!event(o),
 			// last time it was in a list of the game (InvestChart.Rebuild)
 			seen: o.t || null,
 			// reconstructed from before the tracker; c = several investments in one booking

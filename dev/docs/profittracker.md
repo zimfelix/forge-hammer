@@ -31,4 +31,8 @@ Rendite und Gewinn je Spieler (`js/web/profittracker/`) sowie Ausgang und Log fe
 - **Entfernt** (N, 21.12.): die drei Zeilen je Spieler im LG-Rechner unter „Verbleibende FP“ (sicher grün / unsicher gelb mit ✅ ⚠ ❌ ? / Net blau, Summe aller fertigen bei diesem Spieler; `GBHistory.Show` über umhülltes `Calculator.ShowBody`). Seit 20.12. ausgeschaltet; Code bei Bedarf aus `git log`.
 - **Log 📜** (`GBHistory.ToggleLog`, Knopf in der Filterleiste der Investitionen): fertige LGs der letzten 3 Tage (`LogDays`, Buchungen und Warteliste), neueste oben, Spalten Zeit · Spieler · LG · Inv · Platz (alt → End) · Ausgang · Belohnung · Gewinn · BP. Kopf warnt „⚠ n ohne Endplatz → Rathaus → Ereignisse öffnen“; rote Zahl am Knopf (`GBHistory.Badge`). Zeichnet nach jedem `ProfitTracker.Settle` neu, solange sichtbar.
 
-**Bekannter Fehler** (27.12.2026): Nach einer Pause bekommen sichere Investments das Datum der Rückkehr (`Resolve`: `event?.t || Date.now()`), → `ideas.md`, „Bekannte Fehler“.
+## Nach einer Pause (28.12.2026)
+
+- **Zeit darf korrigiert werden, Beträge nie:** Sichere werden mit der ersten LG-Liste verbucht, oft bevor ihr Ereignis gelesen ist. Kommt es später, setzt `Settle` nur `d` (ab 5 min Unterschied).
+- **Endplätze laufender und wartender Investments** fallen nicht mehr unter die Grenze von 300 (`SeeEvents`, `mine`). Nach einer Woche gingen sonst die neuesten Ereignisse verloren, weil sie zuerst gelesen werden (41 von 293).
+- Test: `node dev/test-break.js` (echte Module, erfundene Daten).

@@ -237,8 +237,11 @@ let ProfitTracker = {
 		}
 		// the last ones, and those a booking without bp still needs for its rebuilt blueprints (BPRebuild, 21.12.2026: they are
 		// never stored, a dropped place would turn them back into "≥"); not known yet (LoadDone did not run) → drop nothing
-		let need = ProfitTracker.NeedPlaces, from = places.length - ProfitTracker.DoneLimit;
-		d.places = Object.fromEntries(need ? places.filter(([k], i) => i >= from || need.has(k)) : places);
+		// also those of running and waiting ones: after a week away the list has more than DoneLimit events, the newest are read
+		// first and were dropped before the next list could book them (28.12.2026)
+		let need = ProfitTracker.NeedPlaces, from = places.length - ProfitTracker.DoneLimit,
+			mine = new Set(Object.values(d.open).concat(d.wait || []).map(o => ProfitTracker.EventKey(o.p, o.n, o.l + 1)));
+		d.places = Object.fromEntries(need ? places.filter(([k], i) => i >= from || need.has(k) || mine.has(k)) : places);
 		ProfitTracker.Settle(d);
 		// the finished GBs were drawn before the final place was known here (module order)
 		if ($('#invest-news').is(':visible') && ProfitTracker.Finished(d).length) Investment.ShowNews();
@@ -307,6 +310,13 @@ let ProfitTracker = {
 
 		// the same for bookings made before (once, cheap): final place known, beyond the paid places, no blueprints
 		for (let o of d.done) if (o.bp == null && o.rf && o.rf > ProfitTracker.Paid(o)) o.bp = 0;
+
+		// a safe one is booked before its event was read: the event corrects the time, never the amounts (28.12.2026). Not for
+		// minutes: the live event has the exact time, the event list only the minute
+		for (let o of d.done) {
+			let time = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)]?.t;
+			if (time && Math.abs(time - (o.d || 0)) > 300000) o.d = time;
+		}
 
 		d.wait = (d.wait || []).filter(o => {
 			if (!ProfitTracker.Resolve(d, o)) return true;

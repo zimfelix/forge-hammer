@@ -2,14 +2,7 @@
 
 Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12.2026): nur Offenes; Erledigtes und Verworfenes fliegt raus und steht in `git log`.
 
-**Projekt pausiert seit 27.12.2026** (N). Bei Wiederaufnahme mit dem bekannten Fehler beginnen.
-
-## Bekannte Fehler
-
-- **Falsches Datum nach einer Pause** (N, 27.12.2026): Nach mehreren Tagen ohne Spiel liegen FP, Blaupausen und Güter in Stats, BP und Goods alle auf dem Tag der Rückkehr, auch nach dem Durchblättern der Ereignisse. Die Summen stimmen, nur die Zeit nicht.
-  - **Ursache FP und BP** (mit dem echten Code nachgestellt): `ProfitTracker.Resolve` setzt `o.d = event?.t || Date.now()`. Sichere (`sure`) werden schon mit der ersten LG-Liste verbucht, bevor das Ereignis gelesen ist; `Settle` prüft danach nur noch `wait`, nie `done`. Unsichere warten auf das Ereignis und haben das richtige Datum. Kommen die Ereignisse vor der LG-Liste, stimmt auch das Datum der sicheren.
-  - **Ursache Güter und BP-Bestand:** `Tracking.SeeGoods` und `Tracking.Blueprints` kennen nur den Bestand beim Hinschauen, die Änderung wird ein Sprung (Sicherung 27.12., 16:53: +11.216 Güter als `other`).
-  - **Lösungsidee:** Beträge bleiben fest, aber ein später gelesenes Ereignis darf das **Datum** einer Buchung in `done` und `bookings` korrigieren (Merkmal „Zeit unsicher“ speichern). „Verbuchtes ändert sich nie“ gilt dann nur für Beträge. Ohne Ereignis: Zeitraum seit der letzten Liste (`listAt`) merken und in den Grafen als Lücke zeigen, nicht als Sprung. Danach die schon falsch datierten Buchungen vom 27.12. einmal berichtigen, soweit Ereignisse in der Ereignis-DB stehen.
+**Projekt pausiert seit 27.12.2026** (N).
 
 ## Größere Vorhaben
 

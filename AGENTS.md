@@ -86,7 +86,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 
 ## Stand
 
-**⏸ Projekt pausiert seit 27.12.2026** (Entscheidung des Nutzers): Er hat mit dem Spiel aufgehört, der Fork bleibt liegen. Nichts von sich aus weiterbauen, keine Live-Tests ansetzen. Bei Wiederaufnahme zuerst den **Datums-Bug nach einer Pause** beheben (→ `dev/docs/ideas.md`, „Bekannte Fehler“).
+**⏸ Projekt pausiert seit 27.12.2026** (Entscheidung des Nutzers): Er hat mit dem Spiel aufgehört, der Fork bleibt liegen. Nichts von sich aus weiterbauen, keine Live-Tests ansetzen. Der Datums-Bug nach einer Pause ist seit 28.12.2026 behoben (→ `dev/docs/profittracker.md`, „Nach einer Pause“; Test: `node dev/test-break.js`).
 
 | Version | Datum | Status |
 |---|---|---|

@@ -258,6 +258,8 @@ let InvestChart = {
 	 * each investment leaves the running ones at the time of its event and its reward goes to the free FP. Without an event
 	 * it was finished at the latest when the player came back. The free FP of the state itself are real and stay, what they
 	 * have more than the rewards (collected on coming back) appears there. Only for the chart, never stored.
+	 * Several visits without the town hall in between (28.12.2026: 23.12. and 27.12., everything landed on the 23rd): an
+	 * event keeps its own time, without one it was finished at the latest at the last coming back.
 	 */
 	Rebuild: (wealth, d, all) => {
 		let out = [], base = null, start = 0,
@@ -275,9 +277,21 @@ let InvestChart = {
 					take('openSafeProfit' + end, o => fits(o) && safe(o) ? o.rw - o.fp : 0);
 				}
 				return r;
+			},
+			isBreak = i => i > 0 && wealth[i].time - wealth[i - 1].time > InvestChart.StaleTime,
+			// a point for every time something was finished between two states; before = still with all the finished ones
+			between = (before, row, done) => {
+				for (let time of [...new Set(done.map(o => o.date))].filter(t => t > before.time && t < row.time).sort((a, b) => a - b)) {
+					let until = done.filter(o => o.date <= time);
+					out.push(without(before, until, time, before.fp + until.reduce((s, o) => s + (o.date > before.time ? o.rw : 0), 0)));
+				}
 			};
 		wealth.forEach((r, i) => {
 			if (!InvestChart.Stale(r, wealth[i - 1])) {
+				// the town hall was opened right after coming back: the break ends with a fresh list
+				let before = wealth[i - 1];
+				if (base && isBreak(i) && typeof before.list === 'number')
+					between(before, r, gone.filter(o => o.date && o.seen >= before.list - 5000 && o.seen <= before.time));
 				out.push(base = r);
 				return;
 			}
@@ -289,15 +303,15 @@ let InvestChart = {
 				if (i < wealth.length - 1) out.push(r);
 				return;
 			}
-			// booked only with the next list = no event
-			for (let o of done) if (!o.date || o.date > r.time) o.date = r.time;
 			if (start !== list) {
-				for (let time of [...new Set(done.map(o => o.date))].filter(t => t > base.time && t < r.time).sort((a, b) => a - b)) {
-					let until = done.filter(o => o.date <= time);
-					out.push(without(base, until, time, base.fp + until.reduce((s, o) => s + o.rw, 0)));
-				}
+				// booked only with the next list = no event: the last coming back before that list
+				let back = r.time;
+				for (let j = i + 1; j < wealth.length && InvestChart.Stale(wealth[j], wealth[j - 1]) && (wealth[j].list ?? list) === list; j++) if (isBreak(j)) back = wealth[j].time;
+				for (let o of done) if (!o.date || !o.event && o.date > back) o.date = back;
+				between(base, r, done);
 				start = list;
 			}
+			else if (isBreak(i)) between(wealth[i - 1], r, done);
 			out.push(without(r, done.filter(o => o.date <= r.time), r.time, r.fp));
 		});
 		return out;
@@ -441,11 +455,38 @@ let InvestChart = {
 			first = hours[0] ? +hours[0].date : Infinity,
 			// a day row is written over all day long: its amounts are those at the end of the day
 			end = r => +r.date + InvestStats.Day - 1,
-			days = (await db.statsTreasurePlayerD.orderBy('date').toArray()).filter(r => end(r) < first),
-			sum = r => ids.reduce((n, id) => n + (Number(r.resources?.[id]) || 0), 0);
+			days = (await db.statsTreasurePlayerD.orderBy('date').toArray()).filter(r => end(r) < first);
 		// an hour row holds the stock up to the end of its hour (backup of 20.12.2026, 06:14)
-		let rows = days.map(r => ({ time: end(r), goods: sum(r) })).concat(hours.map(r => ({ time: Math.min(+r.date + 3600000 - 1, Date.now()), goods: sum(r) })));
-		return (await InvestChart.GoodsBefore(rows[0], ids)).concat(rows);
+		let stocks = await InvestChart.TradesBetween(days.map(r => ({ time: end(r), stock: r.resources || {} })).concat(hours.map(r => ({ time: Math.min(+r.date + 3600000 - 1, Date.now()), stock: r.resources || {} }))));
+		return (await InvestChart.GoodsBefore(stocks[0], ids)).concat(stocks.map(r => ({ time: r.time, goods: ids.reduce((n, id) => n + (Number(r.stock[id]) || 0), 0) })));
+	},
+
+
+	/**
+	 * Readings of the goods { time, stock } with the accepted trades of a break at their real time (28.12.2026: a week away was
+	 * one jump on coming back, nearly all of it trades): the event log has the time of each. Never more of a good than the
+	 * next reading has; the rest (time unknown) stays the way to that reading. The given goods left with the offer.
+	 */
+	TradesBetween: async (readings) => {
+		let gap = i => i > 0 && readings[i].time - readings[i - 1].time > InvestChart.StaleTime;
+		if (typeof EventHandler === 'undefined' || !EventHandler.db || !readings.some((r, i) => gap(i))) return readings;
+		let trades = [];
+		try { trades = (await EventHandler.db.Events.where('eventtype').equals('trade_accepted').toArray()).filter(e => e.need?.good_id).map(e => ({ time: +e.date, good: e.need.good_id, n: Number(e.need.value) || 0 })).sort((a, b) => a.time - b.time); }
+		catch (e) { console.warn('[InvestChart]', e); }
+		return readings.flatMap((r, i) => {
+			if (!gap(i)) return [r];
+			let before = readings[i - 1], stock = Object.assign({}, before.stock), out = [];
+			for (let tr of trades) {
+				if (tr.time <= before.time || tr.time >= r.time) continue;
+				let have = Number(stock[tr.good]) || 0, n = Math.min(tr.n, (Number(r.stock[tr.good]) || 0) - have);
+				if (n <= 0) continue;
+				// one row just before, so it is a jump
+				if (tr.time - 1 > (out.at(-1)?.time ?? before.time)) out.push({ time: tr.time - 1, stock: Object.assign({}, stock) });
+				stock[tr.good] = have + n;
+				out.push({ time: tr.time, stock: Object.assign({}, stock) });
+			}
+			return out.concat(r);
+		});
 	},
 
 

@@ -105,12 +105,12 @@ def ceiling():
 def dates():
     x = lambda d: 180 + (d - 21) * 92
     real = [23.2, 23.6, 24.1, 24.7, 25.2, 25.8, 26.4]
-    p = [text(32, 40, 'Known bug: a break becomes one day', 20, weight=600),
+    p = [text(32, 40, 'The bug: a break becomes one day', 20, weight=600),
          text(32, 64, 'Schematic. One dot = one finished investment with a safe place', 14, SOFT),
          rect(x(23), 84, x(27) - x(23) - 16, 190, '#232323', 6), text((x(23) + x(27) - 16) / 2, 104, 'not in the game', 13, SOFT, 'middle')]
     for d in range(21, 28):
         p.append(text(x(d), 300, f'{d} Dec', 13, SOFT, 'middle'))
-    for y, a, b in ((150, 'What happened', ''), (232, 'What the', 'charts show')):
+    for y, a, b in ((150, 'What happened', ''), (232, 'What the', 'charts showed')):
         p += [line(x(21) - 20, y, x(27) + 30, y), text(32, y + (5 if not b else -3), a, 14)] + ([text(32, y + 15, b, 14)] if b else [])
     p += [dot(x(d), 150, 7, BLUE) for d in real]
     p += [dot(x(27), 232 - i * 9, 7, ORANGE) for i in range(len(real))]

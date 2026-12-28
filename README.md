@@ -1,8 +1,8 @@
 # Turning Forge of Empires into a Hedge Fund Simulator
 
-v2 · 27 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v2.zip) · [Install in 1 minute](#installation) 
+v2 · 28 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v2.zip) · [Install in 1 minute](#installation) 
 
-**Paused since 27 December 2026.** Everything stays online, but nothing is being developed at the moment. Known bug: after some days away from the game, the charts put everything on the day you return ([details](ENGINEERING.md#known-bug-the-wrong-day-after-a-break)).
+**Paused since 27 December 2026.** Everything stays online, but nothing is being developed at the moment.
 
 Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineering](ENGINEERING.md)
 

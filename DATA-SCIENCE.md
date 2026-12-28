@@ -72,13 +72,7 @@ flowchart LR
 | **Moving bonus:** my own bonus rises and would change old results | the bonus of that moment is stored |
 | **Missing blueprints** in old rows | filled in only where the readings above and below agree. Test on known rows: 383 right, 0 wrong |
 | **Rounded zero:** 0.04 per day was shown as 0 | small rates keep two digits |
-| **Wrong day after a break** | ❌ **open**, see below |
-
-### Known bug: the wrong day after a break
-
-![Schematic: investments finished on different days of a break all appear on the day of the return](dev/docs/img/eng-date-bug.svg)
-
-After some days away, FP, blueprints and goods all look as if they came in on the day of the return. **Totals are right, the dates are not.** So this page only uses data up to 22 December. The cause: [Engineering](ENGINEERING.md#known-bug-the-wrong-day-after-a-break).
+| **Wrong day after a break:** a week away became one day | the time comes from the event, not from the moment I looked ([how it was found](ENGINEERING.md#case-study-the-wrong-day-after-a-break)) |
 
 ## Limits
 
