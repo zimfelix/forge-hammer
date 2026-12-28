@@ -88,9 +88,10 @@ let InvestChart = {
 	Active: null,
 	// the net bank shows only the last days and moves along (wish of the user, 20.12.2026, chart setting netDays): old states
 	// squeezed the recent changes into a thin strip. A shorter period of the chart wins. Since 20.12.2026 evening (wish of the
-	// user) 2 days in steps of 1 h, the steps of MaxSteps would give 2 h there; any stored netDays above 0 means this window
-	NetDays: 2,
-	NetStep: [1, 'hour'],
+	// user) 2 days in steps of 1 h, the steps of MaxSteps would give 2 h there. Switch in its head since 28.12.2026: 2 / 7 days /
+	// all (0 = the period of the chart)
+	NetDays: [2, 7, 0],
+	NetSteps: { 2: [1, 'hour'] },
 	// how many steps wide the state of now is drawn there: one to rise or fall, one to stay
 	NetNow: 2,
 	Observer: null,
@@ -112,7 +113,7 @@ let InvestChart = {
 
 
 	// net: view of the net bank, 'share' (100 %) or 'fp' (stacked FP); netDays: its own window in days, 0 = the period of the
-	// chart. Both switched in the gear (20.12.2026)
+	// chart. net is switched in the gear (20.12.2026), netDays in the head of the panel (28.12.2026)
 	// unit / friendsWho: value and friends of the friends panel (21.12.2026)
 	Defaults: { metrics: ['net', 'profit', 'percent', 'friends', 'out', 'spent'], mode: 'sum', arc: true, design: 11, net: 'fp', netDays: 2, unit: 'fp', friendsWho: 'all' },
 
@@ -895,6 +896,11 @@ let InvestChart = {
 		let data = InvestChart.Data, bars = InvestChart.Bars(data.axis);
 		$('#invest-chart .is-panel').each((n, panel) => {
 			let series = InvestChart.Charts[n].investSeries, i = InvestChart.At(InvestChart.Charts[n].investAxis.xs);
+			// net bank: its period instead of the names, they are in the tooltip (wish of the user, 28.12.2026)
+			if (series[0].kind === 'bank' && data.mode === 'sum') {
+				if (!$(panel).find('[data-net-days]').length) $(panel).children('span').html(InvestChart.NetSwitch());
+				return;
+			}
 			// short names where two share a head, so the Arc label keeps its room
 			$(panel).children('span').html(series.map(x => `<i style="background:${x.color}"></i>${i === null ? FH.HTML.escapeHtml(InvestChart.HeadNames.includes(x.key) ? FH.t('Boxes.InvestChart.Head.' + x.key) : x.name)
 				// net bank: the share (100 % surface since 20.12.2026), the tooltip has the FP
@@ -907,6 +913,17 @@ let InvestChart = {
 				// spent: how many bars of how many, and what one stands for (wish of the user, 21.12.2026)
 				+ (i === null && series[0].rate && bars ? ` <em class="is-bars">${FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Bars'), bars)}</em>` : ''));
 		});
+	},
+
+
+	/**
+	 * Own period of the net bank: only the ones shorter than the period of the chart, 0 = that period itself.
+	 */
+	NetOwn: (s) => InvestChart.NetDays.includes(s.chart.netDays) && (!s.days || s.chart.netDays < s.days) ? s.chart.netDays : 0,
+	NetSwitch: () => {
+		let s = InvestStats.Load(), now = InvestChart.NetOwn(s), t = (key, n) => FH.helper.str.Replacer(FH.t('Boxes.' + key), { n: n });
+		return InvestChart.NetDays.filter(v => !v || !s.days || v < s.days).map(v =>
+			`<u class="is-pick${v === now ? ' on' : ''}" data-net-days="${v}" title="${FH.HTML.escapeHtml(t('InvestChart.NetDays.' + (v ? 'on' : 0) + 'Desc', v))}">${v || s.days ? t('InvestStats.Days', v || s.days) : t('InvestStats.All')}</u>`).join('');
 	},
 
 
@@ -1481,13 +1498,13 @@ let InvestChart = {
 		// new panels need their height even at the same size
 		$box[0].fitKey = null;
 		InvestChart.Fit();
-		// net bank: only the last NetDays on its own axis, moving along (20.12.2026)
+		// net bank: only its own last days on its own axis, moving along (20.12.2026)
 		let netAxis = null;
 		if (data.mode === 'sum' && panels[0]?.[0].kind === 'bank') {
-			let own = s.chart.netDays ? InvestChart.NetDays : 0, days = own && (!s.days || own < s.days) ? own : s.days;
+			let days = InvestChart.NetOwn(s) || s.days;
 			netAxis = data.axis;
 			if (days !== s.days) {
-				let net = InvestChart.Series(all, InvestChart.Rows, d, Object.assign({}, s, { days: days, step: InvestChart.NetStep, chart: Object.assign({}, s.chart, { metrics: ['net'] }) }));
+				let net = InvestChart.Series(all, InvestChart.Rows, d, Object.assign({}, s, { days: days, step: InvestChart.NetSteps[days], chart: Object.assign({}, s.chart, { metrics: ['net'] }) }));
 				panels[0] = net.series.filter(x => x.group === 'bank');
 				netAxis = net.axis;
 			}
@@ -1858,6 +1875,8 @@ let InvestChart = {
 				$('#invest-chart .is-tip').hide();
 				InvestChart.DrawOut($(this).closest('.is-fan')[0]);
 			})
+			// net bank: 2 / 7 days / all
+			.on('click', '[data-net-days]', function () { InvestChart.Set({ netDays: Number(this.dataset.netDays) }); })
 			// friends panel: all friends / only the snipe ones (its figure), FP / BP / gold BP (beside the buttons)
 			.on('click', '[data-friends-who]', function () { InvestChart.Set({ friendsWho: this.dataset.friendsWho }); })
 			.on('click', '[data-friends-next]', () => {
@@ -1877,14 +1896,10 @@ let InvestChart = {
 		let t = key => FH.t('Boxes.InvestChart.' + key), c = InvestStats.Load().chart;
 		$('#InvestmentSettingsBox').html(`<p>${t('NetView')}:</p><p class="ic-net-view">`
 			+ ['share', 'fp'].map(v => `<button class="btn btn-slim${c.net === v ? ' btn-active' : ''}" data-net-view="${v}" title="${FH.HTML.escapeHtml(t('NetView.' + v + 'Desc'))}">${t('NetView.' + v)}</button>`).join(' ')
-			+ '</p><p class="ic-net-days">'
-			+ [InvestChart.NetDays, 0].map(v => `<button class="btn btn-slim${!!c.netDays === !!v ? ' btn-active' : ''}" data-net-days="${v}" title="${FH.HTML.escapeHtml(t('NetDays.' + (v ? 'on' : 0) + 'Desc'))}">${v ? FH.helper.str.Replacer(FH.t('Boxes.InvestChart.NetAxisDays'), { n: v }) : t('NetDays.0')}</button>`).join(' ') + '</p>');
+			+ '</p>');
 	};
 	$(document).on('click', '#InvestmentSettingsBox [data-net-view]', function () {
 		$(this).addClass('btn-active').siblings().removeClass('btn-active');
 		InvestChart.Set({ net: this.dataset.netView });
-	}).on('click', '#InvestmentSettingsBox [data-net-days]', function () {
-		$(this).addClass('btn-active').siblings().removeClass('btn-active');
-		InvestChart.Set({ netDays: Number(this.dataset.netDays) });
 	});
 }

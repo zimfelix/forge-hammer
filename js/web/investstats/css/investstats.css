@@ -234,7 +234,8 @@
 	border-radius: 0;
 }
 
-/* the plot lies over the head and took the clicks on Now | Time */
+/* the plot lies over the head and took the clicks on Now | Time, also on the period of the net bank */
+#invest-stats .is-panel > span:has([data-net-days]),
 #invest-stats .is-fan[data-flow="out"] > span {
 	z-index: 1;
 }
@@ -249,7 +250,7 @@
 }
 
 /* figure of the friends panel: All | Snipe and the unit look clickable */
-#invest-stats :is(.is-friends-fig, .is-fan > span) .is-pick {
+#invest-stats :is(.is-friends-fig, .is-fan > span, .is-panel > span) .is-pick {
 	margin-left: 3px;
 	padding: 0 3px;
 	border-radius: 3px;
@@ -258,11 +259,11 @@
 	opacity: 0.55;
 }
 
-#invest-stats :is(.is-friends-fig, .is-fan > span) .is-pick:hover {
+#invest-stats :is(.is-friends-fig, .is-fan > span, .is-panel > span) .is-pick:hover {
 	opacity: 1;
 }
 
-#invest-stats :is(.is-friends-fig, .is-fan > span) .is-pick.on {
+#invest-stats :is(.is-friends-fig, .is-fan > span, .is-panel > span) .is-pick.on {
 	background: rgba(255, 255, 255, 0.13);
 	opacity: 1;
 }
