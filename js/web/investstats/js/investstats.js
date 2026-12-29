@@ -43,12 +43,12 @@ let InvestStats = {
 		let s = InvestStats.Load(), time = InvestChart.FlowTime;
 		// the outcome starts with the bands of now
 		InvestChart.FlowTime = false;
-		// the friends panel starts with all friends in FP (wish of the user, 21.12.2026)
-		if (!time && !s.days && s.chart.arc && (s.chart.friendsWho || 'all') === 'all' && (s.chart.unit || 'fp') === 'fp') return;
+		// the friends panel starts with all friends and its standard value (wish of the user, 21.12.2026; the index since 29.12.)
+		if (!time && !s.days && s.chart.arc && (s.chart.friendsWho || 'all') === 'all' && s.chart.unit === InvestChart.Defaults.unit) return;
 		s.days = 0;
 		s.chart.arc = true;
 		s.chart.friendsWho = 'all';
-		s.chart.unit = 'fp';
+		s.chart.unit = InvestChart.Defaults.unit;
 		FH.Storage.setItem(InvestStats.Key, JSON.stringify(s));
 		if (draw) InvestStats.Refresh();
 	},
