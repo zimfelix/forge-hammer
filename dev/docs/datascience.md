@@ -121,3 +121,11 @@ Ablage lokal in `dev/mockups/screenshots/` (nicht committen). Vorhanden: `2026-1
 | ab Platz 6 | −3, 92 % Verlust | klar, aber winzig |
 
 **Grenzen:** nur fertige Invests (ca. 1.190 unsichere laufen noch, schnelle LGs sind überrepräsentiert), 11 Tage, Beobachtung statt Experiment; „am Ende sicher“ steht erst hinterher fest. Der Ertrag je Invest war in der zweiten Hälfte meist niedriger.
+
+### Absichern, warten oder aufsteigen? (29.12., gleiche Daten)
+
+- **Absichern gegen Warten, nur Fälle mit Gewinn nach dem Absichern** (19 beim ersten, 26 beim letzten passenden Schnappschuss, nichts nachgelegt): nicht entscheidbar. Vorteil Absichern Ø +735 [-411; 3061], ohne die zwei größten Ø -234, besser in 10 von 19 (16 von 26). Ein Fall mit ca. 18.000 FP trägt den Durchschnitt. Absichern ist dabei bestenfalls gerechnet.
+- **Alle Fälle Platz 1-2, über 50 % voll** (n = 130): warten Ø +201, absichern Ø -1.936.
+- **Belohnungen anderer Plätze** sind ableitbar: Platz 1 / 2 / 3 / 4 = Faktor 2 / 3 / 4 (n = 40 / 12 / 7), Platz 4 / 5 ca. 5 (n = 1).
+- **Aufsteigen nur aus der Liste:** Endstand >= Stufe / (Platz + 1) wäre immer sicher, bringt aber bei 0 von 952 offenen LGs Gewinn. Bestenfalls-Rechnung: 190 Kandidaten, unbrauchbar, weil die FP der anderen fehlen (Median 89 % voll). Früher nachgelegt und aufgestiegen: 35 Fälle, Ø -102, 25 mit Verlust.
+- **Folge:** Gewinn durch Aufsteigen ist erst nach dem Öffnen des LG berechenbar (`Rankings` hat FP und Belohnung jedes Platzes).

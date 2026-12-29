@@ -371,7 +371,7 @@ Object.assign(Investment, {
 	// $ in three views (wish of the user, 29.12.2026), the first one is the standard. Of 115 such places not paid into again
 	// only 17 would have brought a profit after securing, waiting brought +206 FP on average (dev/docs/investment.md)
 	SecureViews: ['profit', 'late', 'all'],
-	SecureLate: 0.85,
+	SecureLate: 0.75,
 
 
 	/**
