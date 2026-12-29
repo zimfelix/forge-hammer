@@ -454,12 +454,16 @@ Object.assign(Investment, {
 	/**
 	 * ▲ (wish of the user, 29.12.2026): places that bring a certain profit. The list has no FP of the others, so it only gives
 	 * candidates (ClimbScan); the numbers are exact once the GB was opened in the game (SeeClimb).
-	 * { key: { l level, p progress, o own FP, t time, h: { q place, c cost, v profit, b blueprints, n profit of the present place } or none, x ticked by hand,
+	 * { key: { l level, p progress, o own FP, t time, h: { q place, c cost, v profit, b blueprints, n profit of the present place }, w 1 = blueprints counted (◆) or none, x ticked by hand,
 	 * s was shown in ▲ in this visit: stays with its tick } }. Good until somebody else pays in.
 	 */
 	ClimbKey: 'InvestmentClimbs',
 	ClimbRank: 3,
 	ClimbMin: 100,
+	// FP a blueprint may cost, only for the special buildings (◆). A first value of the user (29.12.2026)
+	ClimbBP: 50,
+	// blueprints of place 1 to 5 against each other, only for the candidates
+	ClimbShare: [0, 9, 6, 5, 4, 3],
 	GetClimb: () => JSON.parse(FH.Storage.getItem(Investment.ClimbKey) || '{}') || {},
 
 
@@ -468,21 +472,21 @@ Object.assign(Investment, {
 	 * left. A better place must bring more than the present one only when that is certain already: a place anybody can
 	 * still take is no reason to leave a certain profit (29.12.2026, Arc of a stranger: +230 certain, +341 not). null = nothing to win.
 	 * The same cost as in the GB calculator. Now and then less would do (several would have to pass at once), never more.
-	 * rivals: FP of the others without the owner, rewards: { place: FP with the Arc bonus }
+	 * rivals: FP of the others without the owner, rewards: { place: FP with the Arc bonus }, extra: { place: worth of its blueprints in FP }
 	 */
-	CalcClimb: (own, rest, rank, rivals, rewards) => {
+	CalcClimb: (own, rest, rank, rivals, rewards, extra = {}) => {
 		let fp = rivals.slice().sort((a, b) => b - a), best = null,
 			held = rank > 0 && rank <= 5 && Math.max((fp[rank - 1] || 0) + 1 - own, Math.ceil(((fp[rank - 1] || 0) + rest - own) / 2)) <= 0,
-			now = held ? (rewards[rank] || 0) - own : 0;
+			now = held ? (rewards[rank] || 0) + (extra[rank] || 0) - own : 0;
 		for (let q = 1; q <= 5 && q <= (rank || 5); q++) {
 			let f = fp[q - 1] || 0,
 				// a tie keeps the earlier one: one more than now, not less than all he can still reach
 				c = Math.max(f + 1 - own, Math.ceil((f + rest - own) / 2)),
-				v = (rewards[q] || 0) - own - c;
-			if (c <= 0 || c > rest || v <= 0 || (q !== rank && v <= now)) continue;
-			if (!best || v > best.v) best = { q: q, c: c, v: v };
+				v = (rewards[q] || 0) - own - c, worth = v + (extra[q] || 0);
+			if (c <= 0 || c > rest || worth <= 0 || (q !== rank && worth <= now)) continue;
+			if (!best || worth > best.worth) best = { q: q, c: c, v: v, worth: worth };
 		}
-		return best;
+		return best && { q: best.q, c: best.c, v: best.v };
 	},
 
 
@@ -493,14 +497,18 @@ Object.assign(Investment, {
 		if (!total || isNaN(boost)) return;
 		let places = list.filter(r => r.rank > 0), mine = places.find(r => r.player?.player_id === FH.Player.ID),
 			plus = n => FH.Main.round((n || 0) * (100 + boost) / 100),
+			special = Investment.IsSpecialGB(gb.Entity.cityentity_id),
+			prints = r => plus(ProfitTracker.Blueprints(r.reward, gb.Tier === 'gold')),
 			hit = Investment.CalcClimb(own, total - paid, mine?.rank, places.filter(r => r !== mine).map(r => r.forge_points || 0),
-				Object.fromEntries(places.filter(r => r.reward).map(r => [r.rank, plus(r.reward.strategy_point_amount)]))),
+				Object.fromEntries(places.filter(r => r.reward).map(r => [r.rank, plus(r.reward.strategy_point_amount)])),
+				special ? Object.fromEntries(places.filter(r => r.reward).map(r => [r.rank, prints(r) * Investment.ClimbBP])) : {}),
 			climb = Investment.GetClimb(), old = climb[key],
 			row = Investment.GetFilter().pick === 'climb' ? Investment.ClimbScan().get(key) : null;
 		// what the present place would bring if it lasts, for the tooltip
 		if (hit && hit.q !== mine?.rank) hit.n = plus(mine?.reward?.strategy_point_amount) - own;
-		if (hit) hit.b = plus(ProfitTracker.Blueprints(places.find(r => r.rank === hit.q).reward, gb.Tier === 'gold'));
+		if (hit) hit.b = prints(places.find(r => r.rank === hit.q));
 		climb[key] = { l: level, p: paid, o: own, t: Date.now() };
+		if (special) climb[key].w = 1;
 		if (hit) climb[key].h = hit;
 		// ticked by hand and nothing new since
 		if (old?.x && old.o === own && Investment.IsWorked(old, level, paid, own)) climb[key].x = 1;
@@ -515,15 +523,17 @@ Object.assign(Investment, {
 	 * best known place of the same building and level (dev/docs/datascience.md).
 	 */
 	ClimbScan: () => {
-		let climb = Investment.GetClimb(), first = new Map(), found = new Map(),
+		let climb = Investment.GetClimb(), first = new Map(), found = new Map(), blue = new Map(),
+			// looked up once per building
+			special = gb => blue.has(gb) ? blue.get(gb) : (blue.set(gb, Investment.IsSpecialGB(gb)), blue.get(gb)),
 			rows = $('#InvestmentTable tbody tr[data-status]').toArray().map(el => {
 				let d = el.dataset, num = s => Number(el.querySelector(s)?.dataset.number) || 0,
-					r = { key: d.key, id: d.gb + '|' + d.level, status: d.status, level: Number(d.level) || 0, own: Number(d.fp) || 0, p: Number(d.progress) || 0, max: Number(d.maxProgress) || 0, rank: num('td.gbrank'), back: num('td.gbback') };
+					r = { key: d.key, id: d.gb + '|' + d.level, status: d.status, level: Number(d.level) || 0, own: Number(d.fp) || 0, p: Number(d.progress) || 0, max: Number(d.maxProgress) || 0, rank: num('td.gbrank'), back: num('td.gbback'), bp: num('td.gbblueprints'), special: special(d.gb) };
 				if (r.back > 0 && r.rank >= 1 && r.rank <= 5 && !(first.get(r.id)?.rank <= r.rank)) first.set(r.id, r);
 				return r;
 			});
 		for (let r of rows) {
-			let w = climb[r.key], known = Investment.IsWorked(w, r.level, r.p, r.own);
+			let w = climb[r.key], known = Investment.IsWorked(w, r.level, r.p, r.own) && !!w.w === r.special; // ◆ changed: check again
 			if (known && w.h && !w.x && r.own <= w.o) {
 				found.set(r.key, { done: false, hit: w });
 				continue;
@@ -542,6 +552,7 @@ Object.assign(Investment, {
 					for (let i = from.rank; i < q; i++) back /= i + 1;
 				}
 				let v = back - r.own - (q === r.rank ? Investment.SecureCost(r.own, rest) : Math.max(1, Math.ceil(rest / 2)));
+				if (r.special) v += r.bp * Investment.ClimbShare[q] / Investment.ClimbShare[r.rank] * Investment.ClimbBP;
 				if (v >= Investment.ClimbMin) {
 					found.set(r.key, { done: false });
 					break;
@@ -557,7 +568,9 @@ Object.assign(Investment, {
 		let r = found.get(row.dataset.key), cell = row.querySelector('td.progress'), h = r?.hit?.h;
 		row.dataset.work = r?.done ? '1' : '0';
 		if (h && cell) {
-			cell.dataset.climb = `▲${h.q}  −${h.c}  +${h.v}`;
+			let short = n => n >= 10000 ? (n / 1000).toFixed(1) + 'K' : n;
+			// with blueprints where they count, there the FP can be a loss
+			cell.dataset.climb = `▲${h.q}  −${short(h.c)}  ${h.v < 0 ? '−' : '+'}${short(Math.abs(h.v))}` + (r.hit.w ? `  ${h.b}BP` : '');
 			cell.title = FH.helper.str.Replacer(FH.t('Boxes.Investment.Climb.Tip'), { place: h.q, cost: h.c, profit: h.v, bp: h.b, now: row.dataset.progress + ' / ' + row.dataset.maxProgress, time: moment(r.hit.t).format(FH.t('DateTime')) })
 				+ (h.n > 0 ? ' ' + FH.helper.str.Replacer(FH.t('Boxes.Investment.Climb.Now'), { profit: h.n }) : '');
 		}
@@ -572,10 +585,10 @@ Object.assign(Investment, {
 
 	// ticked by hand or hotkey, like Work
 	TickClimb: (list) => {
-		let climb = Investment.GetClimb();
+		let climb = Investment.GetClimb(), gbs = new Map($('#InvestmentTable tbody tr[data-key]').toArray().map(el => [el.dataset.key, el.dataset.gb]));
 		for (let g of list) {
 			let old = climb[g.key], known = Investment.IsWorked(old, g.level, g.p, g.own);
-			climb[g.key] = Object.assign(known ? old : { l: g.level, p: g.p, o: g.own, t: Date.now() }, { x: 1, s: 1 });
+			climb[g.key] = Object.assign(known ? old : { l: g.level, p: g.p, o: g.own, t: Date.now() }, { x: 1, s: 1, w: Investment.IsSpecialGB(gbs.get(g.key)) ? 1 : undefined });
 		}
 		FH.Storage.setItem(Investment.ClimbKey, JSON.stringify(climb));
 	},
