@@ -999,6 +999,7 @@
 #InvestmentBody .inv-cat-snipe { background: rgb(70, 170, 70); border-color: rgb(70, 170, 70); }
 #InvestmentBody .inv-cat-unknown { background: rgb(150, 110, 200); border-color: rgb(150, 110, 200); }
 #InvestmentBody .inv-cat-stranger { border-style: dashed; color: #bbb; }
+#InvestmentBody .inv-cat-guild { background: url('../../x_img/guildmarker.png') center / auto 9px no-repeat; }
 #InvestmentBody .inv-cat-head { border-color: #777; }
 
 #invest-news .news-cat {

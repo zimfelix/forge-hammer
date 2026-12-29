@@ -143,6 +143,21 @@ Object.assign(Investment, {
 
 
 	/**
+	 * Changes of the guild while playing (29.12.2026): a full member list without a player whose last known guild is the own
+	 * one = has left. Joining and other guilds come with the next data of the player (clan_id).
+	 */
+	SeeGuildList: (members) => {
+		if (!Array.isArray(members) || !members.length || !FH.Guild.ID) return;
+		let ids = new Set(members.map(m => String(m.player_id)));
+		for (let [id, d] of Object.entries(FH.Players.Dict || {})) {
+			if (ids.has(id) || Number(id) === FH.Player.ID || !Investment.IsGuildmate(id)) continue;
+			d.ClanId = null;
+			d.IsGuildMember = false;
+		}
+	},
+
+
+	/**
 	 * The only case that is ticked off by itself (wish of the user, 21.12.2026): neither a friend (any more) nor in the own
 	 * guild, and the place is safe. Everything else stays until it is ticked off or opened: safe at a friend or in the guild,
 	 * out, unsafe at a stranger.
@@ -165,22 +180,32 @@ Object.assign(Investment, {
 	SpecialMemo: null,
 
 
-	CatOrder: { snipe: 0, stranger: 1, unknown: 2, group: 3, friend: 4, open: 5 },
-	CatLetters: { snipe: 'S', stranger: '–', unknown: '?', group: 'B', friend: 'F', open: '' },
+	CatOrder: { snipe: 0, stranger: 1, guild: 2, unknown: 3, group: 4, friend: 5, open: 6 },
+	CatLetters: { snipe: 'S', stranger: '–', guild: '', unknown: '?', group: 'B', friend: 'F', open: '' },
 
 
 	/**
-	 * Category chip like in the friends compass, strangers get their own one.
+	 * What the chip shows: the category of the compass; without one the guild sign while in the same guild (wish of the user,
+	 * 29.12.2026), else stranger or open. Only the display, nothing is decided by it.
+	 */
+	ChipCat: (playerId) => {
+		let cat = Investment.FriendCat(playerId) || 'stranger';
+		return (cat === 'stranger' || cat === 'open') && Investment.IsGuildmate(playerId) ? 'guild' : cat;
+	},
+
+
+	/**
+	 * Category chip like in the friends compass, strangers and guild members get their own one.
 	 */
 	BuildCatChip: (playerId) => {
-		let cat = Investment.FriendCat(playerId) || 'stranger',
+		let cat = Investment.ChipCat(playerId),
 			name = { friend: 'Friend', group: 'Group', snipe: 'Snipe', unknown: 'Unknown' }[cat],
-			title = name ? FH.t('Boxes.FriendsCompass.Cat.' + name) : FH.t('Boxes.Investment.Cat.' + (cat === 'stranger' ? 'Stranger' : 'Open'));
+			title = name ? FH.t('Boxes.FriendsCompass.Cat.' + name) : FH.t('Boxes.Investment.Cat.' + ({ stranger: 'Stranger', guild: 'Guild' }[cat] || 'Open'));
 		return `<span class="inv-cat inv-cat-${cat}" title="${FH.HTML.escapeHtml(title)}">${Investment.CatLetters[cat]}</span>`;
 	},
 
 
-	BuildCatCell: (playerId) => `<td class="is-number text-center cat-cell" data-number="${Investment.CatOrder[Investment.FriendCat(playerId) || 'stranger']}">${Investment.BuildCatChip(playerId)}</td>`,
+	BuildCatCell: (playerId) => `<td class="is-number text-center cat-cell" data-number="${Investment.CatOrder[Investment.ChipCat(playerId)]}">${Investment.BuildCatChip(playerId)}</td>`,
 
 
 	// page compass: off after every start, switching it on only lasts until then
@@ -1023,3 +1048,13 @@ Object.assign(Investment, {
 		return Investment.ShowRun;
 	};
 })();
+
+// guild: own one and who is in it, also when it changes while playing (29.12.2026)
+FH.proxy.addHandler('ClanService', 'getOwnClanData', (data) => {
+	let clan = data.responseData;
+	if (typeof clan?.id !== 'number') return;
+	FH.Guild.ID = clan.id;
+	Investment.SeeGuildList(clan.members);
+});
+FH.proxy.addHandler('OtherPlayerService', 'getClanMemberList', (data) => Investment.SeeGuildList(data.responseData));
+FH.proxy.addHandler('OtherPlayerService', 'getSocialList', (data) => Investment.SeeGuildList(data.responseData?.guildMembers));

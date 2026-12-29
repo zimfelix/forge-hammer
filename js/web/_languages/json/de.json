@@ -1080,6 +1080,7 @@
   "Boxes.PlayerTrace.Legend": "<span style=\"color:rgb(90,180,90)\">○</span> <span style=\"color:rgb(230,190,50)\">○</span> <span style=\"color:rgb(220,70,70)\">○</span> Ring = <strong>Schätzung</strong> für alle anderen Spieler aus eigener Beobachtung: wann sich ihre Punkte zuletzt geändert haben bzw. wann sie zuletzt etwas in deiner Stadt gemacht haben (Ereignisse). Gleiche Farbgrenzen (unter 2 / 2–6 / 7+ Tage). Wird genauer, je öfter du den Spieler siehst; Details im Tooltip.",
   "Boxes.Investment.Cat.Desc": "Kategorie im Freunde-Kompass<br>Nur S und Fremde (–) brauchen einen Blick, die anderen werden automatisch abgehakt",
   "Boxes.Investment.Cat.Stranger": "Kein Freund, zählt wie Snipe",
+  "Boxes.Investment.Cat.Guild": "In deiner Gilde",
   "Boxes.Investment.Cat.Open": "Freund ohne Kategorie",
   "Boxes.Investment.Check.Desc": "Neue FP gesehen<br>Klick hier = alle abhaken",
   "Boxes.BoxLayout.Reopened": "Boxen vom letzten Mal geöffnet",
