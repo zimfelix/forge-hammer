@@ -6,7 +6,7 @@ v2 · 28 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-pe
 
 Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineering](ENGINEERING.md)
 
-## Proof of concept: the power start
+## POC: the power start
 
 **Day 13, one week of it inactive: Arc 80+, more than 250,000 FP spent.** Sniping from the very beginning is what paid for it.
 
