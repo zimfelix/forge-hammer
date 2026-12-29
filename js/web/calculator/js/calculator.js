@@ -793,10 +793,12 @@ let Calculator = {
 
 	/** GB List */
 
-	// manual ignores the message threshold
+	// manual ignores the message threshold and the auto open setting
 	showToPay: (ReadyToOpen = Calculator.ReadyToOpen, manual = false) => {
 
-		if (!Settings.GetSetting('CalcGBReminder')) return;
+		let isOpen = $('#calcReminder').length > 0;
+
+		if (!manual && !isOpen && !Settings.GetSetting('CalcGBReminder')) return;
 		if (!Calculator.ConversationContentBeforeSend || !Calculator.ConversationContentNew) return;
 		if (!ReadyToOpen) return;
 		
@@ -835,8 +837,6 @@ let Calculator = {
 				output.push(`<div class="gbEntry clickable" data-line="${escapedLine}">${highlight ? `${info} <b>${highlight}</b>` : info}</div>`);
 			}
 		}
-		let isOpen = $('#calcReminder').length > 0;
-
 		if (output.length === 0) {
 			if (isOpen) $('#calcReminder').remove();
 			return;
@@ -862,10 +862,10 @@ let Calculator = {
 		});
 	},
 
-	// minimum number of entries to open the list automatically (default 2)
+	// minimum number of entries to open the list automatically (default 1)
 	GetToPayThreshold: () => {
 		let v = parseInt(FH.Storage.getItem('CalcGBReminderThreshold'));
-		return (isNaN(v) || v < 1) ? 2 : v;
+		return (isNaN(v) || v < 1) ? 1 : v;
 	},
 
 	GetToPayAutoClose: () => {
@@ -896,7 +896,7 @@ let Calculator = {
 		FH.Storage.setItem('CalcGBReminderAutoClose', $("#CalcGBReminderAutoClose").is(':checked'));
 
 		let threshold = parseInt($('#CalcGBReminderThreshold').val());
-		if (isNaN(threshold) || threshold < 1) threshold = 2;
+		if (isNaN(threshold) || threshold < 1) threshold = 1;
 		FH.Storage.setItem('CalcGBReminderThreshold', threshold);
 
 		$(`#calcReminderSettingsBox`).remove();
