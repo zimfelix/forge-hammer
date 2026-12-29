@@ -432,10 +432,12 @@ Object.assign(Investment, {
 	/**
 	 * Order without a sorted column: the ones marked by hand on top, not the special buildings (blue, 19.12.2026, wish
 	 * of the user), then the order of the list. With a filter or search the state comes first (wish of the user,
-	 * 21.12.2026): unsafe, then safe (green), then out (grey), each by # (page/row in the game).
+	 * 21.12.2026): unsafe, then safe (green), then out (grey), each by # (page/row in the game). With $ the special buildings
+	 * (blue) first, then by player (wish of the user, 29.12.2026).
 	 */
 	IsFiltered: () => {
 		let f = Investment.GetFilter();
+		if (f.pick === 'secure') return 'secure';
 		return f.text.trim() !== '' || f.status !== 'all' || f.mark !== 'all' || !!f.pick || f.fpMin !== '' || f.fpMax !== '';
 	},
 
@@ -446,7 +448,9 @@ Object.assign(Investment, {
 			byHand = el => Investment.MarkColors.includes(el.dataset.mark) ? 1 : 0,
 			order = el => Number(el.id.replace('invhist', '')),
 			// # = page/row in the game's list (first cell), – last
-			place = el => Number(el.children[0]?.dataset.number ?? 9999);
+			place = el => Number(el.children[0]?.dataset.number ?? 9999),
+			special = el => Investment.IsSpecialGB(el.dataset.gb) ? 0 : 1, player = el => el.children[1]?.dataset.text || '';
+		if (filtered === 'secure') return special(a) - special(b) || player(a).localeCompare(player(b)) || place(a) - place(b) || order(a) - order(b);
 		return state(a) - state(b) || byHand(b) - byHand(a) || (filtered ? place(a) - place(b) : 0) || order(a) - order(b);
 	},
 
