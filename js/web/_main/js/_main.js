@@ -905,6 +905,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		Calculator.ConversationContentNew = data.responseData.text;
 		Calculator.ConversationContentBeforeSend = Calculator.ConversationContent;
 		Calculator.ReadyToOpen = true;
+		Calculator.showToPay(); // right away, closing the thread resets ReadyToOpen
 	});
 
 })();
