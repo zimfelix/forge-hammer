@@ -175,6 +175,21 @@ let InvestDepth = {
 
 
 	/**
+	 * Evenly spaced points plus the highest and lowest real value between two of them, where it is outside of both: else a
+	 * fall and the rise after it are not drawn at all (29.12.2026, goods: 38k in the evening, 45k two hours later).
+	 */
+	Turns: (even, points) => even.flatMap((a, i) => {
+		let b = even[i + 1];
+		if (!b) return [a];
+		let within = points.filter(p => p.x > a.x && p.x < b.x);
+		if (!within.length) return [a];
+		let low = within.reduce((m, p) => p.y < m.y ? p : m), high = within.reduce((m, p) => p.y > m.y ? p : m),
+			add = [low.y < Math.min(a.y, b.y) ? low : null, high.y > Math.max(a.y, b.y) ? high : null].filter(Boolean);
+		return [a].concat(add.sort((p, q) => p.x - q.x));
+	}),
+
+
+	/**
 	 * Draws a curve into a .idp element after the layout, in real pixels: straight lines between the real values (a jump
 	 * stays a jump), dots on few points, smallest and largest value, start and end of the time. data-goal: dashed line.
 	 */
@@ -198,12 +213,16 @@ let InvestDepth = {
 		// smooth like the statistics (BP, 20.12.2026): the stock at evenly spaced times, a monotone curve through them, no
 		// lines for the smallest and largest value; first and last value stay exact
 		if (smooth && points.length > 1 && typeof GBLevels !== 'undefined') {
-			let n = Math.min(16, Math.max(points.length, 3)), at = v => {
+			// data-steps: more points for a stock that moves within hours (goods, 29.12.2026: 16 were one per 21 h, a dip and
+			// the way up again in one night were not drawn)
+			let n = Math.min(Number(el.dataset.steps) || 16, Math.max(points.length, 3)), at = v => {
 				let i = points.findLastIndex(p => p.x <= v), a = points[i], b = points[i + 1];
 				if (i < 0) return points[0].y;
 				return !linear || !b || b.x === a.x ? a.y : a.y + (b.y - a.y) * (v - a.x) / (b.x - a.x);
 			};
-			d = GBLevels.Path(Array.from({ length: n }, (_, i) => { let v = x0 + (x1 - x0) * i / (n - 1); return [x(v), y(i === n - 1 ? points.at(-1).y : at(v))]; })) || d;
+			let even = Array.from({ length: n }, (_, i) => { let v = x0 + (x1 - x0) * i / (n - 1); return { x: v, y: i === n - 1 ? points.at(-1).y : at(v) }; });
+			if (el.dataset.steps) even = InvestDepth.Turns(even, points);
+			d = GBLevels.Path(even.map(p => [x(p.x), y(p.y)])) || d;
 		}
 		if (smooth && !mini && !axes) {
 			let fmt = InvestStats.Day * 1.5 > x1 - x0 ? 'HH:mm' : 'DD.MM.';
@@ -444,10 +463,10 @@ let InvestBP = {
 	 * Net curve with axes and mouse; real = time of the first stock seen, before it the values are worked back (≈).
 	 * No change figure beside the value (wish of the user, 20.12.2026: confusing).
 	 */
-	Side: (title, points, color, desc, real, extra = '') => {
+	Side: (title, points, color, desc, real, extra = '', steps = 0) => {
 		let last = points.at(-1)?.y ?? 0;
 		return `<div class="id-cell" title="${FH.HTML.Tooltip(desc)}"><div class="id-sh"><span>${title}</span><b style="color:${color}">${InvestDepth.Num(last)}</b>${extra}</div>`
-			+ `<div class="idp" data-smooth="1" data-axes="1"${real ? ` data-real="${real}"` : ''} data-points='${JSON.stringify(points)}' data-color="${color}"></div></div>`;
+			+ `<div class="idp" data-smooth="1" data-axes="1"${steps ? ` data-steps="${steps}"` : ''}${real ? ` data-real="${real}"` : ''} data-points='${JSON.stringify(points)}' data-color="${color}"></div></div>`;
 	},
 
 
@@ -739,6 +758,8 @@ let InvestGoods = {
 	},
 
 
+	// points of the two small curves, like the big one (Thin)
+	Steps: 60,
 	Stock: (id) => Number(FH.RessourceStock?.[id] ?? InvestGoods.Readings.at(-1)?.stock?.[id]) || 0,
 
 
@@ -1068,8 +1089,8 @@ let InvestGoods = {
 			+ InvestGoods.OriginHtml() + `</div>`
 			+ `</div>`;
 		return `<div class="idw id-bpw id-goodsw">${grid}${wall}<div class="id-side">`
-			+ InvestBP.Side(t('NetGoods'), netto, InvestDepth.Colors[5], t('NetGoodsDesc'), real, `<span class="id-bigbtn" data-goods-big="1" title="${FH.HTML.Tooltip(t('BigDesc'))}">⤢</span>`)
-			+ InvestBP.Side(select, picked, InvestDepth.Colors[4], t('PickDesc'), real)
+			+ InvestBP.Side(t('NetGoods'), netto, InvestDepth.Colors[5], t('NetGoodsDesc'), real, `<span class="id-bigbtn" data-goods-big="1" title="${FH.HTML.Tooltip(t('BigDesc'))}">⤢</span>`, InvestGoods.Steps)
+			+ InvestBP.Side(select, picked, InvestDepth.Colors[4], t('PickDesc'), real, '', InvestGoods.Steps)
 			+ `</div></div>` + (InvestGoods.Detail !== null ? InvestGoods.DetailHtml(s.goals[InvestGoods.Detail]) : '')
 			+ (InvestGoods.Big ? InvestGoods.BigHtml(s) : '');
 	},
