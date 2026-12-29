@@ -896,7 +896,7 @@
 	color: #ffb45e;
 }
 
-#InvestmentBody tr[data-grown="0"][data-seen="0"] .invest-check {
+#InvestmentBody tr[data-grown="0"][data-seen="0"]:not([data-work]) .invest-check {
 	visibility: hidden;
 }
 
@@ -926,8 +926,7 @@
 	color: #fff;
 }
 
-/* $ on: its own tick (data-work), whatever "New" says */
-#InvestmentBody tr[data-work] .invest-check { visibility: visible; }
+/* $ on: its own tick (data-work), whatever "New" says. Always shown, see :not([data-work]) above */
 #InvestmentBody tr[data-work="0"] .invest-check { background: none; border-color: #9a9a9a; }
 #InvestmentBody tr[data-work="0"] .invest-check::after { content: none; }
 #InvestmentBody tr[data-work="1"] .invest-check { background: rgb(90, 180, 90); border-color: rgb(90, 180, 90); }

@@ -515,7 +515,7 @@ Object.assign(Investment, {
 	 * Order without a sorted column: the ones marked by hand on top, not the special buildings (blue, 19.12.2026, wish
 	 * of the user), then the order of the list. With a filter or search the state comes first (wish of the user,
 	 * 21.12.2026): unsafe, then safe (green), then out (grey), each by # (page/row in the game). With $ the special buildings
-	 * (blue) first, then by player (wish of the user, 29.12.2026).
+	 * (blue) first, then by # like every other filter (wish of the user, 29.12.2026).
 	 */
 	IsFiltered: () => {
 		let f = Investment.GetFilter();
@@ -525,7 +525,6 @@ Object.assign(Investment, {
 	},
 
 
-	ByName: new Intl.Collator(),
 	// filtered: Investment.IsFiltered(), read once per sort (the filter is parsed from the storage)
 	NeutralCmp: (a, b, filtered) => {
 		let state = el => filtered ? ({ safe: 1, out: 2 })[el.dataset.status] || 0 : 0,
@@ -537,9 +536,8 @@ Object.assign(Investment, {
 				let gb = el.dataset.gb, known = filtered.special;
 				if (!known.has(gb)) known.set(gb, Investment.IsSpecialGB(gb) ? 0 : 1);
 				return known.get(gb);
-			},
-			player = el => el.children[1]?.dataset.text || '';
-		if (filtered?.special) return special(a) - special(b) || Investment.ByName.compare(player(a), player(b)) || place(a) - place(b) || order(a) - order(b);
+			};
+		if (filtered?.special) return special(a) - special(b) || place(a) - place(b) || order(a) - order(b);
 		return state(a) - state(b) || byHand(b) - byHand(a) || (filtered ? place(a) - place(b) : 0) || order(a) - order(b);
 	},
 
