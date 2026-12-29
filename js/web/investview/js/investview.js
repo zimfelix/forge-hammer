@@ -354,6 +354,7 @@ Object.assign(Investment, {
 		if (fresh) {
 			Investment.LookPending = Investment.JumpPending = true;
 			Investment.EndWork();
+			Investment.EndClimb();
 		}
 		$('#invest-look').removeClass('btn-active');
 		$('#invest-filter-status').val('all');
@@ -365,7 +366,8 @@ Object.assign(Investment, {
 
 
 	// special filters right of ◆ (wish of the user, 29.12.2026): secure = worth securing, passed = somebody has overtaken
-	Picks: { secure: '$', passed: '▼' },
+	// climb = a better place with a certain profit (or the own one made certain)
+	Picks: { secure: '$', passed: '▼', climb: '▲' },
 	SecureRank: 2,
 	SecureProgress: 0.5,
 	// $ in three views (wish of the user, 29.12.2026), the first one is the standard. Of 115 such places not paid into again
@@ -450,14 +452,159 @@ Object.assign(Investment, {
 
 
 	/**
-	 * $ or ▼ on and on the screen: keys of its rows (open = only those not ticked yet), else null. The head of ✓ and the
+	 * ▲ (wish of the user, 29.12.2026): places that bring a certain profit. The list has no FP of the others, so it only gives
+	 * candidates (ClimbScan); the numbers are exact once the GB was opened in the game (SeeClimb).
+	 * { key: { l level, p progress, o own FP, t time, h: { q place, c cost, v profit, b blueprints, n profit of the present place } or none, x ticked by hand,
+	 * s was shown in ▲ in this visit: stays with its tick } }. Good until somebody else pays in.
+	 */
+	ClimbKey: 'InvestmentClimbs',
+	ClimbRank: 3,
+	ClimbMin: 100,
+	GetClimb: () => JSON.parse(FH.Storage.getItem(Investment.ClimbKey) || '{}') || {},
+
+
+	/**
+	 * Cheapest way to a place nobody can take any more: the q-th of the others (f FP) must not pass even with all FP that are
+	 * left. A better place must bring more than the present one only when that is certain already: a place anybody can
+	 * still take is no reason to leave a certain profit (29.12.2026, Arc of a stranger: +230 certain, +341 not). null = nothing to win.
+	 * The same cost as in the GB calculator. Now and then less would do (several would have to pass at once), never more.
+	 * rivals: FP of the others without the owner, rewards: { place: FP with the Arc bonus }
+	 */
+	CalcClimb: (own, rest, rank, rivals, rewards) => {
+		let fp = rivals.slice().sort((a, b) => b - a), best = null,
+			held = rank > 0 && rank <= 5 && Math.max((fp[rank - 1] || 0) + 1 - own, Math.ceil(((fp[rank - 1] || 0) + rest - own) / 2)) <= 0,
+			now = held ? (rewards[rank] || 0) - own : 0;
+		for (let q = 1; q <= 5 && q <= (rank || 5); q++) {
+			let f = fp[q - 1] || 0,
+				// a tie keeps the earlier one: one more than now, not less than all he can still reach
+				c = Math.max(f + 1 - own, Math.ceil((f + rest - own) / 2)),
+				v = (rewards[q] || 0) - own - c;
+			if (c <= 0 || c > rest || v <= 0 || (q !== rank && v <= now)) continue;
+			if (!best || v > best.v) best = { q: q, c: c, v: v };
+		}
+		return best;
+	},
+
+
+	// GB on the screen (SeeGB)
+	SeeClimb: (gb, key, level, paid, own) => {
+		let total = gb.Entity.state?.forge_points_for_level_up, list = gb.Rankings,
+			boost = typeof Parts !== 'undefined' && typeof Boosts !== 'undefined' ? Number(Parts.GetContributionBoost(gb.Tier)) : NaN;
+		if (!total || isNaN(boost)) return;
+		let places = list.filter(r => r.rank > 0), mine = places.find(r => r.player?.player_id === FH.Player.ID),
+			plus = n => FH.Main.round((n || 0) * (100 + boost) / 100),
+			hit = Investment.CalcClimb(own, total - paid, mine?.rank, places.filter(r => r !== mine).map(r => r.forge_points || 0),
+				Object.fromEntries(places.filter(r => r.reward).map(r => [r.rank, plus(r.reward.strategy_point_amount)]))),
+			climb = Investment.GetClimb(), old = climb[key],
+			row = Investment.GetFilter().pick === 'climb' ? Investment.ClimbScan().get(key) : null;
+		// what the present place would bring if it lasts, for the tooltip
+		if (hit && hit.q !== mine?.rank) hit.n = plus(mine?.reward?.strategy_point_amount) - own;
+		if (hit) hit.b = plus(ProfitTracker.Blueprints(places.find(r => r.rank === hit.q).reward, gb.Tier === 'gold'));
+		climb[key] = { l: level, p: paid, o: own, t: Date.now() };
+		if (hit) climb[key].h = hit;
+		// ticked by hand and nothing new since
+		if (old?.x && old.o === own && Investment.IsWorked(old, level, paid, own)) climb[key].x = 1;
+		if (row) climb[key].s = 1;
+		FH.Storage.setItem(Investment.ClimbKey, JSON.stringify(climb));
+	},
+
+
+	/**
+	 * Rows of ▲: key => { done, hit }. Candidates: place 1 to ClimbRank and at least ClimbMin FP profit in the best case, that
+	 * is those in front have no more than the own FP. Rewards of the other places: place 1 / 2 / 3 / 4 / 5 = factor 2, 3, 4, 5, from the
+	 * best known place of the same building and level (dev/docs/datascience.md).
+	 */
+	ClimbScan: () => {
+		let climb = Investment.GetClimb(), first = new Map(), found = new Map(),
+			rows = $('#InvestmentTable tbody tr[data-status]').toArray().map(el => {
+				let d = el.dataset, num = s => Number(el.querySelector(s)?.dataset.number) || 0,
+					r = { key: d.key, id: d.gb + '|' + d.level, status: d.status, level: Number(d.level) || 0, own: Number(d.fp) || 0, p: Number(d.progress) || 0, max: Number(d.maxProgress) || 0, rank: num('td.gbrank'), back: num('td.gbback') };
+				if (r.back > 0 && r.rank >= 1 && r.rank <= 5 && !(first.get(r.id)?.rank <= r.rank)) first.set(r.id, r);
+				return r;
+			});
+		for (let r of rows) {
+			let w = climb[r.key], known = Investment.IsWorked(w, r.level, r.p, r.own);
+			if (known && w.h && !w.x && r.own <= w.o) {
+				found.set(r.key, { done: false, hit: w });
+				continue;
+			}
+			if (known) {
+				if (w.s) found.set(r.key, { done: true });
+				continue;
+			}
+			if (r.status !== 'unsafe' || r.rank < 1 || r.rank > Investment.ClimbRank) continue;
+			let rest = r.max - r.p, from = first.get(r.id);
+			for (let q = 1; q <= r.rank; q++) {
+				let back = q === r.rank ? r.back : 0;
+				if (!back && from) {
+					back = from.back;
+					for (let i = from.rank; i > q; i--) back *= i;
+					for (let i = from.rank; i < q; i++) back /= i + 1;
+				}
+				let v = back - r.own - (q === r.rank ? Investment.SecureCost(r.own, rest) : Math.max(1, Math.ceil(rest / 2)));
+				if (v >= Investment.ClimbMin) {
+					found.set(r.key, { done: false });
+					break;
+				}
+			}
+		}
+		return found;
+	},
+
+
+	// tick and result of a row while ▲ is on. The result replaces the FP in the bar, all of it is in the tooltip
+	ShowsClimb: (row, found) => {
+		let r = found.get(row.dataset.key), cell = row.querySelector('td.progress'), h = r?.hit?.h;
+		row.dataset.work = r?.done ? '1' : '0';
+		if (h && cell) {
+			cell.dataset.climb = `▲${h.q}  −${h.c}  +${h.v}`;
+			cell.title = FH.helper.str.Replacer(FH.t('Boxes.Investment.Climb.Tip'), { place: h.q, cost: h.c, profit: h.v, bp: h.b, now: row.dataset.progress + ' / ' + row.dataset.maxProgress, time: moment(r.hit.t).format(FH.t('DateTime')) })
+				+ (h.n > 0 ? ' ' + FH.helper.str.Replacer(FH.t('Boxes.Investment.Climb.Now'), { profit: h.n }) : '');
+		}
+		else if (cell?.dataset.climb) Investment.ClearClimb(cell);
+		return !!r;
+	},
+	ClearClimb: (cell) => {
+		delete cell.dataset.climb;
+		cell.removeAttribute('title');
+	},
+
+
+	// ticked by hand or hotkey, like Work
+	TickClimb: (list) => {
+		let climb = Investment.GetClimb();
+		for (let g of list) {
+			let old = climb[g.key], known = Investment.IsWorked(old, g.level, g.p, g.own);
+			climb[g.key] = Object.assign(known ? old : { l: g.level, p: g.p, o: g.own, t: Date.now() }, { x: 1, s: 1 });
+		}
+		FH.Storage.setItem(Investment.ClimbKey, JSON.stringify(climb));
+	},
+	EndClimb: () => {
+		if (!FH.Storage.getItem(Investment.ClimbKey)) return;
+		let cur = Investment.PeekLook()?.cur, climb = Investment.GetClimb();
+		for (let key in climb) {
+			if (cur && (Number(cur[key]?.level) || 0) !== climb[key].l) delete climb[key];
+			else delete climb[key].s;
+		}
+		FH.Storage.setItem(Investment.ClimbKey, JSON.stringify(climb));
+	},
+	// ✓ and hotkeys tick in the list that is on ($ or ▲)
+	TickPick: (list) => {
+		let pick = Investment.GetFilter().pick;
+		if (pick === 'secure') Investment.Work(list);
+		if (pick === 'climb') Investment.TickClimb(list);
+	},
+
+
+	/**
+	 * $, ▲ or ▼ on and on the screen: keys of its rows (open = only those not ticked yet), else null. The head of ✓ and the
 	 * hotkeys tick only these: what is not shown must not count as seen.
 	 */
 	PickKeys: (open) => {
 		let pick = Investment.GetFilter().pick;
 		if (!pick || !$('#InvestmentTable').is(':visible')) return null;
 		return new Set($('#InvestmentTable tbody tr[data-grown]:not(.filtered-out)').toArray()
-			.filter(el => !open || (pick === 'secure' ? el.dataset.work === '0' : Number(el.dataset.grown) > 0)).map(el => el.dataset.key));
+			.filter(el => !open || (pick !== 'passed' ? el.dataset.work === '0' : Number(el.dataset.grown) > 0)).map(el => el.dataset.key));
 	},
 
 
@@ -467,7 +614,8 @@ Object.assign(Investment, {
 	ApplyFilter: () => {
 		let f = Investment.GetFilter();
 		let text = f.text.trim().toLowerCase();
-		let $rows = $('#InvestmentTable tbody tr[data-status]'), look = f.pick === 'passed' ? Investment.PeekLook() : null, work = f.pick === 'secure' ? Investment.GetWork() : null;
+		let $rows = $('#InvestmentTable tbody tr[data-status]'), look = f.pick === 'passed' ? Investment.PeekLook() : null, work = f.pick === 'secure' ? Investment.GetWork() : null,
+			climb = f.pick === 'climb' ? Investment.ClimbScan() : null;
 
 		$('#InvestmentTable tbody tr.markview').remove();
 		$rows.each(function () {
@@ -476,7 +624,7 @@ Object.assign(Investment, {
 			let rowMark = $row.attr('data-mark');
 			let match = (f.status === 'all' || (f.status === 'loss' ? $row.attr('data-loss') === '1' : $row.attr('data-status') === f.status))
 				&& (f.mark === 'all' || rowMark !== '')
-				&& (!f.pick || (f.pick === 'secure' ? Investment.ShowsWork(this, work, f.secure) : Investment.IsPicked(f.pick, this, look)))
+				&& (!f.pick || (climb ? Investment.ShowsClimb(this, climb) : f.pick === 'secure' ? Investment.ShowsWork(this, work, f.secure) : Investment.IsPicked(f.pick, this, look)))
 				&& (f.fpMin === '' || fp >= Number(f.fpMin))
 				&& (f.fpMax === '' || fp <= Number(f.fpMax))
 				&& (text === '' || $row.attr('data-search').includes(text))
@@ -484,7 +632,8 @@ Object.assign(Investment, {
 			$row.toggleClass('filtered-out', !match);
 		});
 
-		if (!work) $rows.removeAttr('data-work');
+		if (!work && !climb) $rows.removeAttr('data-work');
+		if (!climb) $('#InvestmentTable td.progress[data-climb]').each((i, el) => Investment.ClearClimb(el));
 
 		// ✕ only while there is something to reset
 		let range = f.fpMin !== '' || f.fpMax !== '';
@@ -514,13 +663,13 @@ Object.assign(Investment, {
 	/**
 	 * Order without a sorted column: the ones marked by hand on top, not the special buildings (blue, 19.12.2026, wish
 	 * of the user), then the order of the list. With a filter or search the state comes first (wish of the user,
-	 * 21.12.2026): unsafe, then safe (green), then out (grey), each by # (page/row in the game). With $ the special buildings
+	 * 21.12.2026): unsafe, then safe (green), then out (grey), each by # (page/row in the game). With $ and ▲ the special buildings
 	 * (blue) first, then by # like every other filter (wish of the user, 29.12.2026).
 	 */
 	IsFiltered: () => {
 		let f = Investment.GetFilter();
 		// $: looked up once per building and sort, not for every comparison (speed: 25,000 reads of the storage for 1,400 rows)
-		if (f.pick === 'secure') return { special: new Map() };
+		if (f.pick === 'secure' || f.pick === 'climb') return { special: new Map() };
 		return f.text.trim() !== '' || f.status !== 'all' || f.mark !== 'all' || !!f.pick || f.fpMin !== '' || f.fpMax !== '';
 	},
 

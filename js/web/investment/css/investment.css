@@ -1055,15 +1055,27 @@
    also the finished ones above the table; a colour set by hand wins */
 #invest-news .invest-news-row.mark-blue { background: rgba(70, 130, 220, 0.28); }
 #InvestmentBody #invest-special.btn-active { color: rgb(110, 160, 235); }
-/* special filters: green $ = worth securing, red ▼ = overtaken; a light ring when on (the colours stay readable) */
-#InvestmentBody #invest-filter .invest-pick { font-weight: bold; min-width: 24px; text-shadow: 0 0 2px #000, 0 1px 1px #000; }
+/* special filters: green $ = worth securing, red ▼ = overtaken, blue ▲ = climb with a certain profit; a light ring when on (the colours stay readable) */
+#InvestmentBody #invest-filter .invest-pick { font-weight: bold; min-width: 22px; padding-left: 4px; padding-right: 4px; text-shadow: 0 0 2px #000, 0 1px 1px #000; }
 #InvestmentBody #invest-filter .invest-pick-secure { color: rgb(120, 225, 120); }
 #InvestmentBody #invest-filter .invest-pick-passed { color: rgb(255, 135, 125); }
+#InvestmentBody #invest-filter .invest-pick-climb { color: rgb(140, 200, 255); }
+/* ▲: place, cost and profit instead of the FP in the bar */
+#InvestmentBody table tbody td.progress[data-climb] { font-size: 0; min-width: 100px; }
+#InvestmentBody table tbody td.progress[data-climb]::after {
+	content: attr(data-climb);
+	position: relative;
+	font-size: 12px;
+	font-weight: bold;
+	white-space: pre;
+	color: #fff;
+	text-shadow: 0 0 2px #000, 0 1px 1px #000;
+}
 #InvestmentBody #invest-filter .invest-secure { white-space: nowrap; }
-#InvestmentBody #invest-filter .invest-secure .btn { padding-left: 3px; padding-right: 3px; font-size: 0.85em; }
+#InvestmentBody #invest-filter .invest-secure .btn { padding-left: 2px; padding-right: 2px; font-size: 0.85em; }
 /* the choice of $ must fit into one line at 750 px: everything right of it a little closer, nothing left of it moves */
 #InvestmentBody #invest-filter .invest-secure:not(.hide) { margin: 0 -2px; }
-#InvestmentBody #invest-filter .invest-secure:not(.hide) ~ .btn { padding-left: 4px; padding-right: 4px; }
+#InvestmentBody #invest-filter .invest-secure:not(.hide) ~ .btn { padding-left: 2px; padding-right: 2px; }
 #InvestmentBody #invest-filter .invest-secure:not(.hide) ~ #invest-filter-count { font-size: 0.9em; }
 #InvestmentBody #invest-filter .invest-pick.btn-active { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75); }
 #InvestmentBody #invest-filter { position: relative; }

@@ -119,6 +119,7 @@ Object.assign(Investment, {
 		let paid = list.reduce((sum, r) => sum + (r.forge_points || 0), 0), own = list.find(r => r.player?.player_id === FH.Player.ID)?.forge_points || 0;
 		Investment.SetSeen(look, key, paid, own);
 		Investment.Work([{ key: key, level: Number(entity.level) || 0, p: paid, own: own }]);
+		Investment.SeeClimb(gb, key, Number(entity.level) || 0, paid, own);
 		Investment.SaveLook(look);
 		Investment.RefreshLook();
 	},
@@ -159,7 +160,7 @@ Object.assign(Investment, {
 		let shown = Investment.ShownStates();
 		Investment.SetSeen(look, key, 0, 0, shown);
 		Investment.SaveLook(look);
-		if (Investment.GetFilter().pick === 'secure' && shown[key]) Investment.Work([Object.assign({ key: key }, shown[key])]);
+		if (shown[key]) Investment.TickPick([Object.assign({ key: key }, shown[key])]);
 		Investment.RefreshLook();
 	},
 
@@ -170,7 +171,7 @@ Object.assign(Investment, {
 		let shown = Investment.ShownStates(), only = Investment.PickKeys();
 		for (let key in look.cur) if (!only || only.has(key)) Investment.SetSeen(look, key, 0, 0, shown);
 		Investment.SaveLook(look);
-		if (only && Investment.GetFilter().pick === 'secure') Investment.Work([...only].map(key => Object.assign({ key: key }, shown[key])));
+		if (only) Investment.TickPick([...only].map(key => Object.assign({ key: key }, shown[key])));
 		Investment.RefreshLook();
 	},
 
@@ -187,7 +188,7 @@ Object.assign(Investment, {
 
 
 	SeeEverything: () => {
-		// $ or ▼ on: only its rows, then the filter off. The other news stay (29.12.2026)
+		// $, ▲ or ▼ on: only its rows, then the filter off. The other news stay (29.12.2026)
 		let picked = Investment.PickKeys(true);
 		if (picked) {
 			if (picked.size) Investment.SeeAll();
