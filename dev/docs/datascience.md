@@ -129,3 +129,18 @@ Ablage lokal in `dev/mockups/screenshots/` (nicht committen). Vorhanden: `2026-1
 - **Belohnungen anderer Plätze** sind ableitbar: Platz 1 / 2 / 3 / 4 = Faktor 2 / 3 / 4 (n = 40 / 12 / 7), Platz 4 / 5 ca. 5 (n = 1).
 - **Aufsteigen nur aus der Liste:** Endstand >= Stufe / (Platz + 1) wäre immer sicher, bringt aber bei 0 von 952 offenen LGs Gewinn. Bestenfalls-Rechnung: 190 Kandidaten, unbrauchbar, weil die FP der anderen fehlen (Median 89 % voll). Früher nachgelegt und aufgestiegen: 35 Fälle, Ø -102, 25 mit Verlust.
 - **Folge:** Gewinn durch Aufsteigen ist erst nach dem Öffnen des LG berechenbar (`Rankings` hat FP und Belohnung jedes Platzes).
+
+### Erkenntnis: Auswahl statt Nachfassen (N, 29.12.)
+
+```
+Früher: einzahlen → beobachten → nachfassen → hoffen
+Jetzt:  richtiger Freund → richtiger Erstbetrag → liegen lassen → Liste ausmisten
+```
+
+- **Der Hauptgewinn kommt aus der Freundesauswahl**, nicht aus dem Nachfassen. Belege: Absichern und Aufsteigen oben im Schnitt negativ; Top 5 Freunde = 44 % des Snipe-Gewinns, 41 von 109 Snipe-Freunden noch ohne Ertrag (21.12.). Ausnahme: Absichern mit Gewinn danach ist nicht entscheidbar.
+- **Erstbetrag statt Nachlegen:** einmal so viel einzahlen, dass Platz 5 auch gegen 1,9-Förderer hält: Grundbelohnung Platz 5 × 1,9, mindestens 10 FP; +1 nur, wenn der Förderer schon eingezahlt hat (Gleichstand: der Frühere bleibt vorn). Bei rund 90 % eigenem Arche-Bonus kommt der Einsatz auf Platz 5 etwa zurück (±1 FP), bei weniger Bonus nicht ganz. Kein Schutz gegen Spieler, die mehr als 1,9 zahlen. Gerechnet, noch nicht an Daten geprüft.
+- **Wichtige LGs (Arche):** mehr FP nur als Kauf von Blaupausen rechnen. Über 50 FP auf am Ende unsicheren Plätzen Ø -44.
+- **Zeit ist der Engpass:** Net Profit je Minute zählt mehr als die Rendite je LG.
+- **Rendite ist nicht Net Profit:** sichere größere Plätze (sofort sicher und mit Gewinn) weiter mitnehmen, sie brachten einen großen Teil des Gewinns.
+- **Vermutungen (N), nicht belegt:** Städte produzieren heute viel mehr FP als vor Jahren, Besitzer füllen ihre LGs deshalb öfter selbst, und kleine Einsätze halten ihren Platz. Ein FP-Vorsprung ist dadurch weniger wert, Blaupausen mehr.
+- **Prüfen:** zwei Wochen ohne Nachfassen, Net Profit je Tag vergleichen, Freundesliste und Aktivität möglichst gleich.

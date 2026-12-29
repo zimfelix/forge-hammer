@@ -1,6 +1,6 @@
 # Turning Forge of Empires into a Hedge Fund Simulator
 
-v2 · 28 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v2.zip) · [Install in 1 minute](#installation) 
+v2 · 29 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v2.zip) · [Install in 1 minute](#installation) 
 
 **Paused since 27 December 2026.** Everything stays online, but nothing is being developed at the moment.
 
@@ -19,6 +19,18 @@ Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineeri
 | **Total profit** | +164,800 FP |
 | **Profit, last 7 days** | +121% of the stake |
 | **Net** | 68,889 FP |
+
+## Key learnings: from chasing places to choosing friends
+
+| | Then | Now |
+|---|---|---|
+| **What counts** | a lead in FP, worth almost everything early on | blueprints. FP are the means to get them |
+| **After paying in** | watch, follow up, secure the place | pay the right amount once, then leave it alone |
+| **Where the profit comes from** | defending places | a strictly managed friends list |
+
+**Following up often made it worse.** In 130 cases on place 1 or 2 of a GB more than half full, waiting brought +201 FP on average, securing the place would have cost 1,936 FP. Paying more to climb to a better place lost 102 FP on average (35 cases). Meanwhile, five friends brought in 44% of the sniping profit.
+
+*One player, 11 days of data. More in [Data science](DATA-SCIENCE.md).*
 
 ## Friends compass: the heart of it all
 
