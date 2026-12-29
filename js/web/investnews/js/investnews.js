@@ -58,7 +58,7 @@ Object.assign(Investment, {
 			cur = {};
 		for (let c of list) {
 			if (c.player.player_id === FH.Player.ID || c.forge_points === undefined) continue;
-			cur[c.player.player_id + '_' + c.entity_id] = { level: c.level, p: c.current_progress, own: c.forge_points, player: c.player.name, gb: c.name,
+			cur[c.player.player_id + '_' + c.entity_id] = { level: c.level, p: c.current_progress, own: c.forge_points, r: c.rank, player: c.player.name, gb: c.name,
 				safe: c.forge_points >= c.max_progress - (c.current_progress || 0) };
 		}
 		// an empty answer while a lot is running is more likely an error than everything levelled at once
@@ -77,7 +77,7 @@ Object.assign(Investment, {
 			let old = look.base[k],
 				justOpened = opened?.key === k && now - opened.time < Investment.OpenedRefresh;
 			// new investments and new levels have no earlier state
-			base[k] = old && (old.level || 0) === (cur[k].level || 0) && !justOpened ? Object.assign({ t: look.baseAt || now }, old) : Object.assign({ t: now }, cur[k]);
+			base[k] = old && (old.level || 0) === (cur[k].level || 0) && !justOpened ? Object.assign({ t: look.baseAt || now, r: cur[k].r }, old) : Object.assign({ t: now }, cur[k]);
 			if (look.seen?.[k] && old && (old.level || 0) === (cur[k].level || 0)) seen[k] = look.seen[k];
 		}
 		look = { base: base, cur: cur, seen: seen };
@@ -135,7 +135,9 @@ Object.assign(Investment, {
 			before = look.seen?.[key];
 		if (grown.all > 0) {
 			look.seen = look.seen || {};
-			look.seen[key] = { all: grown.all + (before?.all || 0), own: grown.own + (before?.own || 0), from: before?.from || look.base[key].t || look.baseAt, t: now };
+			look.seen[key] = { all: grown.all + (before?.all || 0), own: grown.own + (before?.own || 0), from: before?.from || look.base[key].t || look.baseAt, t: now,
+				// best place before it was looked at (WasPassed)
+				r: Math.min(before?.r || Infinity, same(old) && old.r || Infinity) || undefined };
 		}
 		look.base[key] = state;
 	},
@@ -589,7 +591,7 @@ Object.assign(Investment, {
 		});
 
 		$('#invest-look').toggleClass('has-new', count > 0).text(`${FH.t('Boxes.Investment.Look.Changed')} ${count}`);
-		if (Investment.OnlyChanged) Investment.ApplyFilter();
+		if (Investment.OnlyChanged || Investment.GetFilter().pick) Investment.ApplyFilter();
 		Investment.ShowNews();
 	}
 

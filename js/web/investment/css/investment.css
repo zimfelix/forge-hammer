@@ -1041,6 +1041,11 @@
    also the finished ones above the table; a colour set by hand wins */
 #invest-news .invest-news-row.mark-blue { background: rgba(70, 130, 220, 0.28); }
 #InvestmentBody #invest-special.btn-active { color: rgb(110, 160, 235); }
+/* special filters: green $ = worth securing, red ▼ = overtaken; a light ring when on (the colours stay readable) */
+#InvestmentBody #invest-filter .invest-pick { font-weight: bold; min-width: 24px; text-shadow: 0 0 2px #000, 0 1px 1px #000; }
+#InvestmentBody #invest-filter .invest-pick-secure { color: rgb(120, 225, 120); }
+#InvestmentBody #invest-filter .invest-pick-passed { color: rgb(255, 135, 125); }
+#InvestmentBody #invest-filter .invest-pick.btn-active { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75); }
 #InvestmentBody #invest-filter { position: relative; }
 /* choice of the special buildings: right below ◆, search on top, all GBs with picture */
 #invest-special-list {

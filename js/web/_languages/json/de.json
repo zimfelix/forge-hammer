@@ -1421,6 +1421,8 @@
   "Boxes.Investment.Filter.MarkAll": "Alle Markierungen",
   "Boxes.Investment.Filter.MarkAny": "nur markierte",
   "Boxes.Investment.Gold": "Goldstufe (ab Stufe 100)",
+  "Boxes.Investment.Pick.secure": "Absichern lohnt sich: Platz 1 oder 2, über die Hälfte voll, noch nicht sicher",
+  "Boxes.Investment.Pick.passed": "Überholt: beim letzten Anschauen oder Abhaken auf Platz 1–5, jetzt weiter hinten",
   "Boxes.Investment.Special.Desc": "Spezialgebäude: immer hellblau hinterlegt",
   "Boxes.Investment.Special.Search": "LG suchen …",
   "Boxes.Investment.Special.Arc": "Die Arche",

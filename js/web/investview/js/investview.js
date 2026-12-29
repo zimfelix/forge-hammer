@@ -232,7 +232,7 @@ Object.assign(Investment, {
 
 
 	GetFilter: () => {
-		let defaults = { status: 'all', mark: 'all', fpMin: '', fpMax: '', text: '' };
+		let defaults = { status: 'all', mark: 'all', fpMin: '', fpMax: '', text: '', pick: '' };
 		return Object.assign(defaults, JSON.parse(FH.Storage.getItem('InvestmentFilter') || '{}'));
 	},
 
@@ -262,6 +262,7 @@ Object.assign(Investment, {
 				<input id="invest-filter-fpmin" type="number" min="0" placeholder="min" value="${FH.HTML.escapeHtml(f.fpMin)}">–<input id="invest-filter-fpmax" type="number" min="0" placeholder="max" value="${FH.HTML.escapeHtml(f.fpMax)}">
 			</span>
 			<button id="invest-special" class="btn" title="${FH.t('Boxes.Investment.Special.Desc')}">◆</button>
+			${Object.entries(Investment.Picks).map(([key, sign]) => `<button class="btn invest-pick invest-pick-${key}${f.pick === key ? ' btn-active' : ''}" data-pick="${key}" title="${FH.t('Boxes.Investment.Pick.' + key)}">${sign}</button>`).join('')}
 			<button id="invest-filter-reset" class="btn" title="${FH.t('Boxes.Investment.Filter.Reset')}">✕</button>
 			<span id="invest-filter-count"></span>
 			<button id="invest-log-toggle" class="btn${Investment.LogView ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.GBHistory.Log.Toggle'))}">📜</button>
@@ -275,6 +276,7 @@ Object.assign(Investment, {
 			FH.Storage.setItem('InvestmentFilter', JSON.stringify({
 				status: $('#invest-filter-status').val(),
 				mark: Investment.GetFilter().mark,
+				pick: Investment.GetFilter().pick,
 				fpMin: $('#invest-filter-fpmin').val(),
 				fpMax: $('#invest-filter-fpmax').val(),
 				text: $('#invest-filter-text').val(),
@@ -287,6 +289,16 @@ Object.assign(Investment, {
 			let f = Investment.GetFilter();
 			FH.Storage.setItem('InvestmentFilter', JSON.stringify(Object.assign(f, { mark: f.mark === 'all' ? 'any' : 'all' })));
 			Investment.ApplyFilter();
+		});
+
+		// $ / ▼, one at a time. "New" goes off: together they would hide most of what is looked for
+		$('#invest-filter .invest-pick').on('click', function () {
+			let f = Investment.GetFilter();
+			FH.Storage.setItem('InvestmentFilter', JSON.stringify(Object.assign(f, { pick: f.pick === this.dataset.pick ? '' : this.dataset.pick })));
+			if (!Investment.OnlyChanged) return Investment.ApplyFilter();
+			Investment.LookPending = false;
+			Investment.OnlyChanged = false;
+			Investment.Show();
 		});
 
 		$('#invest-special').on('click', (e) => {
@@ -335,10 +347,38 @@ Object.assign(Investment, {
 		if (fresh) Investment.LookPending = Investment.JumpPending = true;
 		$('#invest-look').removeClass('btn-active');
 		$('#invest-filter-status').val('all');
-		$('#invest-filter-mark').removeClass('btn-active');
+		$('#invest-filter-mark, #invest-filter .invest-pick').removeClass('btn-active');
 		$('#invest-filter input').val('');
 		if ($sorted.length) Investment.SortBy($sorted);
 		return changed;
+	},
+
+
+	// special filters right of ◆ (wish of the user, 29.12.2026): secure = worth securing, passed = somebody has overtaken
+	Picks: { secure: '$', passed: '▼' },
+	SecureRank: 2,
+	SecureProgress: 0.5,
+
+
+	/**
+	 * secure: place 1 or 2, more than half of the level done and not safe yet: likely to be secured with few FP.
+	 * passed: on a place with a reward when the GB was looked at last, further down now (WasPassed).
+	 */
+	IsPicked: (pick, row, look) => {
+		let rank = Number(row.querySelector('td.gbrank')?.dataset.number) || 0, d = row.dataset;
+		if (pick === 'secure') return d.status === 'unsafe' && rank >= 1 && rank <= Investment.SecureRank && Number(d.progress) > Number(d.maxProgress) * Investment.SecureProgress;
+		return Investment.WasPassed(look, d.key, Number(d.level) || 0, rank);
+	},
+
+
+	/**
+	 * Looked at = opened in the game or ticked off, like "New". What was ticked off stays in it until the town hall is closed.
+	 */
+	WasPassed: (look, key, level, rank) => {
+		let base = look?.base?.[key];
+		if (!rank || !base || (Number(base.level) || 0) !== level) return false;
+		let from = Math.min(base.r || Infinity, look.seen?.[key]?.r || Infinity);
+		return from <= 5 && rank > from;
 	},
 
 
@@ -348,7 +388,7 @@ Object.assign(Investment, {
 	ApplyFilter: () => {
 		let f = Investment.GetFilter();
 		let text = f.text.trim().toLowerCase();
-		let $rows = $('#InvestmentTable tbody tr[data-status]');
+		let $rows = $('#InvestmentTable tbody tr[data-status]'), look = f.pick === 'passed' ? Investment.PeekLook() : null;
 
 		$('#InvestmentTable tbody tr.markview').remove();
 		$rows.each(function () {
@@ -357,6 +397,7 @@ Object.assign(Investment, {
 			let rowMark = $row.attr('data-mark');
 			let match = (f.status === 'all' || (f.status === 'loss' ? $row.attr('data-loss') === '1' : $row.attr('data-status') === f.status))
 				&& (f.mark === 'all' || rowMark !== '')
+				&& (!f.pick || Investment.IsPicked(f.pick, this, look))
 				&& (f.fpMin === '' || fp >= Number(f.fpMin))
 				&& (f.fpMax === '' || fp <= Number(f.fpMax))
 				&& (text === '' || $row.attr('data-search').includes(text))
@@ -367,10 +408,11 @@ Object.assign(Investment, {
 		// ✕ only while there is something to reset
 		let range = f.fpMin !== '' || f.fpMax !== '';
 		$('#invest-filter-mark').toggleClass('btn-active', f.mark !== 'all');
-		$('#invest-filter-reset').toggleClass('hide', !(range || text !== '' || f.status !== 'all' || f.mark !== 'all' || Investment.OnlyChanged));
+		$('#invest-filter .invest-pick').each((i, el) => { el.classList.toggle('btn-active', el.dataset.pick === f.pick); });
+		$('#invest-filter-reset').toggleClass('hide', !(range || text !== '' || f.status !== 'all' || f.mark !== 'all' || f.pick || Investment.OnlyChanged));
 
 		// without a filter only the first rows are shown (CSS), all of them on request until the town hall is closed
-		let filtered = range || text !== '' || f.status !== 'all' || f.mark !== 'all' || Investment.OnlyChanged,
+		let filtered = range || text !== '' || f.status !== 'all' || f.mark !== 'all' || !!f.pick || Investment.OnlyChanged,
 			shown = $rows.not('.filtered-out').length,
 			capped = !filtered && !Investment.ShowAll && shown > Investment.Cap;
 		$('#InvestmentTable').toggleClass('uncapped', !capped);
@@ -394,7 +436,7 @@ Object.assign(Investment, {
 	 */
 	IsFiltered: () => {
 		let f = Investment.GetFilter();
-		return f.text.trim() !== '' || f.status !== 'all' || f.mark !== 'all' || f.fpMin !== '' || f.fpMax !== '';
+		return f.text.trim() !== '' || f.status !== 'all' || f.mark !== 'all' || !!f.pick || f.fpMin !== '' || f.fpMax !== '';
 	},
 
 
