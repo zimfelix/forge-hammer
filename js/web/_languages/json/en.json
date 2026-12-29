@@ -1165,7 +1165,7 @@
   "Boxes.InvestDepth.Open": "open",
   "Boxes.InvestDepth.GoodsHint": "Forecast = Ø inflow 7 d per good",
   "Boxes.InvestDepth.NetGoods": "Net goods",
-  "Boxes.InvestDepth.NetGoodsDesc": "All goods of the eras together, reconstructed before the first reading",
+  "Boxes.InvestDepth.NetGoodsDesc": "All goods of the eras together, reconstructed before the first reading. With the goods in your open offers, now __n__",
   "Boxes.InvestDepth.PerDayShort": "Ø/day 7 d",
   "Boxes.InvestDepth.PickDesc": "One era or good, to check that everything is recorded",
   "Boxes.InvestDepth.AllFive": "all 5",

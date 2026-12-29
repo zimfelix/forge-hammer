@@ -843,7 +843,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
 		// Goods Update after accepted Trade
 		if (requestMethod === "newEvent" && responseData.type === "trade_accepted") {
-			FH.RessourceStock[responseData.need.good_id] += responseData.need.value;
+			// fork: a good not in the stock yet gave NaN
+			FH.RessourceStock[responseData.need.good_id] = (FH.RessourceStock[responseData.need.good_id] || 0) + responseData.need.value;
 			FH.proxy.triggerCustomHandler("ResourcesUpdated");
 		}
 		// Inventory Update, e.g. when receiving FP packages from GB leveling	

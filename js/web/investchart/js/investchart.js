@@ -466,7 +466,97 @@ let InvestChart = {
 			days = (await db.statsTreasurePlayerD.orderBy('date').toArray()).filter(r => end(r) < first);
 		// an hour row holds the stock up to the end of its hour (backup of 20.12.2026, 06:14)
 		let stocks = await InvestChart.TradesBetween(days.map(r => ({ time: end(r), stock: r.resources || {} })).concat(hours.map(r => ({ time: Math.min(+r.date + 3600000 - 1, Date.now()), stock: r.resources || {} }))));
-		return (await InvestChart.GoodsBefore(stocks[0], ids)).concat(stocks.map(r => ({ time: r.time, goods: ids.reduce((n, id) => n + (Number(r.stock[id]) || 0), 0) })));
+		// goods in own open offers still belong to the user (29.12.2026), the last row is the stock now
+		let now = FH.RessourceStock, offers = await InvestChart.Offers(stocks), known = new Set(ids),
+			open = time => Object.keys(offers.steps).reduce((n, id) => n + (known.has(id) ? offers.at(id, time) : 0), 0);
+		if (now && Object.keys(now).length) stocks = stocks.concat({ time: Date.now(), stock: now });
+		return (await InvestChart.GoodsBefore(stocks[0], ids)).map(r => Object.assign(r, { goods: r.goods + open(r.time) }))
+			.concat(stocks.map(r => ({ time: r.time, goods: ids.reduce((n, id) => n + (Number(r.stock[id]) || 0), 0) + open(r.time) })));
+	},
+
+
+	/**
+	 * Goods in own open offers (29.12.2026: the net goods fell from 44,000 to 23,000 by making offers). The game takes them when
+	 * the offer is made; they count as owned until somebody accepts, then the received ones are there instead.
+	 */
+	Offers: async (readings) => {
+		let flow = [], trades = [];
+		try {
+			if (typeof Tracking !== 'undefined' && Tracking.db?.goodsflow) flow = await Tracking.db.goodsflow.orderBy('time').toArray();
+			if (typeof EventHandler !== 'undefined' && EventHandler.db) trades = (await EventHandler.db.Events.where('eventtype').equals('trade_accepted').toArray()).map(e => Object.assign({}, e, { time: +e.date }));
+		}
+		catch (e) { console.warn('[InvestChart]', e); }
+		return InvestChart.CalcOffers(readings, flow, trades, typeof Tracking !== 'undefined' ? Tracking.PendingTrades || [] : []);
+	},
+
+
+	/**
+	 * flow: goodsflow of the tracking module, trades: event log { time, eventid, need, offer }, pending: accepted live, not in a
+	 * stock yet { id, time, offer }.
+	 *  - From the first recorded row on: made and taken back are recorded, accepted ones are in the log (or marked by the
+	 *    tracking module, ev / gave). Offers nobody took come back with the next start of the game: a rise there that no trade
+	 *    explains, up to what is open. An offer accepted without having been made before was open at the start.
+	 *  - Before it, backwards through the readings: a fall of the stock is where the offers open later were made.
+	 *  - Never in a reading: bought on the market and offered again within the hour (bought). There since the first fall of that
+	 *    good, else since the first recorded row.
+	 * @returns {{ steps: { good: [{ time, v }] }, at: (good, time) => number, back, start: { good: n }, bought: { good: { time, n } } }}
+	 */
+	CalcOffers: (readings, flow, trades, pending = []) => {
+		let since = flow[0]?.time ?? Infinity, moves = {}, steps = {}, back = {}, start = {}, bought = {}, minute = 60000,
+			move = (good, time, n) => { if (good && n) (moves[good] = moves[good] || []).push({ time: time, n: n }); },
+			ids = new Set(trades.map(e => String(e.eventid))), booked = new Set(flow.filter(r => r.src === 'trade' && r.change && r.ref != null).map(r => String(r.ref))),
+			seen = {}, used = new Set();
+		trades = trades.slice().sort((a, b) => a.time - b.time);
+		for (let e of trades) if (e.time >= since) move(e.offer?.good_id, e.time, -(Number(e.offer?.value) || 0));
+		for (let r of flow) {
+			if (/TradeService\.createOffer/.test(r.req) && r.change < 0) move(r.good, r.time, -r.change);
+			else if (/TradeService\.deleteOffer/.test(r.req) && r.change > 0) move(r.good, r.time, -r.change);
+			if (r.gave && !ids.has(String(r.ev))) { move(r.good, r.time, -r.gave); ids.add(String(r.ev)); }
+			if (r.src === 'other' && r.change > 0 && /StartupService/.test(r.req)) {
+				let rest = r.change;
+				for (let e of trades) {
+					if (e.need?.good_id !== r.good || used.has(e) || booked.has(String(e.eventid)) || e.time <= (seen[r.good] ?? since) - minute || e.time > r.time + minute) continue;
+					used.add(e);
+					rest -= Number(e.need.value) || 0;
+				}
+				if (rest > 0) (moves[r.good] = moves[r.good] || []).push({ time: r.time, n: -rest, back: true });
+			}
+			if (r.change) seen[r.good] = r.time;
+		}
+		for (let tr of pending) if (!ids.has(String(tr.id))) move(tr.offer?.good_id, tr.time, -(Number(tr.offer?.value) || 0));
+
+		let old = readings.filter(r => r.time < since), before = trades.filter(e => e.time < since);
+		for (let good of new Set(Object.keys(moves).concat(before.map(e => e.offer?.good_id).filter(Boolean)))) {
+			let list = (moves[good] || []).sort((a, b) => a.time - b.time), run = 0, low = 0;
+			for (let m of list) if (!m.back) low = Math.min(low, run += m.n);
+			run = start[good] = -low;
+			let after = [];
+			for (let m of list) {
+				let next = Math.max(0, run + m.n);
+				if (m.back) back[good] = (back[good] || 0) + run - next;
+				if (next !== run) after.push({ time: m.time, v: next });
+				run = next;
+			}
+			// backwards: what was open at every reading
+			let open = -low, first = [{ time: since, v: open }], num = (r, id) => Number(r.stock[id]) || 0, from = since;
+			for (let i = old.length - 1; i > 0; i--) {
+				let mine = before.filter(e => e.time > old[i - 1].time && e.time <= old[i].time),
+					got = mine.reduce((n, e) => n + (e.need?.good_id === good ? Number(e.need.value) || 0 : 0), 0),
+					gave = mine.filter(e => e.offer?.good_id === good), sum = gave.reduce((n, e) => n + (Number(e.offer.value) || 0), 0),
+					fall = Math.max(0, num(old[i - 1], good) + got - num(old[i], good)), prev = Math.max(0, open + sum - fall), left = prev, inner = [];
+				for (let e of gave) inner.push({ time: e.time, v: left = Math.max(0, left - (Number(e.offer.value) || 0)) });
+				first.unshift(...inner.filter(x => x.time < old[i].time), { time: old[i].time, v: open });
+				if (fall > 0) from = old[i].time;
+				open = prev;
+			}
+			first.unshift({ time: -Infinity, v: open });
+			if (open > 0 && old.length) {
+				bought[good] = { time: from, n: open };
+				for (let s of first) if (s.time < from) s.v = Math.max(0, s.v - open);
+			}
+			steps[good] = first.concat(after);
+		}
+		return { steps: steps, back: back, start: start, bought: bought, at: (good, time) => steps[good]?.findLast(s => s.time <= time)?.v || 0 };
 	},
 
 

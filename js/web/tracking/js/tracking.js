@@ -411,6 +411,8 @@ let Tracking = {
 		// trades pushed live: booked as trade with the event id, only if this stock has them (else an earlier one had them)
 		for (let tr of Tracking.PendingTrades.splice(0)) {
 			let got = tr.need.good_id, n = Number(tr.need.value) || 0, gave = tr.offer?.good_id, m = Number(tr.offer?.value) || 0;
+			// the offer is not open any more (InvestChart.CalcOffers), known without the event log; no change of the stock
+			if (gave && m) Tracking.Flow.push({ key: `${now}|${gave}|gave|${tr.id}`, time: now, good: gave, change: 0, stock: stock[gave] ?? 0, src: 'trade', gave: m, ev: tr.id, req: 'ws trade_accepted' });
 			if (!(got in change) || change[got] < n) continue;
 			change[got] -= n;
 			Tracking.Flow.push({ key: `${now}|${got}|trade|${tr.id}`, time: now, good: got, change: n, stock: stock[got], src: 'trade', ref: tr.id, req: 'ws trade_accepted' });

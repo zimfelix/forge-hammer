@@ -1163,7 +1163,7 @@
   "Boxes.InvestDepth.Open": "offen",
   "Boxes.InvestDepth.GoodsHint": "Prognose = Ø Zufluss 7 T je Gut",
   "Boxes.InvestDepth.NetGoods": "Netto Güter",
-  "Boxes.InvestDepth.NetGoodsDesc": "Alle Güter der Zeitalter zusammen, vor der ersten Messung rekonstruiert",
+  "Boxes.InvestDepth.NetGoodsDesc": "Alle Güter der Zeitalter zusammen, vor der ersten Messung rekonstruiert. Mit den Gütern in deinen offenen Angeboten, jetzt __n__",
   "Boxes.InvestDepth.PerDayShort": "Ø/Tag 7 T",
   "Boxes.InvestDepth.PickDesc": "Ein Zeitalter oder ein Gut zum Nachprüfen, dass alles mitgeschrieben wird",
   "Boxes.InvestDepth.AllFive": "alle 5",

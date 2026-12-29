@@ -372,6 +372,16 @@ for (let method of ['getPlayerResources', 'getPlayerResourceBag']) FH.proxy.addH
 	if ($('#invest-goods').is(':visible') && InvestGoods.Editing === null && InvestGoods.Detail === null && !InvestGoods.Big) setTimeout(InvestDepth.Refresh, 1500);
 });
 
+// somebody accepted an offer (live push): the received goods are in the stock of the game at once, so show them (29.12.2026)
+{
+	let wait = null;
+	FH.proxy.addWsHandler('OtherPlayerService', 'newEvent', (data) => {
+		if (data.responseData?.type !== 'trade_accepted') return;
+		clearTimeout(wait);
+		wait = setTimeout(() => { if ($('#invest-goods').is(':visible') && InvestGoods.Editing === null && InvestGoods.Detail === null && !InvestGoods.Big) InvestDepth.Refresh(); }, 1500);
+	});
+}
+
 // a blueprint answer (reward, opening the blueprints of a GB) shows at once, not only with the next minute (20.12.2026);
 // after the tracking module has written it
 FH.proxy.addHandler('BlueprintService', 'all', () => {
@@ -721,6 +731,9 @@ let InvestGoods = {
 	// goods with their source (tracking, goodsflow) and trades others accepted (event log), for the origin
 	FlowRows: [],
 	Trades: [],
+	// goods in own open offers (InvestChart.CalcOffers)
+	Offers: { steps: {}, back: {}, start: {}, bought: {}, at: () => 0 },
+	InOffers: () => { let ids = Object.values(InvestDepth.EraGoods()).flat(), now = Date.now(); return ids.reduce((n, id) => n + InvestGoods.Offers.at(id, now), 0); },
 
 	// three fixed columns (wish of the user, 20.12.2026): no adding or removing, only editing with ✎; a kind that is
 	// missing (removed in an older version) comes back with its default
@@ -753,6 +766,7 @@ let InvestGoods = {
 		InvestGoods.FlowRows = flow;
 		InvestGoods.Trades = trades;
 		InvestGoods.Readings = await InvestChart.TradesBetween(readings);
+		InvestGoods.Offers = await InvestChart.Offers(InvestGoods.Readings);
 		InvestGoods.Ledger = ledger;
 		InvestGoods.Netto = netto;
 	},
@@ -764,20 +778,21 @@ let InvestGoods = {
 
 
 	/**
-	 * Rows { time, v } of the sum of some goods: the ledger (reconstructed), then the readings, at last the stock now.
+	 * Rows { time, v } of the sum of some goods: the ledger (reconstructed), then the readings, at last the stock now. With the
+	 * goods in own open offers, they are not lost (29.12.2026).
 	 */
 	Rows: (ids) => {
-		let stock = {}, rows = [], sum = () => ids.reduce((n, id) => n + (stock[id] || 0), 0), set = new Set(ids);
+		let stock = {}, rows = [], open = time => ids.reduce((n, id) => n + InvestGoods.Offers.at(id, time), 0), sum = () => ids.reduce((n, id) => n + (stock[id] || 0), 0), set = new Set(ids);
 		for (let r of InvestGoods.Ledger) {
 			if (!set.has(r.good)) continue;
 			stock[r.good] = r.stock;
-			rows.push({ time: r.time, v: sum() });
+			rows.push({ time: r.time, v: sum() + open(r.time) });
 		}
 		for (let r of InvestGoods.Readings) {
 			for (let id of ids) stock[id] = Number(r.stock[id]) || 0;
-			rows.push({ time: r.time, v: sum() });
+			rows.push({ time: r.time, v: sum() + open(r.time) });
 		}
-		if (FH.RessourceStock) rows.push({ time: Date.now(), v: ids.reduce((n, id) => n + InvestGoods.Stock(id), 0) });
+		if (FH.RessourceStock) rows.push({ time: Date.now(), v: ids.reduce((n, id) => n + InvestGoods.Stock(id), 0) + open(Date.now()) });
 		return rows;
 	},
 
@@ -790,7 +805,7 @@ let InvestGoods = {
 		let rows = InvestGoods.Rows([id]), now = Date.now(), from = now - 7 * InvestStats.Day;
 		if (!rows.length || now - rows[0].time < InvestStats.Day / 2) return null;
 		let start = rows.findLast(r => r.time <= from) || rows[0], span = Math.max(1, (now - Math.max(from, start.time)) / InvestStats.Day);
-		return (InvestGoods.Stock(id) - start.v) / span;
+		return (rows.at(-1).v - start.v) / span;
 	},
 
 
@@ -867,6 +882,8 @@ let InvestGoods = {
 			value = (e, good) => (e.need?.good_id === good ? Number(e.need.value) || 0 : 0) - (e.offer?.good_id === good ? Number(e.offer.value) || 0 : 0),
 			own = e => (ids.has(e.need?.good_id) ? Number(e.need.value) || 0 : 0) - (ids.has(e.offer?.good_id) ? Number(e.offer.value) || 0 : 0),
 			net = (good, from, to) => trades.filter(e => e.time > from && e.time <= to).reduce((n, e) => n + value(e, good), 0);
+		// bought on the market and offered again before a reading: trade, not a quest
+		let bought = (good, from, to) => { let b = InvestGoods.Offers.bought[good], n = b && b.time > from && b.time <= to ? b.n : 0; add('trade', n, true); return n; };
 		// before the recording
 		for (let e of trades) if (e.time < since) add('trade', own(e), true);
 		// start = stock before, trade = in the event log already: no bar of their own
@@ -879,7 +896,8 @@ let InvestGoods = {
 			else points.push(point);
 		}
 		for (let i = 1; i < points.length; i++) for (let good of ids) {
-			let other = (Number(points[i].stock[good]) || 0) - (Number(points[i - 1].stock[good]) || 0) - net(good, points[i - 1].end, points[i].end);
+			// goods in own offers are still there
+			let have = p => (Number(p.stock[good]) || 0) + InvestGoods.Offers.at(good, p.end), other = have(points[i]) - have(points[i - 1]) - net(good, points[i - 1].end, points[i].end) - bought(good, points[i - 1].end, points[i].end);
 			add(other < 0 ? 'research' : bronze.has(good) ? 'made' : 'quest', other, true);
 		}
 		// from the last reading to the first recorded stock (review 20.12.2026: else this hour was missing and Σ was off):
@@ -888,7 +906,7 @@ let InvestGoods = {
 			let lastPoint = points.at(-1), first = {};
 			for (let r of flow) if (!(r.good in first)) first[r.good] = r.stock - r.change;
 			for (let good of ids) {
-				let other = (good in first ? first[good] : InvestGoods.Stock(good)) - (Number(lastPoint.stock[good]) || 0) - net(good, lastPoint.end, since);
+				let other = (good in first ? first[good] : InvestGoods.Stock(good)) + (InvestGoods.Offers.start[good] || 0) - (Number(lastPoint.stock[good]) || 0) - InvestGoods.Offers.at(good, lastPoint.end) - net(good, lastPoint.end, since) - bought(good, lastPoint.end, since);
 				add(other < 0 ? 'research' : bronze.has(good) ? 'made' : 'quest', other, true);
 			}
 		}
@@ -900,17 +918,19 @@ let InvestGoods = {
 			else add(r.src, r.change, false);
 		}
 		// trades of the log that the recording booked already (live push, ref = event id) count once. Received goods come out
-		// of "other"; given ones only as far as "other" lost them: an own offer may have taken them when it was made, then
-		// they are booked as trade already (review 20.12.2026)
+		// of "other"; the given ones left when the offer was made (booked as trade), or were open at the start (below)
 		for (let e of trades) {
 			if (e.time < since || booked.has(String(e.eventid))) continue;
-			let got = e.need?.good_id, n = Number(e.need?.value) || 0, gave = e.offer?.good_id, m = Number(e.offer?.value) || 0;
+			let got = e.need?.good_id, n = Number(e.need?.value) || 0;
 			if (ids.has(got) && n) { add('trade', n, false); others[got] = (others[got] || 0) - n; }
-			if (ids.has(gave) && m) {
-				let take = Math.min(m, Math.max(0, -(others[gave] || 0)));
-				add('trade', -take, false);
-				others[gave] = (others[gave] || 0) + take;
-			}
+		}
+		// making an offer is booked as given: what is still open or came back is no loss
+		let now = Date.now();
+		for (let good of Object.keys(InvestGoods.Offers.steps)) {
+			if (!ids.has(good)) continue;
+			let came = InvestGoods.Offers.back[good] || 0;
+			others[good] = (others[good] || 0) - came;
+			add('trade', InvestGoods.Offers.at(good, now) - (InvestGoods.Offers.start[good] || 0) + came, false);
 		}
 		for (let good of Object.keys(others)) add('other', others[good], false);
 		return { kinds: out, since: since };
@@ -1089,7 +1109,7 @@ let InvestGoods = {
 			+ InvestGoods.OriginHtml() + `</div>`
 			+ `</div>`;
 		return `<div class="idw id-bpw id-goodsw">${grid}${wall}<div class="id-side">`
-			+ InvestBP.Side(t('NetGoods'), netto, InvestDepth.Colors[5], t('NetGoodsDesc'), real, `<span class="id-bigbtn" data-goods-big="1" title="${FH.HTML.Tooltip(t('BigDesc'))}">⤢</span>`, InvestGoods.Steps)
+			+ InvestBP.Side(t('NetGoods'), netto, InvestDepth.Colors[5], t('NetGoodsDesc', { n: InvestDepth.Num(InvestGoods.InOffers()) }), real, `<span class="id-bigbtn" data-goods-big="1" title="${FH.HTML.Tooltip(t('BigDesc'))}">⤢</span>`, InvestGoods.Steps)
 			+ InvestBP.Side(select, picked, InvestDepth.Colors[4], t('PickDesc'), real, '', InvestGoods.Steps)
 			+ `</div></div>` + (InvestGoods.Detail !== null ? InvestGoods.DetailHtml(s.goals[InvestGoods.Detail]) : '')
 			+ (InvestGoods.Big ? InvestGoods.BigHtml(s) : '');
