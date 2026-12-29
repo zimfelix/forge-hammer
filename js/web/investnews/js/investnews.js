@@ -113,10 +113,12 @@ Object.assign(Investment, {
 			cur = look?.cur?.[key];
 		Investment.LastOpened = { key: key, time: Date.now() };
 		if (!cur || (Number(entity.level) || 0) !== (Number(cur.level) || 0)) return;
+		// the place as the GB shows it, newer than the one of the list
+		cur.r = list.find(r => r.player?.player_id === FH.Player.ID)?.rank || cur.r;
 
-		Investment.SetSeen(look, key,
-			list.reduce((sum, r) => sum + (r.forge_points || 0), 0),
-			list.find(r => r.player?.player_id === FH.Player.ID)?.forge_points || 0);
+		let paid = list.reduce((sum, r) => sum + (r.forge_points || 0), 0), own = list.find(r => r.player?.player_id === FH.Player.ID)?.forge_points || 0;
+		Investment.SetSeen(look, key, paid, own);
+		Investment.Work([{ key: key, level: Number(entity.level) || 0, p: paid, own: own }]);
 		Investment.SaveLook(look);
 		Investment.RefreshLook();
 	},
@@ -137,7 +139,9 @@ Object.assign(Investment, {
 			look.seen = look.seen || {};
 			look.seen[key] = { all: grown.all + (before?.all || 0), own: grown.own + (before?.own || 0), from: before?.from || look.base[key].t || look.baseAt, t: now,
 				// best place before it was looked at (WasPassed)
-				r: Math.min(before?.r || Infinity, same(old) && old.r || Infinity) || undefined };
+				r: Math.min(before?.r || Infinity, same(old) && old.r || Infinity),
+				// was overtaken: stays in ▼ with its tick until the town hall is closed, also when the place is won back
+				x: before?.x || (same(old) && old.r <= 5 && cur.r > old.r) ? 1 : 0 };
 		}
 		look.base[key] = state;
 	},
@@ -152,8 +156,10 @@ Object.assign(Investment, {
 	SeeOne: (key) => {
 		let look = Investment.GetLook();
 		if (!look?.cur?.[key]) return;
-		Investment.SetSeen(look, key, 0, 0, Investment.ShownStates());
+		let shown = Investment.ShownStates();
+		Investment.SetSeen(look, key, 0, 0, shown);
 		Investment.SaveLook(look);
+		if (Investment.GetFilter().pick === 'secure' && shown[key]) Investment.Work([Object.assign({ key: key }, shown[key])]);
 		Investment.RefreshLook();
 	},
 
@@ -161,9 +167,10 @@ Object.assign(Investment, {
 	SeeAll: () => {
 		let look = Investment.GetLook();
 		if (!look?.cur) return;
-		let shown = Investment.ShownStates();
-		for (let key in look.cur) Investment.SetSeen(look, key, 0, 0, shown);
+		let shown = Investment.ShownStates(), only = Investment.PickKeys();
+		for (let key in look.cur) if (!only || only.has(key)) Investment.SetSeen(look, key, 0, 0, shown);
 		Investment.SaveLook(look);
+		if (only && Investment.GetFilter().pick === 'secure') Investment.Work([...only].map(key => Object.assign({ key: key }, shown[key])));
 		Investment.RefreshLook();
 	},
 
@@ -180,6 +187,13 @@ Object.assign(Investment, {
 
 
 	SeeEverything: () => {
+		// $ or ▼ on: only its rows, then the filter off. The other news stay (29.12.2026)
+		let picked = Investment.PickKeys(true);
+		if (picked) {
+			if (picked.size) Investment.SeeAll();
+			else $('#invest-filter .invest-pick.btn-active').trigger('click');
+			return;
+		}
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
 			keys = Object.keys(news).filter(k => !Investment.NewsSeen(news, k)),
 			// already ticked off (by hand, by opening the player or without relation): gone at once (wish of the user, 20.12.2026)
@@ -203,6 +217,7 @@ Object.assign(Investment, {
 	 * once, instead of keeping them pale until the town hall is closed.
 	 */
 	ClearDone: () => {
+		if (Investment.PickKeys()) return Investment.SeeEverything();
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {};
 		if (Investment.GrownRows()) Investment.SeeAll();
 		if (Object.keys(news).length) Investment.CheckNews(Object.keys(news));

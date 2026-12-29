@@ -232,7 +232,7 @@ Object.assign(Investment, {
 
 
 	GetFilter: () => {
-		let defaults = { status: 'all', mark: 'all', fpMin: '', fpMax: '', text: '', pick: '' };
+		let defaults = { status: 'all', mark: 'all', fpMin: '', fpMax: '', text: '', pick: '', secure: Investment.SecureViews[0] };
 		return Object.assign(defaults, JSON.parse(FH.Storage.getItem('InvestmentFilter') || '{}'));
 	},
 
@@ -263,6 +263,7 @@ Object.assign(Investment, {
 			</span>
 			<button id="invest-special" class="btn" title="${FH.t('Boxes.Investment.Special.Desc')}">◆</button>
 			${Object.entries(Investment.Picks).map(([key, sign]) => `<button class="btn invest-pick invest-pick-${key}${f.pick === key ? ' btn-active' : ''}" data-pick="${key}" title="${FH.t('Boxes.Investment.Pick.' + key)}">${sign}</button>`).join('')}
+			<span class="btn-group invest-secure${f.pick === 'secure' ? '' : ' hide'}">${Investment.SecureViews.map(v => `<button class="btn btn-slim${f.secure === v ? ' btn-active' : ''}" data-secure="${v}" title="${FH.t('Boxes.Investment.Secure.' + v + 'Desc')}">${FH.t('Boxes.Investment.Secure.' + v)}</button>`).join('')}</span>
 			<button id="invest-filter-reset" class="btn" title="${FH.t('Boxes.Investment.Filter.Reset')}">✕</button>
 			<span id="invest-filter-count"></span>
 			<button id="invest-log-toggle" class="btn${Investment.LogView ? ' btn-active' : ''}" title="${FH.HTML.Tooltip(FH.t('Boxes.GBHistory.Log.Toggle'))}">📜</button>
@@ -277,6 +278,7 @@ Object.assign(Investment, {
 				status: $('#invest-filter-status').val(),
 				mark: Investment.GetFilter().mark,
 				pick: Investment.GetFilter().pick,
+				secure: Investment.GetFilter().secure,
 				fpMin: $('#invest-filter-fpmin').val(),
 				fpMax: $('#invest-filter-fpmax').val(),
 				text: $('#invest-filter-text').val(),
@@ -288,6 +290,11 @@ Object.assign(Investment, {
 		$('#invest-filter-mark').on('click', () => {
 			let f = Investment.GetFilter();
 			FH.Storage.setItem('InvestmentFilter', JSON.stringify(Object.assign(f, { mark: f.mark === 'all' ? 'any' : 'all' })));
+			Investment.ApplyFilter();
+		});
+
+		$('#invest-filter .invest-secure').on('click', 'button', function () {
+			FH.Storage.setItem('InvestmentFilter', JSON.stringify(Object.assign(Investment.GetFilter(), { secure: this.dataset.secure })));
 			Investment.ApplyFilter();
 		});
 
@@ -344,7 +351,10 @@ Object.assign(Investment, {
 		Investment.OnlyChanged = false;
 		Investment.ShowAll = false;
 		// a new visit: the next list decides again whether "New" starts on and shows the contributions (ShowLook)
-		if (fresh) Investment.LookPending = Investment.JumpPending = true;
+		if (fresh) {
+			Investment.LookPending = Investment.JumpPending = true;
+			Investment.EndWork();
+		}
 		$('#invest-look').removeClass('btn-active');
 		$('#invest-filter-status').val('all');
 		$('#invest-filter-mark, #invest-filter .invest-pick').removeClass('btn-active');
@@ -358,15 +368,33 @@ Object.assign(Investment, {
 	Picks: { secure: '$', passed: '▼' },
 	SecureRank: 2,
 	SecureProgress: 0.5,
+	// $ in three views (wish of the user, 29.12.2026), the first one is the standard. Of 115 such places not paid into again
+	// only 17 would have brought a profit after securing, waiting brought +206 FP on average (dev/docs/investment.md)
+	SecureViews: ['profit', 'late', 'all'],
+	SecureLate: 0.85,
 
 
 	/**
-	 * secure: place 1 or 2, more than half of the level done and not safe yet: likely to be secured with few FP.
+	 * FP still to be paid until the own ones are not less than the missing ones (state "safe"). Players behind with FP of
+	 * their own are not known from the list, with them it costs more.
+	 */
+	SecureCost: (own, rest) => Math.max(0, Math.ceil((rest - own) / 2)),
+
+
+	/**
+	 * secure: place 1 or 2, more than half of the level done and not safe yet. view: profit = still a profit after securing
+	 * (SecureCost), late = nearly full (SecureLate), all.
 	 * passed: on a place with a reward when the GB was looked at last, further down now (WasPassed).
 	 */
-	IsPicked: (pick, row, look) => {
+	IsPicked: (pick, row, look, view) => {
 		let rank = Number(row.querySelector('td.gbrank')?.dataset.number) || 0, d = row.dataset;
-		if (pick === 'secure') return d.status === 'unsafe' && rank >= 1 && rank <= Investment.SecureRank && Number(d.progress) > Number(d.maxProgress) * Investment.SecureProgress;
+		if (pick === 'secure') {
+			let own = Number(d.fp) || 0, now = Number(d.progress) || 0, max = Number(d.maxProgress) || 0;
+			if (d.status !== 'unsafe' || rank < 1 || rank > Investment.SecureRank || now <= max * Investment.SecureProgress) return false;
+			if (view === 'late') return now >= max * Investment.SecureLate;
+			if (view === 'all') return true;
+			return (Number(row.querySelector('td.gbback')?.dataset.number) || 0) - own - Investment.SecureCost(own, max - now) > 0;
+		}
 		return Investment.WasPassed(look, d.key, Number(d.level) || 0, rank);
 	},
 
@@ -377,8 +405,59 @@ Object.assign(Investment, {
 	WasPassed: (look, key, level, rank) => {
 		let base = look?.base?.[key];
 		if (!rank || !base || (Number(base.level) || 0) !== level) return false;
+		if (look.seen?.[key]?.x) return true;
 		let from = Math.min(base.r || Infinity, look.seen?.[key]?.r || Infinity);
 		return from <= 5 && rank > from;
+	},
+
+
+	/**
+	 * $ worked through like "New" (wish of the user, 29.12.2026), with a tick of its own: most of these rows have no new FP, so
+	 * the tick of "New" does not exist there. { key: { l level, p progress, o own FP when ticked, v views it was in, only in
+	 * this visit } }. Ticked = opened in the game, ✓ or hotkey. Stays with its tick until the town hall is closed, also when it
+	 * is safe by then. After that it is gone until somebody else pays in.
+	 */
+	WorkKey: 'InvestmentSecured',
+	// sets the tick of the row as well (data-work, only while $ is on, see investment.css)
+	ShowsWork: (row, work, view) => {
+		let d = row.dataset, w = work[d.key], done = Investment.IsWorked(w, Number(d.level) || 0, Number(d.progress) || 0, Number(d.fp) || 0);
+		d.work = done ? '1' : '0';
+		return done ? !!w.v?.includes(view) : Investment.IsPicked('secure', row, null, view);
+	},
+	GetWork: () => JSON.parse(FH.Storage.getItem(Investment.WorkKey) || '{}') || {},
+	// own FP do not bring it back, only those of others
+	IsWorked: (w, level, progress, own) => !!w && w.l === level && progress - own <= w.p - w.o,
+	// list: [{ key, level, p, own }]
+	Work: (list) => {
+		let work = Investment.GetWork(), rows = new Map($('#InvestmentTable tbody tr[data-grown]').toArray().map(el => [el.dataset.key, el]));
+		for (let g of list) {
+			let el = rows.get(g.key), old = work[g.key]?.l === g.level ? work[g.key] : null;
+			work[g.key] = { l: g.level, p: g.p, o: g.own, v: Investment.SecureViews.filter(view => old?.v?.includes(view) || (el && Investment.IsPicked('secure', el, null, view))) };
+		}
+		FH.Storage.setItem(Investment.WorkKey, JSON.stringify(work));
+	},
+	// end of the visit: the ticked ones go, finished GBs and older levels are forgotten
+	EndWork: () => {
+		if (!FH.Storage.getItem(Investment.WorkKey)) return;
+		let cur = Investment.PeekLook()?.cur, work = Investment.GetWork(), keep = {};
+		for (let key in work) {
+			if (cur && (Number(cur[key]?.level) || 0) !== work[key].l) continue;
+			delete work[key].v;
+			keep[key] = work[key];
+		}
+		FH.Storage.setItem(Investment.WorkKey, JSON.stringify(keep));
+	},
+
+
+	/**
+	 * $ or ▼ on and on the screen: keys of its rows (open = only those not ticked yet), else null. The head of ✓ and the
+	 * hotkeys tick only these: what is not shown must not count as seen.
+	 */
+	PickKeys: (open) => {
+		let pick = Investment.GetFilter().pick;
+		if (!pick || !$('#InvestmentTable').is(':visible')) return null;
+		return new Set($('#InvestmentTable tbody tr[data-grown]:not(.filtered-out)').toArray()
+			.filter(el => !open || (pick === 'secure' ? el.dataset.work === '0' : Number(el.dataset.grown) > 0)).map(el => el.dataset.key));
 	},
 
 
@@ -388,7 +467,7 @@ Object.assign(Investment, {
 	ApplyFilter: () => {
 		let f = Investment.GetFilter();
 		let text = f.text.trim().toLowerCase();
-		let $rows = $('#InvestmentTable tbody tr[data-status]'), look = f.pick === 'passed' ? Investment.PeekLook() : null;
+		let $rows = $('#InvestmentTable tbody tr[data-status]'), look = f.pick === 'passed' ? Investment.PeekLook() : null, work = f.pick === 'secure' ? Investment.GetWork() : null;
 
 		$('#InvestmentTable tbody tr.markview').remove();
 		$rows.each(function () {
@@ -397,7 +476,7 @@ Object.assign(Investment, {
 			let rowMark = $row.attr('data-mark');
 			let match = (f.status === 'all' || (f.status === 'loss' ? $row.attr('data-loss') === '1' : $row.attr('data-status') === f.status))
 				&& (f.mark === 'all' || rowMark !== '')
-				&& (!f.pick || Investment.IsPicked(f.pick, this, look))
+				&& (!f.pick || (f.pick === 'secure' ? Investment.ShowsWork(this, work, f.secure) : Investment.IsPicked(f.pick, this, look)))
 				&& (f.fpMin === '' || fp >= Number(f.fpMin))
 				&& (f.fpMax === '' || fp <= Number(f.fpMax))
 				&& (text === '' || $row.attr('data-search').includes(text))
@@ -405,10 +484,13 @@ Object.assign(Investment, {
 			$row.toggleClass('filtered-out', !match);
 		});
 
+		if (!work) $rows.removeAttr('data-work');
+
 		// ✕ only while there is something to reset
 		let range = f.fpMin !== '' || f.fpMax !== '';
 		$('#invest-filter-mark').toggleClass('btn-active', f.mark !== 'all');
 		$('#invest-filter .invest-pick').each((i, el) => { el.classList.toggle('btn-active', el.dataset.pick === f.pick); });
+		$('#invest-filter .invest-secure').toggleClass('hide', f.pick !== 'secure').children().each((i, el) => { el.classList.toggle('btn-active', el.dataset.secure === f.secure); });
 		$('#invest-filter-reset').toggleClass('hide', !(range || text !== '' || f.status !== 'all' || f.mark !== 'all' || f.pick || Investment.OnlyChanged));
 
 		// without a filter only the first rows are shown (CSS), all of them on request until the town hall is closed
@@ -437,11 +519,13 @@ Object.assign(Investment, {
 	 */
 	IsFiltered: () => {
 		let f = Investment.GetFilter();
-		if (f.pick === 'secure') return 'secure';
+		// $: looked up once per building and sort, not for every comparison (speed: 25,000 reads of the storage for 1,400 rows)
+		if (f.pick === 'secure') return { special: new Map() };
 		return f.text.trim() !== '' || f.status !== 'all' || f.mark !== 'all' || !!f.pick || f.fpMin !== '' || f.fpMax !== '';
 	},
 
 
+	ByName: new Intl.Collator(),
 	// filtered: Investment.IsFiltered(), read once per sort (the filter is parsed from the storage)
 	NeutralCmp: (a, b, filtered) => {
 		let state = el => filtered ? ({ safe: 1, out: 2 })[el.dataset.status] || 0 : 0,
@@ -449,8 +533,13 @@ Object.assign(Investment, {
 			order = el => Number(el.id.replace('invhist', '')),
 			// # = page/row in the game's list (first cell), – last
 			place = el => Number(el.children[0]?.dataset.number ?? 9999),
-			special = el => Investment.IsSpecialGB(el.dataset.gb) ? 0 : 1, player = el => el.children[1]?.dataset.text || '';
-		if (filtered === 'secure') return special(a) - special(b) || player(a).localeCompare(player(b)) || place(a) - place(b) || order(a) - order(b);
+			special = el => {
+				let gb = el.dataset.gb, known = filtered.special;
+				if (!known.has(gb)) known.set(gb, Investment.IsSpecialGB(gb) ? 0 : 1);
+				return known.get(gb);
+			},
+			player = el => el.children[1]?.dataset.text || '';
+		if (filtered?.special) return special(a) - special(b) || Investment.ByName.compare(player(a), player(b)) || place(a) - place(b) || order(a) - order(b);
 		return state(a) - state(b) || byHand(b) - byHand(a) || (filtered ? place(a) - place(b) : 0) || order(a) - order(b);
 	},
 

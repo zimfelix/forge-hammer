@@ -105,3 +105,19 @@ Ablage lokal in `dev/mockups/screenshots/` (nicht committen). Vorhanden: `2026-1
 4. **Nach der Umsetzung:** wie 1, drittes Feld (Balken + Trendlinie), Maus über den letzten Balken, damit der Tooltip sichtbar ist; einmal mit Kennzahl „Friends · All“ und einmal nach Klick darauf („Snipe“).
 6. **Entwürfe der Fallstudie:** `dev/mockups/friends-prod.html`, `friends-trend.html`, `friends-net.html` in Brave öffnen, je ein Screenshot (zeigt den Weg vom Ist-Zustand zur Zeitreihe).
 5. Optional, Iteration: die abgelehnten Entwürfe in Brave öffnen (`dev/mockups/stats-slot3.html`, `dev/mockups/fan-time.html`) und je einen Screenshot machen.
+
+## 8. Wo lohnt sich aktives Investieren? (29.12.)
+
+**Daten:** 38 Sicherungen (18. bis 29.12.), 580 unsichere und ca. 317 sichere fertige Invests, alles auf den Arche-Bonus von jetzt (78 %, Gold 0) umgerechnet. Unsicherheit: Bootstrap über **ganze Spieler** (mehrere LGs eines Spielers sind nicht unabhängig), Permutationstest ebenso, p × 45 (so viele Gruppen verglichen).
+
+| Muster | Ø Net Profit | Beleg |
+|---|---|---|
+| ≤ 10 FP: Platz 1 beim ersten Sehen gegen Platz 3–5 | +425 gegen ca. +60 | stark (p × 45 = 0,01) |
+| ≤ 10 FP: Snipe-Freunde gegen Rest | ca. +280 Unterschied | stark (0,02), Kategorie aber selbst vergeben |
+| Snipe + Platz 1 | +490 (früh), +532 (spät) | Füllstand (< 10 % gegen > 75 %: 0,01) wirkt nur, weil man früh eher Platz 1 bekommt |
+| > 50 FP, am Ende sicher | +329 [259; 409], 14 % Verlust | stark |
+| > 50 FP, am Ende unsicher | −44 [−128; 55], 74 % Verlust, 40 von 42 Archen | mittel (0,12) |
+| 6–10 FP gegen 1–5 FP | +180 | schwach (0,74) |
+| ab Platz 6 | −3, 92 % Verlust | klar, aber winzig |
+
+**Grenzen:** nur fertige Invests (ca. 1.190 unsichere laufen noch, schnelle LGs sind überrepräsentiert), 11 Tage, Beobachtung statt Experiment; „am Ende sicher“ steht erst hinterher fest. Der Ertrag je Invest war in der zweiten Hälfte meist niedriger.

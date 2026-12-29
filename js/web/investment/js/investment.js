@@ -483,7 +483,7 @@ let Investment = {
 			$rows.find('.invest-check').on('click', function (e) {
 				e.stopPropagation();
 				let $row = $(this).closest('tr');
-				if (Number($row.attr('data-grown')) > 0) Investment.SeeOne($row.attr('data-key'));
+				if (Number($row.attr('data-grown')) > 0 || $row.attr('data-work') === '0') Investment.SeeOne($row.attr('data-key'));
 			});
 
 			// Cmd / Ctrl + click: note of this GB and the player in the friends compass, also on the link of the player
