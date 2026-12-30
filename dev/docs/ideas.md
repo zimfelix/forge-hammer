@@ -2,8 +2,6 @@
 
 Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12.2026): nur Offenes; Erledigtes und Verworfenes fliegt raus und steht in `git log`.
 
-**Projekt pausiert seit 27.12.2026** (N).
-
 ## Als Nächstes (N, 29.12.2026)
 
 Grund: Auswahl statt Nachfassen → `datascience.md`, Kapitel 8. Vor dem Bau Umfang und Ort in der Oberfläche mit dem Nutzer klären.

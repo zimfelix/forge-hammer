@@ -1,6 +1,6 @@
 # Engineering in 5 minutes: a live tracker inside someone else's game
 
-How the [main project](README.md) is built, and why. What the numbers say: [Data science](DATA-SCIENCE.md). As of 28 December 2026, paused.
+How the [main project](README.md) is built, and why. What the numbers say: [Data science](DATA-SCIENCE.md). As of 28 December 2026.
 
 **The problem:** the game shows the present and forgets the rest. Something has to remember, **without asking the server** and **without slowing the game down**.
 

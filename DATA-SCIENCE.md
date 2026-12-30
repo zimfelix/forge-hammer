@@ -1,6 +1,6 @@
 # Data science in 5 minutes: is my friends list getting better?
 
-A case study from the [main project](README.md). How it is built: [Engineering](ENGINEERING.md). Recorded 16 to 22 December 2026, paused since 27 December.
+A case study from the [main project](README.md). How it is built: [Engineering](ENGINEERING.md). Recorded 16 to 22 December 2026.
 
 **The question:** a friends list has 140 places. In Forge of Empires you can pay forge points (FP) into a friend's building and get more back. **Which friends are worth their place?**
 
@@ -48,7 +48,7 @@ I expected safe places to matter most. Most of the profit came from tiny stakes 
 
 ![Net profit per day from 19 to 22 December, 17K to 33K, against an estimated 50K from a late city](dev/docs/img/ds-ceiling.svg)
 
-The number of friends is limited, the production of a city is not. At some point the city wins, and by my estimate a single high building level then costs as much as a week of investing brings in. **Optimising the list pays off early in the game.** That is also why this project is paused.
+The number of friends is limited, the production of a city is not. At some point the city wins, and by my estimate a single high building level then costs as much as a week of investing brings in. **Optimising the list pays off early in the game.**
 
 ## From question to chart
 
