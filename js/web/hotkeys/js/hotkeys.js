@@ -32,11 +32,14 @@ let Hotkeys = {
 	Skip: ['menu_box'],
 
 	Recording: null,
+	// field that is being typed in, null as soon as the text is sent or something else is clicked (Track)
+	Typing: null,
 
 
 	Init: () => {
 		// capture phase on window: runs before the game sees the key
 		window.addEventListener('keydown', Hotkeys.OnKey, true);
+		window.addEventListener('pointerdown', Hotkeys.Track, true);
 
 		new MutationObserver(() => Hotkeys.AddHints()).observe(document.body, { childList: true });
 
@@ -94,6 +97,26 @@ let Hotkeys = {
 	},
 
 
+	IsField: (t) => !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)),
+
+
+	/**
+	 * The fields of the game (chat, FP to pay in) keep the focus after sending, that is not typing any more (bug 30.12.2026:
+	 * ⌥↩ did nothing then). Typing starts with a key in a field and ends with Enter, Esc or a click outside of it.
+	 */
+	Track: (e) => {
+		if (e.type === 'pointerdown') {
+			if (e.target !== Hotkeys.Typing) Hotkeys.Typing = null;
+			return;
+		}
+		if (['Control', 'Alt', 'Shift', 'Meta', 'Tab'].includes(e.key)) return;
+		if (['Enter', 'Escape'].includes(e.key)) {
+			if (!e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey) Hotkeys.Typing = null;
+		}
+		else if (Hotkeys.IsField(e.target)) Hotkeys.Typing = e.target;
+	},
+
+
 	OnKey: (e) => {
 		// recording a new key in the box
 		if (Hotkeys.Recording) {
@@ -107,10 +130,11 @@ let Hotkeys = {
 		}
 
 		// typing in a field of the game (chat): keys belong to the field. In a field of an own box, ⌥/⌃ combos still count
-		// (20.12.2026: after the filter or a goal field kept the focus, ⌥↩ did nothing)
-		let t = e.target;
-		if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
-			&& !((e.altKey || e.ctrlKey) && t.closest?.('.window-box'))) return;
+		// (20.12.2026: after the filter or a goal field kept the focus, ⌥↩ did nothing). ⌥↩ / ⌃↩ also count in a field of the
+		// game that only kept the focus (Track); letters do not, ⌥L is an @ there
+		let t = e.target, mod = e.altKey || e.ctrlKey;
+		Hotkeys.Track(e);
+		if (Hotkeys.IsField(t) && !(mod && (t.closest?.('.window-box') || e.key === 'Enter' && Hotkeys.Typing !== t))) return;
 
 		let combo = Hotkeys.ComboFromEvent(e);
 		if (!combo) return;
