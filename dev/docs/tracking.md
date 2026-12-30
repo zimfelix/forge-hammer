@@ -17,7 +17,7 @@ Verlaufsdatenbank `ForgeHammerDB_Tracking_<id>` (`js/web/tracking/`): ungekürzt
 | `friends` | Verlauf des Freunde-Kompass |
 | `bookings` | Buchungen des Profit-Trackers (→ `profittracker.md`) |
 | `daily` | eine Zeile pro Tag: Investments, Gewinn, FP, Freunde |
-| `wealth` (v5) | Frei, Inv, Gew ✓ je halbe Stunde (Σ der oberen Zeile); Anteil der Einsätze 1–10 FP (`openFpSmall`/`openSafeProfitSmall`), ausgegebene FP je Teil (→ `fpspent.md`). Vor dem 19.12. einmalig aus Screenshots und Sicherungen ergänzt (`est: 1`). |
+| `wealth` (v5) | Frei, Inv, Gew ✓ je halbe Stunde (Σ der oberen Zeile); Anteil der Einsätze 1–10 FP (`openFpSmall`/`openSafeProfitSmall`), ausgegebene FP je Teil (→ `fpspent.md`); seit 30.12. `openSafeArc` = Arche-Anteil im Gewinn der sicheren (→ `investstats.md`, „Früher“). Vor dem 19.12. einmalig aus Screenshots und Sicherungen ergänzt (`est: 1`). |
 | `levels`, `progress` | Mäzene je Stufe; Stufe und FP der eigenen LGs über Zeit (beide `gblevels`) |
 | `own` (v6) | eigene Punkte, gewonnene Kämpfe und Zeitalter je halbe Stunde, aus jeder Liste mit der eigenen Stadt (`null` = unbekannt) |
 | `blueprints` (v6) | jede Antwort des `BlueprintService` roh mit Methode und Anfrage, dazu `max` (freigeschaltete Stufen in dem Moment, weil Freischalten keine BP-Antwort schickt) |

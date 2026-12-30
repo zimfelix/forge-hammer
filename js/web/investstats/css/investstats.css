@@ -198,40 +198,193 @@
 	opacity: 1;
 }
 
-/* friends panel (21.12.2026): bars do not fade on hover; legend and line marks in head and tooltip */
-#invest-stats .is-time svg:hover path,
-#invest-stats .is-friends svg:hover path,
-#invest-stats .is-friends svg:hover rect {
+/* friends panel (30.12.2026): bars do not fade on hover */
+#invest-stats .is-time svg:hover path {
 	opacity: 1;
 }
 
-#invest-stats :is(.is-friends > span .is-legend, .is-tip) i.is-dash {
-	width: 9px;
-	height: 0;
-	margin: 0 3px 3px 0;
-	border-top: 1.5px dashed #e9dfcf;
-	border-radius: 0;
+#invest-stats .is-friends > span {
+	z-index: 1;
+	display: flex;
+	justify-content: space-between;
+	gap: 4px;
+}
+
+#invest-stats .is-friends > span em {
+	overflow: hidden;
+	font-style: normal;
+	text-overflow: ellipsis;
+}
+
+#invest-stats .is-worth-kind {
+	position: absolute;
+	box-sizing: border-box;
+	width: 52px;
+	padding: 0 0 0 4px;
+	overflow: hidden;
+	border: 0;
+	border-left: 3px solid var(--line);
 	background: none;
+	font-size: 10px;
+	line-height: 1.15;
+	text-align: left;
+	white-space: nowrap;
+	color: var(--text-bright);
+	cursor: pointer;
 }
 
-#invest-stats .is-friends > span .is-legend {
-	margin-left: 6px;
-	opacity: 0.8;
+#invest-stats .is-worth-kind b {
+	display: block;
+	font-size: 14px;
 }
 
-#invest-stats .is-friends > span i,
-#invest-stats .is-tip i.is-line {
-	display: inline-block;
-	width: 6px;
-	height: 6px;
-	margin: 0 3px 1px 4px;
+#invest-stats .is-worth-kind i {
+	font-size: 9px;
+	font-style: normal;
+	font-weight: normal;
+	opacity: 0.6;
 }
 
-#invest-stats :is(.is-friends > span, .is-tip) i.is-line {
-	width: 8px;
-	height: 2px;
-	margin-bottom: 3px;
-	border-radius: 0;
+#invest-stats .is-worth-kind:hover,
+#invest-stats .is-worth-kind.on {
+	background: rgba(255, 255, 255, 0.13);
+}
+
+/* list of a group: what counts, then the friends */
+#invest-stats .is-worth {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	padding: 5px 8px;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 6px;
+	background: #1c1613;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+	font-size: 11px;
+	text-align: left;
+	color: var(--text-bright);
+}
+
+#invest-stats .is-worth > strong {
+	padding-left: 5px;
+	border-left: 3px solid var(--line);
+	font-size: 12px;
+	line-height: 1.2;
+}
+
+#invest-stats .is-worth-rules {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	margin: 4px 0 2px;
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+#invest-stats .is-worth-rules small {
+	opacity: 0.6;
+}
+
+#invest-stats .is-worth-rules span {
+	display: flex;
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.06);
+	opacity: 0.55;
+}
+
+#invest-stats .is-worth-rules span.on {
+	background: rgba(255, 255, 255, 0.17);
+	opacity: 1;
+}
+
+#invest-stats .is-worth u {
+	padding: 1px 5px;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+#invest-stats .is-worth-rules span u + u {
+	border-left: 1px solid #1c1613;
+}
+
+#invest-stats .is-worth u:hover {
+	background: rgba(255, 255, 255, 0.15);
+}
+
+#invest-stats .is-worth-rules .is-worth-close {
+	margin-left: auto;
+	font-size: 14px;
+	line-height: 1;
+}
+
+#invest-stats .is-worth > div:last-child {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+#invest-stats .is-worth table {
+	width: 100%;
+	border-collapse: collapse;
+	background: none;
+	font-variant-numeric: tabular-nums;
+}
+
+#invest-stats .is-worth :is(th, td) {
+	padding: 1px 0;
+	border: 0;
+	background: none;
+	font-size: 11px;
+	text-align: right;
+	white-space: nowrap;
+}
+
+#invest-stats .is-worth th {
+	position: sticky;
+	top: 0;
+	background: #1c1613;
+	font-size: 9px;
+	font-weight: normal;
+	color: rgba(216, 207, 196, 0.75);
+}
+
+#invest-stats .is-worth td {
+	border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+#invest-stats .is-worth :is(th, td):first-child {
+	max-width: 110px;
+	overflow: hidden;
+	text-align: left;
+	text-overflow: ellipsis;
+}
+
+#invest-stats .is-worth .is-good {
+	color: #6fd07c;
+}
+
+#invest-stats .is-worth .is-loss {
+	color: #ff8a8a;
+}
+
+#invest-stats .is-worth .is-off {
+	opacity: 0.45;
+}
+
+#invest-stats .is-worth .is-worth-pin {
+	width: 18px;
+	cursor: pointer;
+	opacity: 0.35;
+}
+
+#invest-stats .is-worth .is-worth-pin:is(.on, :hover) {
+	opacity: 1;
+}
+
+#invest-stats .is-worth .is-worth-pin.on {
+	color: #ffb539;
 }
 
 /* the plot lies over the head and took the clicks on Now | Time, also on the period of the net bank */
@@ -240,17 +393,13 @@
 	z-index: 1;
 }
 
-/* outcome over time: colours of the two lines in the head */
-#invest-stats .is-time > span i {
-	display: inline-block;
-	width: 6px;
-	height: 6px;
-	margin: 0 3px 1px 6px;
-	border-radius: 50%;
+#invest-stats .is-fan text.is-sum {
+	font-weight: bold;
+	fill: #f3e6cf;
 }
 
-/* figure of the friends panel: All | Snipe and the unit look clickable */
-#invest-stats :is(.is-friends-fig, .is-fan > span, .is-panel > span) .is-pick {
+/* switches in the heads look clickable */
+#invest-stats :is(.is-fan > span, .is-panel > span) .is-pick {
 	margin-left: 3px;
 	padding: 0 3px;
 	border-radius: 3px;
@@ -259,25 +408,20 @@
 	opacity: 0.55;
 }
 
-#invest-stats :is(.is-friends-fig, .is-fan > span, .is-panel > span) .is-pick:hover {
+#invest-stats :is(.is-fan > span, .is-panel > span) .is-pick:hover {
 	opacity: 1;
 }
 
-#invest-stats :is(.is-friends-fig, .is-fan > span, .is-panel > span) .is-pick.on {
+#invest-stats :is(.is-fan > span, .is-panel > span) .is-pick.on {
 	background: rgba(255, 255, 255, 0.13);
 	opacity: 1;
 }
 
-#invest-stats .is-friends-fig b .is-pick {
-	font-size: 10px;
+#invest-stats .is-friends-fig b em {
+	font-size: 11px;
+	font-style: normal;
 	font-weight: normal;
-}
-
-/* FP / BP / gold BP of the friends panel, beside the buttons */
-#invest-stats .is-bar .is-unit {
-	margin-left: 4px;
-	border-radius: 4px;
-	outline: 1px solid rgba(255, 255, 255, 0.16);
+	opacity: 0.65;
 }
 
 /* buttons (investments, points, battles), open a small box with their charts over time */

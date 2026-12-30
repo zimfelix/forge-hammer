@@ -40,15 +40,12 @@ let InvestStats = {
 		InvestChart.CloseRatio();
 		// My GBs starts with the buildings, like the stats with their standard (wish of the user, 21.12.2026)
 		if (typeof GBLevels !== 'undefined') GBLevels.ResetView();
-		let s = InvestStats.Load(), time = InvestChart.FlowTime;
+		let s = InvestStats.Load(), moved = InvestChart.FlowView !== 'now';
 		// the outcome starts with the bands of now
-		InvestChart.FlowTime = false;
-		// the friends panel starts with all friends and its standard value (wish of the user, 21.12.2026; the index since 29.12.)
-		if (!time && !s.days && s.chart.arc && (s.chart.friendsWho || 'all') === 'all' && s.chart.unit === InvestChart.Defaults.unit) return;
+		InvestChart.FlowView = 'now';
+		if (!moved && !s.days && s.chart.arc) return;
 		s.days = 0;
 		s.chart.arc = true;
-		s.chart.friendsWho = 'all';
-		s.chart.unit = InvestChart.Defaults.unit;
 		FH.Storage.setItem(InvestStats.Key, JSON.stringify(s));
 		if (draw) InvestStats.Refresh();
 	},
@@ -76,9 +73,11 @@ let InvestStats = {
 		let event = o => o.n && ProfitTracker.EventKey ? d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)]?.t : null;
 		return Object.values(all).map(o => ({
 			fp: o.fp, rw: o.rw, bp: o.bp,
+			// reward without the boost and the boost it was booked with (InvestChart.Worth, ThenData)
+			b: o.b ?? null, a: o.a ?? null,
 			// gold blueprints (bp counts them then), for the friends panel
 			g: !!o.g, bb: o.bb ?? null,
-			// player, for the friends panel (InvestChart.Friends)
+			// player, for the friends panel (InvestChart.Worth)
 			p: o.p ?? o.player ?? null,
 			// without the day of the level-up: last time it was seen running
 			date: event(o) || o.d || o.t || o.date || null,

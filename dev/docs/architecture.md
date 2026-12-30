@@ -54,7 +54,7 @@ Schlüssel nie umbenennen, bestehende Dexie-Versionen nie ändern: sonst fehlen 
 |---|---|
 | `investment`, `investnews`, `investview` | `InvestmentSettings`, `InvestmentArcBonus`, `InvestmentLook`, `InvestmentNews`, `InvestmentNewsSort`, `InvestmentMarks`, `InvestmentSpecial`, `InvestmentOut`, `InvestmentFilter`, `InvestmentSort`, `InvestmentPositions` |
 | `investdepth`, `opengbs` | `InvestBP`, `InvestGoods`, `OpenGBsSign` |
-| `profittracker`, `investstats`, `fpspent` | `ProfitTracker`, `InvestStats`, `FPSpent` |
+| `profittracker`, `investstats`, `fpspent` | `ProfitTracker`, `InvestStats`, `InvestFriends`, `FPSpent` |
 | `gblevels` | `GBLevels`, `GBLevelsSupport` |
 | `friendscompass` | `FriendsCompass`, `FriendsCompassSettings`, `FriendsCompassOrigin`, `FriendsCompassGuilds`, `FriendsCompassDateCol`, `FriendsCompassDots` |
 | `playertrace`, `questguide`, `autofold`, `tracking` | `PlayerTrace`, `QuestGuide`, `AutoFold`, `GoodsFlowLast` |

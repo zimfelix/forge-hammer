@@ -10,6 +10,7 @@
  *  - progress: level and paid FP of the own GBs over time (written by the gblevels module)
  *  - wealth:   free FP, running investments and their safe profit, one row per half hour (the Σ of the investments box),
  *              number of all (openN), number and FP of the safe ones (openSafeN, openSafeFp),
+ *              what the Arc boost adds to the safe ones (openSafeArc, since 30.12.2026),
  *              and the part of each with stakes of 1-10 FP (same names with Small)
  *              and all FP ever spent by part (spOut, spOwn, spResearch, spOther, see fpspent)
  *  - daily:    one row per day with the latest totals (investments, profit, FP, friends)
@@ -258,6 +259,8 @@ let Tracking = {
 			openNSmall: small.length,
 			openFpSmall: small.reduce((s, o) => s + o.fp, 0),
 			openSafeProfitSmall: small.reduce((s, o) => s + (o.safe ? o.rw - o.fp : 0), 0),
+			// part of the Arc boost in the rewards of the safe ones, without gold levels (InvestChart.ThenData, since 30.12.2026)
+			openSafeArc: open.reduce((s, o) => s + (o.safe && !o.g && typeof o.b === 'number' ? o.rw - o.b : 0), 0),
 			openSafeN: open.filter(o => o.safe).length,
 			openSafeNSmall: small.filter(o => o.safe).length,
 			openSafeFp: open.reduce((s, o) => s + (o.safe ? o.fp : 0), 0),

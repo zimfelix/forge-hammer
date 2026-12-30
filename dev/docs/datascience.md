@@ -144,3 +144,17 @@ Jetzt:  richtiger Freund → richtiger Erstbetrag → liegen lassen → Liste au
 - **Rendite ist nicht Net Profit:** sichere größere Plätze (sofort sicher und mit Gewinn) weiter mitnehmen, sie brachten einen großen Teil des Gewinns.
 - **Vermutungen (N), nicht belegt:** Städte produzieren heute viel mehr FP als vor Jahren, Besitzer füllen ihre LGs deshalb öfter selbst, und kleine Einsätze halten ihren Platz. Ein FP-Vorsprung ist dadurch weniger wert, Blaupausen mehr.
 - **Prüfen:** zwei Wochen ohne Nachfassen, Net Profit je Tag vergleichen, Freundesliste und Aktivität möglichst gleich.
+
+## 9. Vom Messwert zur Entscheidung: halten, testen, tauschen (30.12.)
+
+**Auslöser (N):** „Es kann doch nicht sein, dass da jetzt fünf verschiedene Optionen sind … Wir müssen erst mal das Ziel klar ausfindig machen.“ Ziel: die 140 Plätze mit Freunden füllen, die sich lohnen. Entscheidung: **Wen behalte ich, wen tausche ich aus?**
+
+| Schritt | Befund | Folge |
+|---|---|---|
+| FP je Versuch als Kurve | 95-%-Bereiche zweier Zeiträume überlappen (117–289 gegen 144–392) | Kurve beantwortet „besser oder schlechter?“ nicht |
+| Freunde nach FP je Versuch (nur ≤ 10 FP) | 76 von 133 „offen“; ein „schwacher“ hatte insgesamt +4.124 FP gebracht | verworfen, gesamter Gewinn zählt |
+| Gewinn pro Woche ≥ 200 FP | vor 5 Tagen eingeteilt, danach Median 946 FP (halten, 52) gegen 31 FP (tauschen, 10) pro Woche | trennt, aber wenige Fälle und 12 Tage |
+| N: Blaupausen und Aktivität nicht vernachlässigen | 2 von 9 „tauschen“ brachten 32 BP pro Woche (Median 16) | **ein** erfülltes Kriterium reicht, statt FP und BP umzurechnen |
+| Maß für „macht viel“ | Punktezuwachs sagt späteren Gewinn kaum voraus (0,23), fertige LGs sich selbst (0,51), BP ebenso (0,50) | fertige LGs als Kriterium, aus, weil mit BP 0,9 korreliert |
+
+**Übertragbar:** Segmente nach der Entscheidung benennen (halten / testen / tauschen), „zu wenig Daten“ als eigenes Segment, Regel mit Oder statt gewichteter Note, solange der Tauschwert der Ziele nicht feststeht, und die Prioritäten dem Nutzer lassen.
