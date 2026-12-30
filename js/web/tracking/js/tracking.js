@@ -20,6 +20,7 @@
  *              20.12.2026, opengbs module); othergbslog: one row when a GB is new, levels or reaches MAX
  *  - goodsflow: every change of a good with where it came from (since 20.12.2026): the stock the game sends, minus the
  *              last one, the source from the requests of the same answer (trade, battle, quest, made, research, other)
+ *  - online:   time played per hour (since 30.12.2026, written by the online module)
  * Only copies what the other modules already know, nothing is requested. Goods and units per hour and day are recorded by
  * the stats module (statsTreasurePlayerH/D, all resources); their automatic deletion is switched off here unless the user has chosen a period.
  */
@@ -72,6 +73,8 @@ let Tracking = {
 	LoadBefore: async () => fetch(FH.extUrl + 'js/web/tracking/data/own-before.json').then(r => r.ok ? r.json() : null)
 		.then(b => b?.own?.length ? b : null).catch(() => null),
 	OwnStep: 4 * 3600000,
+	// time played before it was measured, also a local file that is never published: [[hour, ms, rough]]
+	LoadOnline: async () => fetch(FH.extUrl + 'js/web/tracking/data/online-before.json').then(r => r.ok ? r.json() : null).catch(() => null),
 
 
 	Init: async () => {
@@ -113,6 +116,11 @@ let Tracking = {
 			othergbs: 'key,player,time',
 			othergbslog: '[key+time],time,player'
 		});
+		// time played per hour (module online, 30.12.2026)
+		db.version(10).stores({
+			online: 'slot'
+		});
+		if (typeof OnlineTime !== 'undefined') Tracking.LoadOnline().then(OnlineTime.Load);
 		Tracking.KeepStats();
 		// the compass may be open before the database (box layout reopens it right after the start): its BP and done
 		// investments follow now, drawn only when they changed (bug 21.12.2026: BP only after sorting)

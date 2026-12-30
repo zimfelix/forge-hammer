@@ -12,7 +12,8 @@
 		"notifications",
 		"clipboardWrite",
 		"downloads",
-		"offscreen"
+		"offscreen",
+		"idle"
 	],
 
 	"host_permissions": [

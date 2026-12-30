@@ -41,7 +41,7 @@ Agent ändert Code → dev/reload.sh → dev/reload-stamp.txt ändert sich
   → nach Neustart: Spiel-Tab neu laden
 ```
 
-Der Dev-Reload ist nur in entpackten Extensions aktiv (kein `update_url` im Manifest). Fork-eigene Eingriffe in Upstream-Dateien: je ein `importScripts` in `background.js` (Dev-Reload, Backup), zwei Content-Script-Einträge und die Permissions `downloads` und `offscreen` in `manifest.json`.
+Der Dev-Reload ist nur in entpackten Extensions aktiv (kein `update_url` im Manifest). Fork-eigene Eingriffe in Upstream-Dateien: je ein `importScripts` in `background.js` (Dev-Reload, Backup, Idle), zwei Content-Script-Einträge und die Permissions `downloads`, `offscreen` und `idle` in `manifest.json`.
 
 Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke öffnen); der Agent nennt dafür vorher, was sichtbar sein soll.
 
@@ -81,6 +81,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/investdepth/` | Fork: Tabs „BP“ und „Güter“ der Investitionen-Box: LGs je Spalte wählbar, Ziele in Stufen, Güter-Ziele aus Forschung und BP-Tausch. Muss in 807 × 281 px passen → `dev/docs/investdepth.md` |
 | `js/web/investchart/` | Fork: Grafen im Tab „Auswertung“ (Chart.js), fünf verschiedene Formen, nie eine gemeinsame Achse. Daten **vor 18.12.2026, 22 Uhr sind rekonstruiert**, aber bewusst wie echte gezeichnet. Muss in 807 × 281 px passen → `dev/docs/investstats.md` |
 | `js/web/fpspent/` | Fork: Kennzahl „Ausgegeben“ im Tab „Auswertung“: alle je ausgegebenen FP brutto, Rückfluss **nie abziehen**, immer mit „≥“ → `dev/docs/fpspent.md` |
+| `js/web/online/` | Fork: Onlinezeit als Kacheln im Tab „Auswertung“. Zählt, solange das Spiel offen und der Mac wach und entsperrt ist, auch im Hintergrund → `dev/docs/tracking.md` („online“) |
 | `js/fork/` | Fork: Extension-Seite des Backups (Brücke, Downloads, Offscreen) → `dev/docs/backup.md` |
 | `dev/backup-copy.sh` | Fork: kopiert Backups nach `~/Documents` und iCloud, fügt nur hinzu. **Der Hintergrundjob läuft direkt aus dem Repo:** Änderungen vorher mit eigenem `HOME` testen. Backup-Daten nie committen → `dev/docs/backup.md` |
 

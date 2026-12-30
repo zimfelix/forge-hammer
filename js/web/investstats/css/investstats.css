@@ -198,193 +198,137 @@
 	opacity: 1;
 }
 
-/* friends panel (30.12.2026): bars do not fade on hover */
+/* bars do not fade on hover */
 #invest-stats .is-time svg:hover path {
 	opacity: 1;
 }
 
-#invest-stats .is-friends > span {
+/* time played (module online, 30.12.2026): tiles like the contributions of GitHub, quiet orange, one grey for nothing */
+/* steps in brightness, not in hue: the user has a red filter against blue light on. Empty tiles grey, not the hue of the activity */
+#invest-stats .is-online {
+	--l0: #433f3b;
+	--l1: #60442c;
+	--l2: #81522a;
+	--l3: #a3662d;
+	--l4: #c8843d;
+}
+
+#invest-stats .is-online > span {
 	z-index: 1;
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
-	gap: 4px;
+	gap: 2px;
 }
 
-#invest-stats .is-friends > span em {
-	overflow: hidden;
-	font-style: normal;
-	text-overflow: ellipsis;
+#invest-stats .is-online .is-scale {
+	display: flex;
+	gap: 1.5px;
 }
 
-#invest-stats .is-worth-kind {
+#invest-stats .is-online .is-scale i {
+	width: 6px;
+	height: 6px;
+	border-radius: 1.5px;
+}
+
+#invest-stats .is-tiles {
 	position: absolute;
-	box-sizing: border-box;
-	width: 52px;
-	padding: 0 0 0 4px;
-	overflow: hidden;
-	border: 0;
-	border-left: 3px solid var(--line);
-	background: none;
-	font-size: 10px;
-	line-height: 1.15;
-	text-align: left;
-	white-space: nowrap;
-	color: var(--text-bright);
-	cursor: pointer;
+	display: grid;
+	gap: 2px;
 }
 
-#invest-stats .is-worth-kind b {
-	display: block;
-	font-size: 14px;
-}
-
-#invest-stats .is-worth-kind i {
-	font-size: 9px;
-	font-style: normal;
-	font-weight: normal;
-	opacity: 0.6;
-}
-
-#invest-stats .is-worth-kind:hover,
-#invest-stats .is-worth-kind.on {
-	background: rgba(255, 255, 255, 0.13);
-}
-
-/* list of a group: what counts, then the friends */
-#invest-stats .is-worth {
-	position: absolute;
-	z-index: 3;
+#invest-stats .is-tiles :is(i, em) {
 	display: flex;
 	flex-direction: column;
-	box-sizing: border-box;
-	padding: 5px 8px;
-	border: 1px solid rgba(255, 255, 255, 0.2);
-	border-radius: 6px;
-	background: #1c1613;
-	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
-	font-size: 11px;
-	text-align: left;
-	color: var(--text-bright);
-}
-
-#invest-stats .is-worth > strong {
-	padding-left: 5px;
-	border-left: 3px solid var(--line);
-	font-size: 12px;
-	line-height: 1.2;
-}
-
-#invest-stats .is-worth-rules {
-	display: flex;
 	align-items: center;
-	gap: 5px;
-	margin: 4px 0 2px;
-	font-size: 10px;
-	white-space: nowrap;
-}
-
-#invest-stats .is-worth-rules small {
-	opacity: 0.6;
-}
-
-#invest-stats .is-worth-rules span {
-	display: flex;
-	border-radius: 4px;
-	background: rgba(255, 255, 255, 0.06);
-	opacity: 0.55;
-}
-
-#invest-stats .is-worth-rules span.on {
-	background: rgba(255, 255, 255, 0.17);
-	opacity: 1;
-}
-
-#invest-stats .is-worth u {
-	padding: 1px 5px;
-	text-decoration: none;
-	cursor: pointer;
-}
-
-#invest-stats .is-worth-rules span u + u {
-	border-left: 1px solid #1c1613;
-}
-
-#invest-stats .is-worth u:hover {
-	background: rgba(255, 255, 255, 0.15);
-}
-
-#invest-stats .is-worth-rules .is-worth-close {
-	margin-left: auto;
-	font-size: 14px;
-	line-height: 1;
-}
-
-#invest-stats .is-worth > div:last-child {
-	flex: 1;
-	min-height: 0;
-	overflow-y: auto;
-}
-
-#invest-stats .is-worth table {
-	width: 100%;
-	border-collapse: collapse;
-	background: none;
-	font-variant-numeric: tabular-nums;
-}
-
-#invest-stats .is-worth :is(th, td) {
-	padding: 1px 0;
-	border: 0;
-	background: none;
-	font-size: 11px;
-	text-align: right;
-	white-space: nowrap;
-}
-
-#invest-stats .is-worth th {
-	position: sticky;
-	top: 0;
-	background: #1c1613;
+	justify-content: center;
+	min-width: 0;
 	font-size: 9px;
-	font-weight: normal;
+	font-style: normal;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+#invest-stats .is-tiles .is-tile {
+	border-radius: 2.5px;
+	font-variant-numeric: tabular-nums;
+	color: #f3e2c0;
+}
+
+#invest-stats .is-tiles .is-tile.is-l4 {
+	color: #1d1510;
+	text-shadow: none;
+}
+
+#invest-stats .is-tiles .is-none {
+	color: rgba(243, 226, 192, 0.4);
+}
+
+/* the gap belongs to the tile, so the tooltip does not flicker between two of them */
+#invest-stats .is-by-day {
+	gap: 0;
+}
+
+#invest-stats .is-tiles.is-by-day .is-tile {
+	border: var(--gap) solid transparent;
+	border-radius: calc(var(--gap) + 1.5px);
+	background-clip: padding-box;
+}
+
+/* hours of the day: bars on a track in the color of the empty tiles */
+#invest-stats .is-by-hour {
+	grid-template: 100% / repeat(24, minmax(0, 1fr));
+	gap: 0;
+}
+
+#invest-stats .is-by-hour i {
+	border: solid transparent;
+	border-width: 0 0.75px;
+	border-radius: 2px;
+	background: linear-gradient(to top, var(--l3) var(--v), var(--l0) 0) padding-box;
+}
+
+#invest-stats .is-months {
+	position: absolute;
+	height: 12px;
+}
+
+#invest-stats .is-months em {
+	position: absolute;
+	top: 0;
+	font-size: 9px;
+	font-style: normal;
+	line-height: 11px;
 	color: rgba(216, 207, 196, 0.75);
 }
 
-#invest-stats .is-worth td {
-	border-top: 1px solid rgba(255, 255, 255, 0.09);
+#invest-stats .is-tiles small {
+	font-size: 9px;
 }
 
-#invest-stats .is-worth :is(th, td):first-child {
-	max-width: 110px;
-	overflow: hidden;
-	text-align: left;
-	text-overflow: ellipsis;
+#invest-stats .is-tiles .is-now {
+	box-shadow: inset 0 0 0 1px rgba(243, 226, 192, 0.55);
 }
 
-#invest-stats .is-worth .is-good {
-	color: #6fd07c;
+#invest-stats .is-online .is-l0 {
+	background: var(--l0);
 }
 
-#invest-stats .is-worth .is-loss {
-	color: #ff8a8a;
+#invest-stats .is-online .is-l1 {
+	background: var(--l1);
 }
 
-#invest-stats .is-worth .is-off {
-	opacity: 0.45;
+#invest-stats .is-online .is-l2 {
+	background: var(--l2);
 }
 
-#invest-stats .is-worth .is-worth-pin {
-	width: 18px;
-	cursor: pointer;
-	opacity: 0.35;
+#invest-stats .is-online .is-l3 {
+	background: var(--l3);
 }
 
-#invest-stats .is-worth .is-worth-pin:is(.on, :hover) {
-	opacity: 1;
-}
-
-#invest-stats .is-worth .is-worth-pin.on {
-	color: #ffb539;
+#invest-stats .is-online .is-l4 {
+	background: var(--l4);
 }
 
 /* the plot lies over the head and took the clicks on Now | Time, also on the period of the net bank */
@@ -417,7 +361,7 @@
 	opacity: 1;
 }
 
-#invest-stats .is-friends-fig b em {
+#invest-stats .is-online-fig b em {
 	font-size: 11px;
 	font-style: normal;
 	font-weight: normal;

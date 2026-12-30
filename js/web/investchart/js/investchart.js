@@ -37,8 +37,8 @@ let InvestChart = {
 		profit: { kind: 'flow', color: 0, sized: true, signed: true },
 		// a strip below the profit, same time axis (group); its figure shares the one of the profit (21.12.2026)
 		percent: { kind: 'pct', group: 'flow', color: 5, sized: true, signed: true, hidden: true },
-		// friends worth their slot (Worth, 30.12.2026), its own panel and figure
-		friends: { kind: 'friends', hex: '#0aac23' },
+		// time played as tiles (module online, 30.12.2026, instead of the friends), its own panel and figure
+		online: { kind: 'online', hex: '#b6702f' },
 		// how the finished ones ended, without time (Out): unsafe with profit / all unsafe
 		out: { kind: 'out', color: 5, sized: true },
 		// everything ever spent (fpspent)
@@ -59,20 +59,6 @@ let InvestChart = {
 	FlowView: 'now',
 	// length of both periods that are compared
 	ThenDays: 2,
-	// friends panel (30.12.2026): who is worth his slot (Worth). A friend is if one of the criteria that count reaches its
-	// minimum per week; the player chooses them, on = standard, steps = minimums a click goes through
-	WorthKey: 'InvestFriends',
-	WorthKinds: ['swap', 'test', 'keep'],
-	WorthColors: { keep: '#0aac23', test: '#8f8a85', swap: '#eb6263' },
-	WorthRules: { fp: { on: true, min: 200, steps: [100, 200, 500, 1000] }, bp: { on: true, min: 10, steps: [5, 10, 20, 40] }, gb: { on: false, min: 3, steps: [2, 3, 5, 8] } },
-	// always the same boost (%), values of the last WorthWindow; judged from WorthMin finished ones and one week on
-	WorthBoost: 80,
-	WorthWindow: 30 * 86400000,
-	WorthMin: 3,
-	WorthBars: 14,
-	// open list (swap / test / keep), what the panel was drawn from
-	WorthOpen: null,
-	WorthFrom: null,
 	Strip: { weight: 0.4 },
 	// room above the highest and below the lowest value of every curve, share of the range
 	Room: 0.08,
@@ -128,7 +114,7 @@ let InvestChart = {
 
 	// net: view of the net bank, 'share' (100 %) or 'fp' (stacked FP); netDays: its own window in days, 0 = the period of the
 	// chart. net is switched in the gear (20.12.2026), netDays in the head of the panel (28.12.2026)
-	Defaults: { metrics: ['net', 'profit', 'percent', 'friends', 'out', 'spent'], mode: 'sum', arc: true, design: 11, net: 'fp', netDays: 2 },
+	Defaults: { metrics: ['net', 'profit', 'percent', 'online', 'out', 'spent'], mode: 'sum', arc: true, design: 12, net: 'fp', netDays: 2 },
 
 
 	Color: (metric) => InvestChart.Metrics[metric].hex || InvestChart.Colors[InvestChart.Metrics[metric].color],
@@ -808,98 +794,12 @@ let InvestChart = {
 					part = key => row ? InvestChart.StateOf(row, key, last ? -1 : s.size) : null, safe = part('openSafeN') || 0, open = part('openN');
 				return InvestChart.CountText(m, list(m), from, time, safe, open === null ? null : open - safe);
 			},
-			series: c.metrics.flatMap(m => m === 'net' ? InvestChart.Layers(s) : m).filter(m => !['out', 'friends'].includes(InvestChart.Metrics[m]?.kind)).map(one),
-			friends: InvestChart.Worth(all, d, s),
+			series: c.metrics.flatMap(m => m === 'net' ? InvestChart.Layers(s) : m).filter(m => !['out', 'online'].includes(InvestChart.Metrics[m]?.kind)).map(one),
 			out: InvestChart.Out(list('out'), d, s),
 			// only computed when it is looked at
 			flowTime: () => InvestChart.FlowTimeData(list('out'), states, s, InvestChart.Current(Object.values(d.open), s.size)),
 			flowThen: () => InvestChart.ThenData(list('out'), states, s, d)
 		};
-	},
-
-
-	/**
-	 * What counts for the friends panel: the criteria with their minimum per week and the friends that always stay (pins).
-	 * Own storage, so leaving the tab (Reset) keeps it.
-	 */
-	WorthSettings: () => {
-		let saved = JSON.parse(FH.Storage.getItem(InvestChart.WorthKey) || '{}') || {}, rules = {};
-		for (let [key, x] of Object.entries(InvestChart.WorthRules)) {
-			let own = saved[key] || {};
-			rules[key] = { on: typeof own.on === 'boolean' ? own.on : x.on, min: x.steps.includes(own.min) ? own.min : x.min };
-		}
-		// at least one counts
-		if (!Object.values(rules).some(x => x.on)) rules.fp.on = true;
-		return { rules: rules, pins: saved.pins || {} };
-	},
-
-
-	WorthSave: (set) => {
-		FH.Storage.setItem(InvestChart.WorthKey, JSON.stringify({ ...set.rules, pins: set.pins }));
-		InvestChart.WorthDraw();
-	},
-
-
-	/**
-	 * Which snipe friends are worth their slot (wish of the user, 30.12.2026: "whom do I keep, whom do I replace?",
-	 * dev/docs/datascience.md chapter 9): keep = one criterion reached, swap = none although a week and WorthMin finished ones
-	 * are there, test = too few to judge. Per week as a friend, always with the boost WorthBoost (gold levels without). The
-	 * safe running ones only count now, their past is not recorded per friend. days = one bar per day, the last one is now.
-	 */
-	Worth: (all, d, s) => {
-		InvestChart.WorthFrom = { all: all, d: d, s: s };
-		let set = InvestChart.WorthSettings(), memo = InvestChart.FriendsMemo, key = JSON.stringify([set, s.days]);
-		if (memo && memo.list === all && memo.key === key) return memo.data;
-		let now = Date.now(), week = 7 * InvestStats.Day, boost = 1 + InvestChart.WorthBoost / 100, arc = o => o.g ? 1 : boost,
-			friends = new Map(Object.entries(typeof FriendsCompass !== 'undefined' ? FriendsCompass.PeekPlayers() : {})
-				.filter(([id, p]) => !p.pending && p.firstSeen && p.cat === 'snipe')
-				.map(([id, p]) => [+id, { id: +id, name: p.name || FH.Players?.Dict?.[id]?.PlayerName || id, from: p.firstSeen, to: p.removed || Infinity, done: [], safe: 0, running: 0 }])),
-			own = all.filter(o => !o.est && (o.c || 1) === 1 && o.date && o.date <= now),
-			start = own.reduce((min, o) => Math.min(min, o.date), now);
-		for (let o of own) {
-			let f = friends.get(o.p);
-			if (!f || o.date < f.from || o.date >= f.to) continue;
-			let gross = 1 + (o.a || 0) / 100;
-			f.done.push({ t: o.date, fp: (o.b ?? o.rw / gross) * arc(o) - o.fp,
-				// blueprints: the exact ones, none without a reward, else the ones of the place; unknown ones do not count
-				bp: typeof o.bp === 'number' ? o.bp / gross * arc(o) : !o.rw ? 0 : typeof o.bb === 'number' ? o.bb * arc(o) : 0 });
-		}
-		for (let o of Object.values(d.open || {})) {
-			let f = friends.get(o.p);
-			if (!f) continue;
-			f.running++;
-			if (o.safe) f.safe += (o.b ?? o.rw) * (o.b === undefined ? 1 : arc(o)) - o.fp;
-		}
-		let judge = (f, t, live) => {
-				let since = Math.max(f.from, start), weeks = Math.max((t - Math.max(since, t - InvestChart.WorthWindow)) / week, 1), v = { fp: live ? f.safe : 0, bp: 0, gb: 0 }, n = 0;
-				for (let o of f.done) {
-					if (o.t > t) continue;
-					n++;
-					if (o.t <= t - InvestChart.WorthWindow) continue;
-					v.fp += o.fp;
-					v.bp += o.bp;
-					v.gb++;
-				}
-				for (let k in v) v[k] /= weeks;
-				let pin = !!set.pins[f.id], good = Object.entries(set.rules).some(([k, x]) => x.on && v[k] >= x.min);
-				return { v: v, n: n, pin: pin, kind: good || pin ? 'keep' : t - since >= week && n >= InvestChart.WorthMin ? 'swap' : 'test' };
-			},
-			at = (t, live) => {
-				let day = { time: t, live: live, keep: 0, test: 0, swap: 0 };
-				for (let f of friends.values()) if (f.from <= t && f.to > t) day[judge(f, t, live).kind]++;
-				day.all = day.keep + day.test + day.swap;
-				return day;
-			},
-			ends = [], from = Math.max(start, s.days ? now - s.days * InvestStats.Day : 0);
-		for (let m = moment(from).endOf('day'); +m < now; m = moment(+m + 1).endOf('day')) ends.push(+m);
-		// many days: every n-th one, counted from the newest
-		let step = Math.max(1, Math.ceil(ends.length / (InvestChart.WorthBars - 1))),
-			data = {
-				set: set, days: ends.filter((t, i) => (ends.length - 1 - i) % step === 0).map(t => at(t, false)).concat(at(now, true)),
-				list: [...friends.values()].filter(f => f.from <= now && f.to > now).map(f => ({ id: f.id, name: f.name, running: f.running, ...judge(f, now, true) }))
-			};
-		InvestChart.FriendsMemo = { list: all, key: key, data: data };
-		return data;
 	},
 
 
@@ -997,7 +897,7 @@ let InvestChart = {
 			};
 		return `<div class="is-figures">${Object.keys(InvestChart.Metrics).filter(m => !InvestChart.Metrics[m].hidden).map(m => {
 			let classes = (s.chart.metrics.includes(InvestChart.Metrics[m].panel ?? m) ? ' on' : '') + (InvestChart.Pale(m, s) ? ' is-pale' : '') + (m === 'profit' || m === 'spent' ? ' is-done' : '');
-			if (m === 'friends') return InvestChart.FriendsFigure(InvestChart.Worth(all, d, s), classes);
+			if (m === 'online') return OnlineTime.Figure(classes);
 			// profit and its return share one figure, like the return of unsafe / safe ones (wish of the user, 21.12.2026)
 			if (m === 'profit') return `<span class="is-figure clickable${classes}" data-chart-metric="profit" style="--line:${InvestChart.Color(m)};--line-image:linear-gradient(90deg,${InvestChart.Color(m)} 55%,${InvestChart.Color('percent')} 55%)" title="${FH.HTML.escapeHtml(title('profit') + '\n\n' + FH.t('Boxes.InvestChart.Desc.percent'))}"><small>${FH.t('Boxes.InvestChart.Figure.profit')}</small><b>${InvestChart.FigShort(now.profit)} / ${InvestChart.FigShort(now.percent, true)}</b></span>`;
 			return `<span class="is-figure clickable${classes}" data-chart-metric="${m}" style="--line:${InvestChart.Color(m)}${m === 'out' ? ';--line-image:linear-gradient(90deg,' + InvestChart.Outs.map(x => x.color).join(',') + ')' : ''}" title="${FH.HTML.escapeHtml(title(m))}"><small>${InvestChart.Metrics[m].long ? FH.t('Boxes.InvestChart.Figure.' + m) : InvestChart.Label(m)}</small><b>${typeof now[m] === 'number' && Math.abs(now[m]) >= (m === 'spent' ? InvestChart.SpentFull : 1e5) ? (m === 'spent' ? '≥ ' : '') + InvestChart.FigShort(now[m]).replace('+', InvestChart.Metrics[m].signed ? '+' : '') : InvestChart.Text(now[m], m)}</b></span>`;
@@ -1145,7 +1045,7 @@ let InvestChart = {
 	 * next to them has the colour of the band.
 	 */
 	DrawFan: () => {
-		$('#invest-chart .is-fan').each((n, panel) => panel.dataset.flow === 'friends' ? InvestChart.DrawFriends(panel, InvestChart.Data?.friends)
+		$('#invest-chart .is-fan').each((n, panel) => panel.dataset.flow === 'online' ? OnlineTime.Draw(panel)
 			: InvestChart.DrawOut(panel));
 	},
 
@@ -1241,7 +1141,7 @@ let InvestChart = {
 				// thin parts: the values must not run into each other, the tooltip has them all
 				if (size >= 7 && Math.abs(lastText - mid) >= 9) svg.push(text(x + wide + 3, lastText = mid, label(p.v), 'start', p.v < 0 ? 'is-loss' : ''));
 			}
-			svg.push(text(x + wide / 2, y - 3, label(part.profit), 'middle', 'is-sum'), text(x + wide / 2, bottom + 11, i ? FH.t('Boxes.InvestChart.Friends.Now') : InvestChart.ThenName(part), i || x + wide / 2 > 24 ? 'middle' : 'start'));
+			svg.push(text(x + wide / 2, y - 3, label(part.profit), 'middle', 'is-sum'), text(x + wide / 2, bottom + 11, i ? FH.t('Boxes.InvestChart.Now') : InvestChart.ThenName(part), i || x + wide / 2 > 24 ? 'middle' : 'start'));
 		});
 		svg.push(InvestChart.FlowLegend(box, 2, top - 15), `<line x1="2" x2="${w - 2}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}" stroke="rgba(255,255,255,0.25)"/></svg>`);
 		box.innerHTML = svg.join('');
@@ -1309,7 +1209,7 @@ let InvestChart = {
 		for (let k of keys) svg.push(`<path d="${line[k]}" fill="none" stroke="${InvestChart.OutColor(k)}" stroke-width="1.7"/>`, `<circle cx="${X(t1).toFixed(1)}" cy="${Y(points.at(-1)[k].profit).toFixed(1)}" r="2.2" fill="${InvestChart.OutColor(k)}"/>`);
 		svg.push(`<line class="is-cursor" y1="${top}" y2="${bottom.toFixed(1)}" stroke="rgba(255,255,255,0.4)" visibility="hidden"/>`,
 			keys.map(k => `<circle class="is-dot" data-key="${k}" r="2.5" fill="${InvestChart.OutColor(k)}" visibility="hidden"/>`).join(''),
-			text(left, bottom + 11, moment(t0).format('DD.MM.'), 'start'), text(w - 1, bottom + 11, FH.t('Boxes.InvestChart.Friends.Now'), 'end'), InvestChart.FlowLegend(box, left + 3, top + 8), '</svg>');
+			text(left, bottom + 11, moment(t0).format('DD.MM.'), 'start'), text(w - 1, bottom + 11, FH.t('Boxes.InvestChart.Now'), 'end'), InvestChart.FlowLegend(box, left + 3, top + 8), '</svg>');
 		box.innerHTML = svg.join('');
 		box.flowGeo = { X: X, Y: Y, points: points };
 	},
@@ -1419,14 +1319,6 @@ let InvestChart = {
 	},
 
 
-	// figure above the panel: how many snipe friends are worth their slot now
-	FriendsFigure: (data, classes) => {
-		let t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Friends.' + key), o), now = data.days.at(-1);
-		return `<span class="is-figure is-friends-fig${classes}" style="--line:${InvestChart.Color('friends')}" title="${FH.HTML.escapeHtml(t('FigureDesc'))}">`
-			+ `<small>${t('Figure')}</small><b>${now.keep} <em>${t('OfAll', { n: now.all })}</em></b></span>`;
-	},
-
-
 	// figures that grow without limit stay short (rule of the project): from 10,000 1.2k, from 1,000,000 1.2M, % alike
 	FigShort: (v, pct = false) => {
 		if (v === null || v === undefined) return '–';
@@ -1434,96 +1326,6 @@ let InvestChart = {
 			text = a >= 1e6 ? (a / 1e6).toLocaleString(FH.t('Local'), { maximumFractionDigits: 1 }) + 'M'
 				: a >= 1e4 ? (a / 1e3).toLocaleString(FH.t('Local'), { maximumFractionDigits: 1 }) + 'k' : InvestChart.FriendsText(a, false);
 		return sign + text + (pct ? '%' : '');
-	},
-
-
-	/**
-	 * One bar per day (keep, test, swap), now wider and apart; beside it the numbers of now, a click opens their list.
-	 */
-	DrawFriends: (panel, data) => {
-		let box = $(panel).children('div')[0];
-		if (!box || !data) return;
-		let t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Friends.' + key), o),
-			w = box.clientWidth, h = box.clientHeight, near = InvestChart.Charts[0], esc = FH.HTML.escapeHtml,
-			top = near?.chartArea?.top ?? 15, bottom = h - (near?.chartArea ? near.height - near.chartArea.bottom : 15),
-			left = 4, right = w - 58, days = data.days, now = days.at(-1), most = Math.max(1, ...days.map(x => x.all)),
-			// now as wide as 2.4 bars
-			unit = (right - left - (days.length > 1 ? 3 : 0)) / (days.length - 1 + 2.4), svg = [`<svg width="${w}" height="${h}">`], bars = [];
-		days.forEach((day, i) => {
-			let last = i === days.length - 1, x = left + i * unit + (last && i ? 3 : 0), wide = (last ? 2.4 * unit : unit) - (last ? 0 : 1.2), y = bottom;
-			bars.push({ x: x, to: x + wide, day: day });
-			for (let kind of ['keep', 'test', 'swap']) {
-				if (!day[kind]) continue;
-				let high = day[kind] / most * (bottom - top);
-				y -= high;
-				svg.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0.5, wide).toFixed(1)}" height="${Math.max(0.5, high - 0.8).toFixed(1)}" fill="${InvestChart.WorthColors[kind]}"/>`);
-			}
-		});
-		svg.push(`<line x1="${left}" x2="${right}" y1="${bottom}" y2="${bottom}" stroke="rgba(255,255,255,0.25)"/>`,
-			days.length > 3 ? `<text x="${left}" y="${bottom + 11}">${moment(days[0].time).format('DD.MM.')}</text>` : '',
-			`<text x="${right}" y="${bottom + 11}" text-anchor="end">${t('Now')}</text></svg>`);
-		let high = Math.min(34, (bottom - top) / 3);
-		box.innerHTML = svg.join('') + InvestChart.WorthKinds.map((kind, i) =>
-			`<button class="is-worth-kind${InvestChart.WorthOpen === kind ? ' on' : ''}" data-worth-open="${kind}" title="${esc(t(kind + 'Desc', { n: InvestChart.WorthMin }))}" style="--line:${InvestChart.WorthColors[kind]};left:${right + 6}px;top:${(top + i * (bottom - top) / 3).toFixed(1)}px;height:${high.toFixed(1)}px"><b>${now[kind]} <i>▸</i></b><span>${t(kind)}</span></button>`).join('');
-		box.worthBars = bars;
-		$(panel).children('span').html(`<em>${t('Snipe')}</em><u class="is-pick on" data-worth-open="any" title="${esc(t('RulesDesc'))}">${Object.entries(data.set.rules).filter(([k, x]) => x.on).map(([k]) => t('Rule.' + k)).join(' ' + t('Or') + ' ')}</u>`);
-	},
-
-
-	/**
-	 * Bar under the mouse: its day and how many friends were in each group.
-	 */
-	HoverFriends: (panel, x) => {
-		InvestChart.Hover(null);
-		let bars = $(panel).children('div')[0]?.worthBars, $tip = $('#invest-chart .is-tip'), t = key => FH.t('Boxes.InvestChart.Friends.' + key),
-			bar = x === null ? null : bars?.find((b, i) => x >= b.x && x < (bars[i + 1]?.x ?? b.to));
-		if (!bar) return $tip.hide();
-		$tip.html([`<strong>${bar.day.live ? t('Now') : moment(bar.day.time).format('DD.MM.YYYY')}</strong> · ${FH.helper.str.Replacer(t('OfAll'), { n: bar.day.all })}`]
-			.concat(InvestChart.WorthKinds.toReversed().map(kind => `<i style="background:${InvestChart.WorthColors[kind]}"></i>${t(kind)}: <b>${bar.day[kind]}</b>`), bar.day.live ? `<small>${t('LiveDesc')}</small>` : []).join('<br>')).show();
-		InvestChart.PlaceTip($tip, panel, x);
-	},
-
-
-	/**
-	 * Another choice: only the friends panel, its figure and its list are drawn again, from the same bookings.
-	 */
-	WorthDraw: () => {
-		let from = InvestChart.WorthFrom, panel = $('#invest-chart .is-friends')[0];
-		if (!from) return;
-		let data = InvestChart.Worth(from.all, from.d, from.s), $figure = $('#invest-stats .is-friends-fig');
-		if (InvestChart.Data) InvestChart.Data.friends = data;
-		if ($figure.length) $figure.replaceWith(InvestChart.FriendsFigure(data, $figure.hasClass('on') ? ' on' : ''));
-		if (panel) InvestChart.DrawFriends(panel, data);
-		InvestChart.WorthList();
-	},
-
-
-	/**
-	 * List of a group beside the panel: what counts (click: on / off, its minimum: the next one), the friends with their values
-	 * per week, the star keeps one for good. Only shows, removing a friend is up to the player.
-	 */
-	WorthList: () => {
-		let $old = $('#invest-stats .is-worth'), scroll = $old.attr('data-kind') === InvestChart.WorthOpen ? $old.children('div').last().scrollTop() || 0 : 0,
-			kind = InvestChart.WorthOpen, data = InvestChart.Data?.friends, panel = $('#invest-chart .is-friends')[0];
-		$old.remove();
-		if (!kind || !data || !panel) return;
-		let t = (key, o = {}) => FH.helper.str.Replacer(FH.t('Boxes.InvestChart.Friends.' + key), o), esc = FH.HTML.escapeHtml, rules = data.set.rules, keys = Object.keys(rules),
-			num = v => InvestChart.FigShort(v).replace('+', ''),
-			// how far above or below the best of its minimums
-			rank = f => Math.max(...keys.filter(k => rules[k].on).map(k => f.v[k] / rules[k].min)),
-			list = data.list.filter(f => f.kind === kind).sort(kind === 'keep' ? (a, b) => b.pin - a.pin || rank(b) - rank(a) : kind === 'swap' ? (a, b) => rank(a) - rank(b) : (a, b) => a.n - b.n || b.running - a.running),
-			$list = $(`<div class="is-worth" data-kind="${kind}" style="--line:${InvestChart.WorthColors[kind]}"><strong>${t(kind + 'Title')}</strong><div class="is-worth-rules"><small>${t('PerWeek')}</small>${keys.map(k =>
-				`<span class="${rules[k].on ? 'on' : ''}"><u data-worth-rule="${k}" title="${esc(t('Rule.' + k + 'Desc'))}">${t('Rule.' + k)}</u><u data-worth-min="${k}" title="${esc(t('MinDesc'))}">≥ ${num(rules[k].min)}</u></span>`).join('')}<u class="is-worth-close" data-worth-open="${kind}">×</u></div>`
-				+ `<div><table><thead><tr><th>${t('Player')}</th>${keys.map(k => `<th>${t('Rule.' + k)}</th>`).join('')}<th>${t('Running')}</th><th></th></tr></thead><tbody>${list.map(f => `<tr><td title="${esc(f.name)}">${esc(f.name)}</td>`
-				+ keys.map(k => `<td class="${!rules[k].on ? 'is-off' : f.v[k] >= rules[k].min ? 'is-good' : Math.round(f.v[k]) < 0 ? 'is-loss' : ''}">${num(f.v[k])}</td>`).join('')
-				+ `<td>${f.running}</td><td class="is-worth-pin${f.pin ? ' on' : ''}" data-worth-pin="${f.id}" title="${esc(t('PinDesc'))}">★</td></tr>`).join('')}</tbody></table></div></div>`).appendTo('#invest-stats'),
-			stats = $('#invest-stats')[0].getBoundingClientRect(), at = panel.getBoundingClientRect(), body = $('#InvestmentBody')[0].getBoundingClientRect(),
-			top = ($('#invest-stats .is-figures')[0]?.getBoundingClientRect().top ?? at.top) - stats.top + 2, free = at.right - stats.left + 6,
-			room = stats.width - free - 4, wide = Math.min(320, room >= 280 ? room : stats.width - 8);
-		$list.css({ top: top, width: wide, height: Math.max(120, body.bottom - stats.top - top - 6),
-			// right of the panel, left of it if there is no room
-			left: room >= 280 ? free : Math.max(4, at.left - stats.left - wide - 6) });
-		$list.children('div').last().scrollTop(scroll);
 	},
 
 
@@ -1615,9 +1417,6 @@ let InvestChart = {
 		InvestChart.Pinned = false;
 		$('#invest-stats [data-chart-ratio]').removeClass('btn-active');
 		InvestChart.HideRatio();
-		InvestChart.WorthOpen = null;
-		$('#invest-stats .is-worth').remove();
-		$('#invest-stats .is-worth-kind').removeClass('on');
 	},
 
 
@@ -1736,11 +1535,11 @@ let InvestChart = {
 			parts = panels.map(p => `<div class="is-panel${p[0].pale ? ' is-pale' : ''}"><span></span><div><canvas></canvas></div></div>`
 ),
 			flowAt = panels.findIndex(p => p[0].group === 'flow'), spentAt = panels.findIndex(p => p[0].group === 'spent');
-		// the friends: right of the profit, otherwise before the spent ones
-		if (s.chart.metrics.includes('friends')) {
-			let friends = `<div class="is-fan is-friends" data-flow="friends"><span title="${FH.HTML.escapeHtml(t('Friends.Desc'))}"></span><div></div></div>`;
-			if (flowAt >= 0) parts[flowAt] += friends;
-			else parts.splice(spentAt < 0 ? parts.length : spentAt, 0, friends);
+		// the time played: right of the profit, otherwise before the spent ones
+		if (s.chart.metrics.includes('online')) {
+			let online = '<div class="is-fan is-online" data-flow="online"><span></span><div></div></div>';
+			if (flowAt >= 0) parts[flowAt] += online;
+			else parts.splice(spentAt < 0 ? parts.length : spentAt, 0, online);
 		}
 		// how they ended: right of the profit, otherwise before the spent ones
 		if (s.chart.metrics.includes('out')) {
@@ -1778,7 +1577,6 @@ let InvestChart = {
 		// the names take room from the labels of the Arc marks
 		InvestChart.Charts[labels]?.draw();
 		if (InvestChart.Pinned) InvestChart.ShowRatio(InvestChart.Pinned);
-		InvestChart.WorthList();
 	},
 
 
@@ -2119,12 +1917,12 @@ let InvestChart = {
 			})
 			.on('mousemove', '.is-fan', function (e) {
 				let x = e.clientX - this.getBoundingClientRect().left;
-				if (this.dataset.flow === 'friends') InvestChart.HoverFriends(this, x);
+				if (this.dataset.flow === 'online') OnlineTime.Hover(this, e.target);
 				else if (InvestChart.FlowView === 'time') InvestChart.HoverFlowTime(this, x);
 				else if (InvestChart.FlowView === 'then') InvestChart.HoverThen(this, x);
 				else InvestChart.HoverFan(e.target.dataset?.band ?? -1, this, x);
 			})
-			.on('mouseleave', '.is-fan', function () { this.dataset.flow === 'friends' ? InvestChart.HoverFriends(this, null) : InvestChart.FlowView === 'time' ? InvestChart.HoverFlowTime(this, null) : InvestChart.FlowView === 'then' ? InvestChart.HoverThen(this, null) : InvestChart.HoverFan(-1, this); })
+			.on('mouseleave', '.is-fan', function () { this.dataset.flow === 'online' ? $('#invest-chart .is-tip').hide() : InvestChart.FlowView === 'time' ? InvestChart.HoverFlowTime(this, null) : InvestChart.FlowView === 'then' ? InvestChart.HoverThen(this, null) : InvestChart.HoverFan(-1, this); })
 			// outcome: now / over time / before, only this panel is drawn again
 			.on('click', '[data-flow-view]', function () {
 				InvestChart.FlowView = this.dataset.flowView;
@@ -2133,32 +1931,9 @@ let InvestChart = {
 			})
 			// net bank: 2 / 7 days / all
 			.on('click', '[data-net-days]', function () { InvestChart.Set({ netDays: Number(this.dataset.netDays) }); })
-			// friends panel: list of a group (any = the first one, by what counts), what counts, its minimum, always keep
-			.on('click', '[data-worth-open]', function () {
-				let kind = this.dataset.worthOpen;
-				InvestChart.WorthOpen = kind === 'any' ? InvestChart.WorthOpen ? null : 'swap' : InvestChart.WorthOpen === kind ? null : kind;
-				$('#invest-chart .is-tip').hide();
-				InvestChart.WorthDraw();
-			})
-			.on('click', '[data-worth-rule]', function () {
-				let set = InvestChart.WorthSettings(), rule = set.rules[this.dataset.worthRule];
-				// at least one counts
-				if (rule.on && Object.values(set.rules).filter(x => x.on).length < 2) return;
-				rule.on = !rule.on;
-				InvestChart.WorthSave(set);
-			})
-			.on('click', '[data-worth-min]', function () {
-				let set = InvestChart.WorthSettings(), rule = set.rules[this.dataset.worthMin], steps = InvestChart.WorthRules[this.dataset.worthMin].steps;
-				rule.min = steps[(steps.indexOf(rule.min) + 1) % steps.length];
-				rule.on = true;
-				InvestChart.WorthSave(set);
-			})
-			.on('click', '[data-worth-pin]', function () {
-				let set = InvestChart.WorthSettings(), id = this.dataset.worthPin;
-				if (set.pins[id]) delete set.pins[id];
-				else set.pins[id] = 1;
-				InvestChart.WorthSave(set);
-			});
+			// time played: days / weeks / months, the year of the months
+			.on('click', '[data-online-view]', function () { OnlineTime.Pick(this.dataset.onlineView); })
+			.on('click', '[data-online-year]', () => OnlineTime.NextYear());
 	}
 };
 

@@ -73,12 +73,10 @@ let InvestStats = {
 		let event = o => o.n && ProfitTracker.EventKey ? d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)]?.t : null;
 		return Object.values(all).map(o => ({
 			fp: o.fp, rw: o.rw, bp: o.bp,
-			// reward without the boost and the boost it was booked with (InvestChart.Worth, ThenData)
+			// reward without the boost and the boost it was booked with (InvestChart.ThenData)
 			b: o.b ?? null, a: o.a ?? null,
-			// gold blueprints (bp counts them then), for the friends panel
-			g: !!o.g, bb: o.bb ?? null,
-			// player, for the friends panel (InvestChart.Worth)
-			p: o.p ?? o.player ?? null,
+			// gold blueprints (bp counts them then)
+			g: !!o.g,
 			// without the day of the level-up: last time it was seen running
 			date: event(o) || o.d || o.t || o.date || null,
 			// the date is the one of its event (InvestChart.Rebuild)

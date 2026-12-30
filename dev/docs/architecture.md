@@ -23,7 +23,7 @@ Die beiden Wege sind getrennt: Quest-Daten haben nichts mit den LG-Investments z
 | Pfad | Inhalt |
 |---|---|
 | `js/web/<modul>/` | ein Modul je Ordner (`js/`, `css/`, teils `data/`). Geladen in der Reihenfolge von `js/internal.json`; Ordner und Datei müssen gleich heißen |
-| `js/fork/` | Extension-Seite des Backups (darf speichern und herunterladen, die Spielseite nicht) |
+| `js/fork/` | Extension-Seite des Backups (darf speichern und herunterladen, die Spielseite nicht) und `idle-background.js` (Mac benutzt, untätig oder gesperrt, für `online`) |
 | `dev/` | nur für die Entwicklung: Reload, Skripte, Doku |
 | `dev/data/`, `js/web/questguide/data/` | **erzeugte Daten, kein Code**: nicht von Hand ändern, nicht ganz lesen (markiert in `.gitattributes` und `.ignore`) |
 | alles andere | Upstream |
@@ -40,7 +40,7 @@ investment (Upstream + Anpassungen: Box, Tabelle, Speichern)
   ├─ investstats → investchart   Tab „Stats“
   ├─ investdepth  Tabs „BP“ und „Güter“
   └─ gbhistory    Log 📜 der fertigen LGs
-       ↑ Daten: profittracker (Verbuchtes, BP), tracking (Verlauf), fpspent (Ausgegeben)
+       ↑ Daten: profittracker (Verbuchtes, BP), tracking (Verlauf), fpspent (Ausgegeben), online (Onlinezeit)
 opengbs: speichert fremde LG-Listen, Leiste offener LGs im LG-Rechner
 ```
 
@@ -54,7 +54,8 @@ Schlüssel nie umbenennen, bestehende Dexie-Versionen nie ändern: sonst fehlen 
 |---|---|
 | `investment`, `investnews`, `investview` | `InvestmentSettings`, `InvestmentArcBonus`, `InvestmentLook`, `InvestmentNews`, `InvestmentNewsSort`, `InvestmentMarks`, `InvestmentSpecial`, `InvestmentOut`, `InvestmentFilter`, `InvestmentSort`, `InvestmentPositions` |
 | `investdepth`, `opengbs` | `InvestBP`, `InvestGoods`, `OpenGBsSign` |
-| `profittracker`, `investstats`, `fpspent` | `ProfitTracker`, `InvestStats`, `InvestFriends`, `FPSpent` |
+| `profittracker`, `investstats`, `fpspent` | `ProfitTracker`, `InvestStats`, `FPSpent`; `InvestFriends` ungenutzt seit 30.12.2026 (Feld Freunde entfernt), bleibt liegen |
+| `online` | `OnlineView` |
 | `gblevels` | `GBLevels`, `GBLevelsSupport` |
 | `friendscompass` | `FriendsCompass`, `FriendsCompassSettings`, `FriendsCompassOrigin`, `FriendsCompassGuilds`, `FriendsCompassDateCol`, `FriendsCompassDots` |
 | `playertrace`, `questguide`, `autofold`, `tracking` | `PlayerTrace`, `QuestGuide`, `AutoFold`, `GoodsFlowLast` |

@@ -19,6 +19,13 @@ try {
 catch {
 }
 
+// fork: is the computer used or locked (see js/fork/)
+try {
+	importScripts('js/fork/idle-background.js');
+}
+catch {
+}
+
 // dev-only auto reload (inactive in store builds)
 try {
 	importScripts('dev/dev-reload-background.js');

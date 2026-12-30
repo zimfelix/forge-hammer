@@ -25,6 +25,7 @@ Verlaufsdatenbank `ForgeHammerDB_Tracking_<id>` (`js/web/tracking/`): ungekürzt
 | `goodsflow` (v8) | Herkunft jeder Güteränderung (siehe unten) |
 | `scores` (v2) | eine Zeile je Spieler und Tag (`[player+date]`), letzter Stand des Tages (`score`, `time`) und seit 21.12.2026 auch der erste (`first`, `firstTime`, `MergeScore`; ältere Zeilen haben ihn nicht, keine neue Dexie-Version nötig); `time` = Zeit, zu der das Spiel die Punkte schickte (`FriendsCompass.Points.Seen`: `scoreAt` oder `scl`, der neuere; eigene Stadt `selfScoreAt`). Nutzung → `friendscompass.md` |
 | `othergbs`, `othergbslog` (v9) | letzter Stand jedes LGs anderer Spieler aus deren LG-Liste (`key` = Spieler_Entity, Stufe, Fortschritt, MAX, eigene FP, Zeit, `fresh`); Log-Zeile, wenn ein LG neu ist, die Stufe wechselt oder MAX erreicht. Schreibt `opengbs` (→ `investment.md`) |
+| `online` (v10) | eine Zeile je Stunde: `slot` (Beginn), `ms` gemessen, `est` rekonstruiert, `rough` = nur geschätzt (siehe unten) |
 
 **Güter** schreibt Upstream schon mit: `statsTreasurePlayerH`/`D` in der Haupt-DB (alle Ressourcen stündlich bzw. täglich), jeder Handel anderer in der Ereignis-DB.
 
@@ -40,3 +41,22 @@ Verlaufsdatenbank `ForgeHammerDB_Tracking_<id>` (`js/web/tracking/`): ungekürzt
 - `src` aus den übrigen Anfragen derselben Antwort (`Tracking.Sources`): `trade` (TradeService, MarketService), `battle` (Battlefield, GE, GG, Kampagne, PvP), `quest`, `made` (CityProductionService), `research`, sonst `other`. `req` = Klassen.Methoden (Diagnose für `other`). Offen: welche `requestClass` die Bestandsantworten wirklich tragen (`postData` ist vom Proxy auf dieselbe `requestId` gefiltert). Ein eigenes Angebot zieht die Ware schon beim Einstellen ab (geprüft, → `investdepth.md`).
 - **Handel, den andere annehmen,** kommt live als `OtherPlayerService.newEvent` (`trade_accepted`), der Bestand erst mit der nächsten Antwort: gemerkt in `PendingTrades`, beim nächsten Bestand als `trade` mit `ref` = Ereignis-ID gebucht (nur wenn der Bestand den Zuwachs enthält; abgegebene Ware nur, wenn sie wirklich fehlt). Die Auswertung (`InvestGoods.Origin`) zählt Log-Einträge (`EventHandler.db.Events`), deren ID schon in `goodsflow` steht, nicht doppelt und zieht übrige bei `other` ab. Eigene Annahmen am Markt stehen nur in `goodsflow` (`trade`, `TradeService.acceptOfferById`).
 - Der Güter-Tab zeichnet nach jedem Bestand neu.
+
+## online (seit 30.12.2026)
+
+- **Regel** (N, 30.12.): Zeit zählt, solange Brave läuft und das Spiel in einem Tab offen ist, auch im Hintergrund und ohne Eingabe. Zugeklappt, Schlaf, Sperre und kurzes Aufwachen im Schlaf (Power Nap, etwa alle 15 min) zählen nicht.
+- **Ablauf** (`OnlineTime`): ein Takt je Minute, weil Chromium Hintergrund-Tabs nicht mehr gibt.
+
+```
+Takt → Schlaf dazwischen? (Uhr läuft weiter, performance.now steht; oder Lücke > 3 min)
+  ja   → Zeit verwerfen, warten
+  nein → vorgemerkt (Maybe) → Zustand des Macs (js/fork/idle-background.js)
+           gesperrt → verwerfen, warten
+           sonst    → speichern; nach „warten“ erst, wenn seit dem Aufwachen eine Eingabe kam
+```
+
+- Nach echtem Aufwachen zählt die Zeit rückwirkend ab dem ersten Takt. Bei Sperre oder Schlaf geht höchstens gut eine Minute verloren.
+- **Zwei Tabs** derselben Welt: nur der Tab mit dem Lock `OnlineTime` (`navigator.locks`) zählt, beim Schließen übernimmt der nächste. Verschiedene Welten zählen getrennt.
+- Antwortet die Extension nicht (z. B. gerade neu geladen), gelten nur die Uhren; nach Schlaf zählt es dann erst ab einer Eingabe im Spiel.
+- **Grenze:** Friert Brave den Tab länger als 3 min ein, fehlt diese Zeit. Ist der Mac wach und entsperrt, zählt sie auch, wenn niemand davorsitzt.
+- **Davor rekonstruiert** (15. bis 30.12., 21:20 Uhr) aus Spuren im Spiel: `js/web/tracking/data/online-before.json`, nur lokal, **nie committen**. Misst Aktivität (Pausen bis 10 min), nicht offene Zeit: gemessene Tage fallen deshalb eher höher aus. Zwischen 21:20 Uhr und dem Einbau fehlt die Zeit.
