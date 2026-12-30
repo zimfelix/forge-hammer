@@ -114,7 +114,8 @@ let InvestChart = {
 
 	// net: view of the net bank, 'share' (100 %) or 'fp' (stacked FP); netDays: its own window in days, 0 = the period of the
 	// chart. net is switched in the gear (20.12.2026), netDays in the head of the panel (28.12.2026)
-	Defaults: { metrics: ['net', 'profit', 'percent', 'online', 'out', 'spent'], mode: 'sum', arc: true, design: 12, net: 'fp', netDays: 2 },
+	// arc: Arc lines of the total profit right now (button), arcOn: their standard (gear), off unless chosen (30.12.2026)
+	Defaults: { metrics: ['net', 'profit', 'percent', 'online', 'out', 'spent'], mode: 'sum', arc: false, arcOn: false, design: 12, net: 'fp', netDays: 2 },
 
 
 	Color: (metric) => InvestChart.Metrics[metric].hex || InvestChart.Colors[InvestChart.Metrics[metric].color],
@@ -1938,7 +1939,8 @@ let InvestChart = {
 };
 
 
-// gear in the tab "Stats": the view of the net bank (wish of the user, 20.12.2026), the other tabs keep their settings
+// gear in the tab "Stats": the view of the net bank (wish of the user, 20.12.2026) and the standard of the Arc lines
+// (30.12.2026), the other tabs keep their settings
 {
 	let show = Investment.ShowInvestmentSettings;
 	Investment.ShowInvestmentSettings = () => {
@@ -1946,10 +1948,16 @@ let InvestChart = {
 		let t = key => FH.t('Boxes.InvestChart.' + key), c = InvestStats.Load().chart;
 		$('#InvestmentSettingsBox').html(`<p>${t('NetView')}:</p><p class="ic-net-view">`
 			+ ['share', 'fp'].map(v => `<button class="btn btn-slim${c.net === v ? ' btn-active' : ''}" data-net-view="${v}" title="${FH.HTML.escapeHtml(t('NetView.' + v + 'Desc'))}">${t('NetView.' + v)}</button>`).join(' ')
+			+ `</p><p>${t('ArcOn')}:</p><p class="ic-arc-on">`
+			+ [0, 1].map(v => `<button class="btn btn-slim${c.arcOn === !!v ? ' btn-active' : ''}" data-arc-on="${v}" title="${FH.HTML.escapeHtml(t('ArcOn.' + v + 'Desc'))}">${t('ArcOn.' + v)}</button>`).join(' ')
 			+ '</p>');
 	};
 	$(document).on('click', '#InvestmentSettingsBox [data-net-view]', function () {
 		$(this).addClass('btn-active').siblings().removeClass('btn-active');
 		InvestChart.Set({ net: this.dataset.netView });
+	}).on('click', '#InvestmentSettingsBox [data-arc-on]', function () {
+		$(this).addClass('btn-active').siblings().removeClass('btn-active');
+		let on = this.dataset.arcOn === '1';
+		InvestChart.Set({ arcOn: on, arc: on });
 	});
 }

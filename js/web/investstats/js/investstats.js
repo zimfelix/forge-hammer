@@ -26,14 +26,16 @@ let InvestStats = {
 		// choice of an older design: start once with the new overview
 		// the own choice of the net bank (gear) stays (21.12.2026: the new design had put it back to 100 %)
 		// (design 11: back to FP once, design 10 had set 100 % without asking)
-		if (s.chart?.design !== InvestChart.Defaults.design) s = { days: s.days, chart: { arc: s.chart?.arc ?? true, ...(s.chart?.design >= 11 && s.chart?.net ? { net: s.chart.net } : {}), ...(s.chart?.design >= 11 && s.chart?.netDays !== undefined ? { netDays: s.chart.netDays } : {}) } };
+		if (s.chart?.design !== InvestChart.Defaults.design) s = { days: s.days, chart: { ...(s.chart?.arcOn !== undefined ? { arcOn: s.chart.arcOn, arc: s.chart.arcOn } : {}), ...(s.chart?.design >= 11 && s.chart?.net ? { net: s.chart.net } : {}), ...(s.chart?.design >= 11 && s.chart?.netDays !== undefined ? { netDays: s.chart.netDays } : {}) } };
+		// saved before the gear had the standard of the Arc lines: they start switched off (wish of the user, 30.12.2026)
+		if (s.chart && s.chart.arcOn === undefined) delete s.chart.arc;
 		// Day / Week are gone since 20.12.2026 (wish of the user): always the total
 		return { days: s.days ?? 0, size: -1, chart: Object.assign({}, InvestChart.Defaults, s.chart, { mode: 'sum' }) };
 	},
 
 
 	/**
-	 * Back to the standard (period all, arc on) when the player leaves the town hall or the tab, or the box is opened
+	 * Back to the standard (period all, Arc lines as chosen in the gear) when the player leaves the town hall or the tab, or the box is opened
 	 * again (wish of the user, 20.12.2026). The chosen metrics stay.
 	 */
 	Reset: (draw = true) => {
@@ -43,9 +45,9 @@ let InvestStats = {
 		let s = InvestStats.Load(), moved = InvestChart.FlowView !== 'now';
 		// the outcome starts with the bands of now
 		InvestChart.FlowView = 'now';
-		if (!moved && !s.days && s.chart.arc) return;
+		if (!moved && !s.days && s.chart.arc === s.chart.arcOn) return;
 		s.days = 0;
-		s.chart.arc = true;
+		s.chart.arc = s.chart.arcOn;
 		FH.Storage.setItem(InvestStats.Key, JSON.stringify(s));
 		if (draw) InvestStats.Refresh();
 	},
