@@ -118,7 +118,6 @@ Object.assign(Investment, {
 
 		let paid = list.reduce((sum, r) => sum + (r.forge_points || 0), 0), own = list.find(r => r.player?.player_id === FH.Player.ID)?.forge_points || 0;
 		Investment.SetSeen(look, key, paid, own);
-		Investment.Work([{ key: key, level: Number(entity.level) || 0, p: paid, own: own }]);
 		Investment.SeeClimb(gb, key, Number(entity.level) || 0, paid, own);
 		Investment.SaveLook(look);
 		Investment.RefreshLook();
@@ -138,11 +137,7 @@ Object.assign(Investment, {
 			before = look.seen?.[key];
 		if (grown.all > 0) {
 			look.seen = look.seen || {};
-			look.seen[key] = { all: grown.all + (before?.all || 0), own: grown.own + (before?.own || 0), from: before?.from || look.base[key].t || look.baseAt, t: now,
-				// best place before it was looked at (WasPassed)
-				r: Math.min(before?.r || Infinity, same(old) && old.r || Infinity),
-				// was overtaken: stays in ▼ with its tick until the town hall is closed, also when the place is won back
-				x: before?.x || (same(old) && old.r <= 5 && cur.r > old.r) ? 1 : 0 };
+			look.seen[key] = { all: grown.all + (before?.all || 0), own: grown.own + (before?.own || 0), from: before?.from || look.base[key].t || look.baseAt, t: now };
 		}
 		look.base[key] = state;
 	},
@@ -177,9 +172,9 @@ Object.assign(Investment, {
 
 
 	/**
-	 * Hotkey (⌥↩): every row like the head of ✓, and every finished GB as seen: pale until the town hall is closed,
-	 * the same as ticking it off by hand. Nothing left to tick and "New" on: "New" off like its button, back to the whole
-	 * list. So ⌥↩ twice finishes a round (wish of the user, 19.12.2026).
+	 * Hotkey (⌥↩), one step at a time, finished GBs before the news (wish of the user, 30.12.2026):
+	 * 1. finished GBs ticked off, 2. the ticked ones out of the list, 3. every row like the head of ✓, 4. "New" off like its
+	 * button, back to the whole list. A step with nothing to do is left out.
 	 */
 	// rows with new FP in the table; table not on screen (folded, other tab, closed: built only when shown, so maybe old):
 	// counts as 1, SeeAll then works on the stored data (hotkey always, wish of the user, 20.12.2026)
@@ -188,7 +183,7 @@ Object.assign(Investment, {
 
 
 	SeeEverything: () => {
-		// $, ▲ or ▼ on: only its rows, then the filter off. The other news stay (29.12.2026)
+		// ▲ on: only its rows, then the filter off. The other news stay (29.12.2026)
 		let picked = Investment.PickKeys(true);
 		if (picked) {
 			if (picked.size) Investment.SeeAll();
@@ -197,17 +192,15 @@ Object.assign(Investment, {
 		}
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
 			keys = Object.keys(news).filter(k => !Investment.NewsSeen(news, k)),
-			// already ticked off (by hand, by opening the player or without relation): gone at once (wish of the user, 20.12.2026)
-			done = Object.keys(news).filter(k => Investment.NewsSeen(news, k)),
-			rows = Investment.GrownRows();
-		if (!keys.length && !rows && !done.length) {
-			if (Investment.OnlyChanged) $('#invest-look').trigger('click');
+			// already ticked off (by hand, by opening the player or without relation)
+			done = Object.keys(news).filter(k => Investment.NewsSeen(news, k));
+		if (!keys.length && !done.length) {
+			if (Investment.GrownRows()) Investment.SeeAll();
+			else if (Investment.OnlyChanged) $('#invest-look').trigger('click');
 			return;
 		}
-		if (rows) Investment.SeeAll();
-		for (let k of done) delete news[k];
-		if (!keys.length && !done.length) return;
-		for (let k of keys) news[k].seen = Date.now();
+		if (keys.length) for (let k of keys) news[k].seen = Date.now();
+		else for (let k of done) delete news[k];
 		FH.Storage.setItem('InvestmentNews', JSON.stringify(news));
 		Investment.ShowNews();
 	},
@@ -347,6 +340,20 @@ Object.assign(Investment, {
 
 
 	/**
+	 * Final place of a finished GB as the same picture as in the table (wish of the user, 30.12.2026). Never guessed: not
+	 * booked or not known "?", torn down "–". The place at the last look is in the tooltip if it was another one.
+	 */
+	BuildNewsRank: (b, tracked) => {
+		let tip = text => `title="${FH.HTML.escapeHtml(text)}"`, place = b && !b.gone ? GBHistory.Place(b, tracked) : 0;
+		if (b?.gone) return `<span ${tip(FH.t('Boxes.GBHistory.GoneDesc'))}>–</span>`;
+		if (!place) return `<span ${tip(FH.t('Boxes.Investment.News.' + (b ? 'RankUnknown' : 'OpenDesc')))}>?</span>`;
+		let text = FH.helper.str.Replacer(FH.t('Boxes.Investment.News.Rank'), { place: place })
+			+ (b.r > 0 && b.r !== place ? ' · ' + FH.helper.str.Replacer(FH.t('Boxes.Investment.News.RankBefore'), { place: b.r }) : '');
+		return `<img class="rank" src="${FH.extUrl}js/web/x_img/gb_p${Math.min(place, 6)}.png" alt="${place}" ${tip(text)}>`;
+	},
+
+
+	/**
 	 * One line per finished GB above the table, by # (page/row of the other GB) or newest first (InvestmentNewsSort).
 	 * Special buildings (Arc) first, players without any relation at the very bottom, ticked off if safe (AutoSeen, only shown,
 	 * not saved, so an accepted request counts at once; wish of the user, 21.12.2026).
@@ -384,13 +391,14 @@ Object.assign(Investment, {
 				// blueprints of the own place with boost, only booked where the final place is the one they were read for
 				bp = !b ? '' : b.bp !== undefined ? FH.HTML.Format(b.bp) : `<span ${tip(t('BpUnknown'))}>–</span>`,
 				gain = b ? `<b class="${profit < 0 ? 'error' : 'success'}">${profit > 0 ? '+' : ''}${profit ? FH.HTML.Format(profit) : 0}</b>` : '';
-			// same order as the columns of the table: # player | ✓ | category | building, gold | progress | invested | rest, × | ↩ | profit
+			// same order as the columns of the table: # player | ✓ | category | building | final place | invested | date | rest, × | ↩ | profit
 			let blue = special.ids.includes(b?.e) || special.names.includes(n.gb) ? ' mark-blue' : '';
 			return `<div class="invest-news-row${n.seen ? ' seen' : ''}${w ? '' : ' quiet'}${blue}" data-key="${esc(k)}">
 				<span class="news-player"><span class="news-place">${link}</span><span class="news-name">${Investment.BuildPlayerCell(k.split('_')[0], n.player, FH.Players.Dict[k.split('_')[0]]?.Avatar)}</span></span>
 				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
 				<span class="news-cat">${Investment.BuildCatChip(k.split('_')[0])}</span>
 				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>(${n.level}→${n.level + 1})</small></span>
+				<span class="news-rank">${Investment.BuildNewsRank(b, tracked)}</span>
 				<span class="news-num">${FH.HTML.Format(own || 0)}</span>
 				<span class="news-time">${moment(time).format('DD.MM. HH:mm')}</span>
 				<span></span>
@@ -404,6 +412,7 @@ Object.assign(Investment, {
 			<span class="news-all" title="${esc(t('All'))}">✓</span>
 			<span class="news-cat"></span>
 			<span class="news-gb"></span>
+			<span class="news-num news-rank" title="${esc(t('RankDesc'))}">${FH.t('Boxes.Investment.Overview.RankShort')}</span>
 			<span class="news-num">${FH.t('Boxes.Investment.Short.Invested').replace(/:$/, '')}</span>
 			<span class="news-num news-sort${byPlace ? '' : ' sorted'}" data-sort="time" title="${esc(t('SortTime'))}">${t('Time')}</span>
 			<span></span>
@@ -441,17 +450,18 @@ Object.assign(Investment, {
 			let ths = [...table.querySelectorAll('thead th')],
 				check = ths.findIndex(th => th.classList.contains('check-col')),
 				inv = ths.findIndex(th => th.classList.contains('inv-head')),
+				rank = ths.findIndex(th => th.classList.contains('rank-col')),
 				zero = news.getBoundingClientRect().left,
 				left = i => ths[i].getBoundingClientRect().left - zero;
 			// tab not visible, no widths yet
-			if (!table.offsetWidth || check < 0 || inv < 0) return;
+			if (!table.offsetWidth || check < 0 || inv < 0 || rank < 0) return;
 
-			// #, player | ✓ | category | building, rank | invested | dates, progress, gold, rest | × | ↩ = reward | profit | BP
+			// #, player | ✓ | category | building | rank | invested | dates, progress, gold, rest | × | ↩ = reward | profit | BP
 			// (column "Left" gone since 20.12.2026, BP since 20.12.2026; rank and invested left of the progress, gold right
 			// of it, activity at the very right since 20.12.2026)
 			let ratio = ths.findIndex(th => th.classList.contains('gbratio'));
 			if (ratio < 0) return;
-			let edges = [0, left(check), left(check + 1), left(check + 2), left(inv), left(inv + 1), left(ratio), left(ratio + 1), left(ratio + 2), left(ratio + 3), left(ratio + 4)];
+			let edges = [0, left(check), left(check + 1), left(check + 2), left(rank), left(inv), left(inv + 1), left(ratio), left(ratio + 1), left(ratio + 2), left(ratio + 3), left(ratio + 4)];
 			news.style.setProperty('--news-cols', edges.slice(1).map((x, i) => Math.max(x - edges[i], 0).toFixed(1) + 'px').join(' '));
 			news.style.setProperty('--news-place', (left(1)).toFixed(1) + 'px');
 		});

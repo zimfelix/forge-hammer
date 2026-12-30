@@ -115,7 +115,10 @@ let Tracking = {
 		Tracking.KeepStats();
 		// the compass may be open before the database (box layout reopens it right after the start): its BP and done
 		// investments follow now, drawn only when they changed (bug 21.12.2026: BP only after sorting)
-		if (typeof ProfitTracker !== 'undefined') ProfitTracker.LoadDone();
+		if (typeof ProfitTracker !== 'undefined') {
+			ProfitTracker.LoadDone();
+			ProfitTracker.FindGoneStored().catch(e => console.warn('[ProfitTracker]', e));
+		}
 		// lists that came before the database
 		Tracking.ScoresSoon();
 		setTimeout(Tracking.Sync, 60000);

@@ -15,6 +15,7 @@ let GBHistory = {
 	 * level-up, a sure place, a reconstructed one (exact from the event list) or the reward that belongs to one place.
 	 */
 	Place: (o, d) => {
+		if (o.gone) return 0;
 		if (o.rf) return o.rf;
 		let event = d?.places?.[ProfitTracker.EventKey(o.p, o.n, (o.l || 0) + 1)], r = event?.r || (typeof event === 'number' ? event : 0);
 		if (r) return r;
@@ -30,11 +31,12 @@ let GBHistory = {
 	/**
 	 * How an investment ended: safe (safe at the last look), held (unsafe, final place not worse than the last seen one),
 	 * passed (unsafe, overtaken but still a reward), out (no reward), unknown (no last place or no safe flag, e.g.
-	 * reconstructed ones and those before 19.12.2026). { kind, place, last }
+	 * reconstructed ones and those before 19.12.2026), gone (torn down before the level-up). { kind, place, last }
 	 */
 	Outcome: (o, d) => {
 		let place = GBHistory.Place(o, d), last = o.r || 0, kind = 'unknown';
-		if (o.safe === true) kind = 'safe';
+		if (o.gone) kind = 'gone';
+		else if (o.safe === true) kind = 'safe';
 		else if (o.safe === false) {
 			if (!(o.rw > 0)) kind = 'out';
 			else if (place && last) kind = place <= last ? 'held' : 'passed';
@@ -67,9 +69,26 @@ Object.assign(GBHistory, {
 		let $btn = $('#invest-log-toggle');
 		if (!$btn.length) return;
 		let from = Date.now() - GBHistory.LogDays * 864e5,
-			n = (ProfitTracker.Peek()?.wait || []).filter(o => (o.t || 0) > from).length;
+			wait = (ProfitTracker.Peek()?.wait || []).filter(o => (o.t || 0) > from), n = wait.length;
 		$btn.find('.gbh-badge').remove();
-		if (n) $btn.append(`<span class="gbh-badge" title="${FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.GBHistory.Log.Waiting'), { n: n }))}">${n}</span>`);
+		if (n) $btn.append(`<span class="gbh-badge" title="${FH.HTML.escapeHtml(FH.helper.str.Replacer(FH.t('Boxes.GBHistory.Log.Waiting'), { n: n }) + '\n' + GBHistory.WaitLines(wait).join('\n'))}">${n}</span>`);
+	},
+
+
+	/**
+	 * Which ones are waiting and between which times to look in the event list: last seen running – first missing (wish of
+	 * the user, 30.12.2026). The newest ones, the rest as a number.
+	 */
+	WaitMax: 5,
+	WaitLines: (wait) => {
+		let lines = wait.slice().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, GBHistory.WaitMax).map(o => {
+			let from = moment(o.t), to = o.w ? moment(o.w) : null,
+				time = to ? `${from.format('DD.MM. HH:mm')} – ${to.format(to.isSame(from, 'day') ? 'HH:mm' : 'DD.MM. HH:mm')}`
+					: FH.helper.str.Replacer(FH.t('Boxes.GBHistory.Log.After'), { time: from.format('DD.MM. HH:mm') });
+			return `${FH.Players.Dict?.[o.p]?.PlayerName || o.p} · ${o.n || '?'} (${o.l || 0}→${(o.l || 0) + 1}) · ${time}`;
+		});
+		if (wait.length > lines.length) lines.push(`+${wait.length - lines.length}`);
+		return lines;
 	},
 
 
@@ -102,17 +121,18 @@ Object.assign(GBHistory, {
 	LogHtml: (list, d) => {
 		let t = (key, vars) => vars ? FH.helper.str.Replacer(FH.t('Boxes.GBHistory.Log.' + key), vars) : FH.t('Boxes.GBHistory.Log.' + key),
 			esc = FH.HTML.escapeHtml, num = n => FH.HTML.Format(n || 0),
-			waiting = list.filter(o => o.wait).length,
-			icon = { safe: '🛡', held: '✅', passed: '⚠', out: '❌', unknown: '' },
+			wait = list.filter(o => o.wait), waiting = wait.length,
+			icon = { safe: '🛡', held: '✅', passed: '⚠', out: '❌', gone: '🏚', unknown: '' },
 			head = `<div class="gbh-log-head"><span>${t('Head', { n: list.length, days: GBHistory.LogDays })}</span>${waiting
-				? `<span class="gbh-log-wait">${t('Waiting', { n: waiting })}</span>` : `<span class="gbh-log-ok">✓ ${t('AllBooked')}</span>`}</div>`;
+				? `<span class="gbh-log-wait">${t('Waiting', { n: waiting })}</span>` : `<span class="gbh-log-ok">✓ ${t('AllBooked')}</span>`}</div>`
+				+ (waiting ? `<div class="gbh-log-which" title="${esc(t('WhichDesc'))}">${GBHistory.WaitLines(wait).map(l => `<div>${esc(l)}</div>`).join('')}</div>` : '');
 		if (!list.length) return head;
 		let rows = list.map(o => {
 			let name = FH.Players.Dict?.[o.p]?.PlayerName || o.p,
 				out = o.wait ? null : GBHistory.Outcome(o, d),
 				profit = (o.rw || 0) - (o.fp || 0),
-				place = o.wait ? `${o.r || '?'} → <b>?</b>` : `${out.last && out.last !== out.place ? out.last + ' → ' : ''}${out.place || '?'}`,
-				state = o.wait ? `<span title="${esc(t('WaitDesc'))}">?</span>` : `<span title="${esc(FH.t('Boxes.GBHistory.' + ({ safe: 'Safe', held: 'HeldDesc', passed: 'PassedDesc', out: 'OutDesc', unknown: 'UnknownDesc' })[out.kind]))}">${icon[out.kind] || (o.safe === false ? '⧗' : '')}</span>`;
+				place = o.wait ? `${o.r || '?'} → <b>?</b>` : `${out.last && out.last !== out.place ? out.last + ' → ' : ''}${out.place || (o.gone ? '–' : '?')}`,
+				state = o.wait ? `<span title="${esc(t('WaitDesc'))}">?</span>` : `<span title="${esc(FH.t('Boxes.GBHistory.' + ({ safe: 'Safe', held: 'HeldDesc', passed: 'PassedDesc', out: 'OutDesc', gone: 'GoneDesc', unknown: 'UnknownDesc' })[out.kind]))}">${icon[out.kind] || (o.safe === false ? '⧗' : '')}</span>`;
 			return `<tr class="${o.wait ? 'gbh-log-waiting' : 'gbh-log-' + out.kind}">
 				<td>${moment(o.d || o.t).format('DD.MM. HH:mm')}</td>
 				<td class="gbh-log-name">${esc(String(name))}</td>

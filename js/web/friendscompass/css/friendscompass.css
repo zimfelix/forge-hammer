@@ -601,15 +601,15 @@
 	outline: none;
 }
 
-/* the box is usually about 630px wide: short guild, the player takes what is left, so the last column is never cut off */
+/* the box is usually about 630px wide: short guild and player name, the room goes to the numbers (30.12.2026, wish of the user) */
 @container (max-width: 800px) {
 	#FriendsCompassBody .fc-table td.fc-guild {
 		max-width: 46px;
 	}
 
 	#FriendsCompassBody .fc-table .fc-name {
-		width: 100%;
-		max-width: 0;
+		width: 80px;
+		max-width: 80px;
 	}
 
 	#FriendsCompassBody .fc-player {
@@ -783,3 +783,33 @@
 #fc-adv .on:is(button, input) { border-color: #e0962f; background: rgba(224, 150, 47, 0.3); }
 #fc-adv .fc-adv-info { min-height: 15px; margin-top: 3px; }
 #fc-adv .fc-adv-note { font-size: 10px; line-height: 13px; opacity: 0.65; }
+
+/* how long somebody is a friend: at least 0, 7 or 30 days (30.12.2026); one style, other colours than the categories */
+#FriendsCompassBody .fc-table .fc-age-cell {
+	width: 1%;
+	padding-left: 2px;
+	padding-right: 2px;
+}
+#FriendsCompassBody .fc-age {
+	display: inline-block;
+	box-sizing: border-box;
+	width: 18px;
+	height: 14px;
+	border-radius: 3px;
+	font-size: 10px;
+	font-weight: bold;
+	line-height: 14px;
+	color: #fff;
+	text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+	cursor: pointer;
+	vertical-align: middle;
+}
+#FriendsCompassBody .fc-age:hover { outline: 1px solid #fff; }
+#FriendsCompassBody .fc-age-0 { background: #14909c; }
+#FriendsCompassBody .fc-age-7 { background: #b3661a; }
+#FriendsCompassBody .fc-age-30 { background: #a83a78; }
+/* sorted inside the groups: a line where the next one starts */
+#FriendsCompassBody .fc-table tr.fc-age-new td { border-top: 2px solid #e0962f; }
+#fc-adv .fc-age-row { display: flex; align-items: center; gap: 3px; height: 20px; margin-top: 3px; }
+#fc-adv .fc-age-row span { flex: 1; }
+#fc-adv .fc-age-row.on span { color: #e0962f; font-weight: bold; }

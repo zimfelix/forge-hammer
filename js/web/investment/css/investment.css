@@ -130,7 +130,7 @@
 #invest-news .invest-news-head,
 #invest-news .invest-news-row {
 	display: grid;
-	grid-template-columns: var(--news-cols, 25% 20px 20px 20% 15% 8% 8% 8% 8% 6%);
+	grid-template-columns: var(--news-cols, 25% 20px 20px 17% 30px 8% 15% 6% 8% 8% 6%);
 	align-items: center;
 	white-space: nowrap;
 }
@@ -311,6 +311,19 @@
 /* friends who do not snipe: pale like in the table, not ticked off */
 #invest-news .invest-news-row.quiet:not(.seen) {
 	opacity: 0.6;
+}
+
+/* final place, the same picture as in the table (30.12.2026) */
+#invest-news .invest-news-row .news-rank,
+#invest-news .invest-news-head > .news-rank {
+	padding: 0;
+	text-align: center;
+}
+
+#invest-news .news-rank img {
+	display: inline-block;
+	max-height: 18px;
+	vertical-align: middle;
 }
 
 #invest-news .news-reward {
@@ -926,7 +939,7 @@
 	color: #fff;
 }
 
-/* $ on: its own tick (data-work), whatever "New" says. Always shown, see :not([data-work]) above */
+/* ▲ on: its own tick (data-work), whatever "New" says. Always shown, see :not([data-work]) above */
 #InvestmentBody tr[data-work="0"] .invest-check { background: none; border-color: #9a9a9a; }
 #InvestmentBody tr[data-work="0"] .invest-check::after { content: none; }
 #InvestmentBody tr[data-work="1"] .invest-check { background: rgb(90, 180, 90); border-color: rgb(90, 180, 90); }
@@ -1055,10 +1068,8 @@
    also the finished ones above the table; a colour set by hand wins */
 #invest-news .invest-news-row.mark-blue { background: rgba(70, 130, 220, 0.28); }
 #InvestmentBody #invest-special.btn-active { color: rgb(110, 160, 235); }
-/* special filters: green $ = worth securing, red ▼ = overtaken, blue ▲ = climb with a certain profit; a light ring when on (the colours stay readable) */
+/* special filter: blue ▲ = climb with a certain profit; a light ring when on (the colour stays readable) */
 #InvestmentBody #invest-filter .invest-pick { font-weight: bold; min-width: 22px; padding-left: 4px; padding-right: 4px; text-shadow: 0 0 2px #000, 0 1px 1px #000; }
-#InvestmentBody #invest-filter .invest-pick-secure { color: rgb(120, 225, 120); }
-#InvestmentBody #invest-filter .invest-pick-passed { color: rgb(255, 135, 125); }
 #InvestmentBody #invest-filter .invest-pick-climb { color: rgb(140, 200, 255); }
 /* ▲: place, cost and profit instead of the FP in the bar */
 #InvestmentBody table tbody td.progress[data-climb] { font-size: 0; min-width: 100px; }
@@ -1071,12 +1082,6 @@
 	color: #fff;
 	text-shadow: 0 0 2px #000, 0 1px 1px #000;
 }
-#InvestmentBody #invest-filter .invest-secure { white-space: nowrap; }
-#InvestmentBody #invest-filter .invest-secure .btn { padding-left: 2px; padding-right: 2px; font-size: 0.85em; }
-/* the choice of $ must fit into one line at 750 px: everything right of it a little closer, nothing left of it moves */
-#InvestmentBody #invest-filter .invest-secure:not(.hide) { margin: 0 -2px; }
-#InvestmentBody #invest-filter .invest-secure:not(.hide) ~ .btn { padding-left: 2px; padding-right: 2px; }
-#InvestmentBody #invest-filter .invest-secure:not(.hide) ~ #invest-filter-count { font-size: 0.9em; }
 #InvestmentBody #invest-filter .invest-pick.btn-active { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75); }
 #InvestmentBody #invest-filter { position: relative; }
 /* choice of the special buildings: right below ◆, search on top, all GBs with picture */
@@ -1181,6 +1186,7 @@
 #InvestmentBody.log-view #history-wrapper { display: none; }
 #InvestmentBody #invest-log .gbh-log-head { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; white-space: nowrap; }
 #InvestmentBody #invest-log .gbh-log-wait { color: #ffb45e; font-weight: bold; }
+#InvestmentBody #invest-log .gbh-log-which { padding: 0 6px 3px; text-align: right; color: #ffb45e; }
 #InvestmentBody #invest-log .gbh-log-ok { color: #2fc84a; }
 #InvestmentBody #invest-log .gbh-log-table td { white-space: nowrap; }
 #InvestmentBody #invest-log .gbh-log-gb { max-width: 12em; overflow: hidden; text-overflow: ellipsis; }

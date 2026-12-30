@@ -54,6 +54,7 @@ let ProfitTracker = {
 	 * building name, level, b = reward without boost, g = gold tier, t = last seen. Booked ones also have a = boost used, d = date.
 	 * Since 19.12.2026 also r = own place and bb = blueprints of it without boost as last seen; booked: bp = blueprints with boost,
 	 * only if the final place is that place (a sure one always), else unknown. Collected for later, older ones have none.
+	 * w = when it was first missing in a list; gone = torn down by its owner before the level-up, nothing came back (30.12.2026).
 	 * places = final place and time of the level-up, boosts = own boost (copper, gold) since t. wait = levelled, final place unknown. done holds the last bookings only (older ones: tracking module), the sums are complete.
 	 */
 	Load: () => JSON.parse(FH.Storage.getItem(ProfitTracker.Key) || 'null'),
@@ -216,11 +217,45 @@ let ProfitTracker = {
 		for (let k in d.open) {
 			let o = d.open[k];
 			if (now[k] || (!full && o.p !== playerId)) continue;
-			d.wait.push(Object.assign({ k: k }, o));
+			d.wait.push(Object.assign({ k: k }, o, { w: Date.now() }));
 			delete d.open[k];
 		}
+		if (!full) ProfitTracker.FindGone(d, list, playerId);
 		Object.assign(d.open, now);
 		ProfitTracker.Settle(d);
+	},
+
+
+	/**
+	 * Waiting ones of a player whose complete list of GBs no longer has the building: torn down, there will never be an event
+	 * (30.12.2026, wish of the user). The same kind of GB under another id could be the same one: stays waiting.
+	 * Old ones without w are left out: their events of 21.-23.12.2026 are lost, they may have been levelled before.
+	 */
+	FindGone: (d, list, playerId, time = Date.now()) => {
+		let found = false;
+		for (let o of d.wait || []) {
+			if (o.p !== playerId || !o.k || !o.e || (o.t || 0) > time || (!o.w && (o.t || 0) < time - 3 * 864e5)) continue;
+			let id = o.k.split('_')[1];
+			if (list.some(gb => String(gb.entity_id) === id || gb.city_entity_id === o.e)) continue;
+			o.gone = found = true;
+			o.w = o.w || time;
+		}
+		return found;
+	},
+
+
+	/**
+	 * The same once at the start with the lists already stored (opengbs), so the list need not be opened again.
+	 */
+	FindGoneStored: async () => {
+		if (typeof OpenGBs === 'undefined' || !ProfitTracker.Peek()?.wait?.length) return;
+		let rows = Object.values(await OpenGBs.Load() || {}), d = ProfitTracker.Load(), found = false;
+		for (let id of new Set(d.wait.map(o => o.p))) {
+			let list = rows.filter(r => r.player === id);
+			if (!list.length) continue;
+			if (ProfitTracker.FindGone(d, list.map(r => ({ entity_id: r.key.split('_')[1], city_entity_id: r.gb })), id, Math.max(...list.map(r => r.time)))) found = true;
+		}
+		if (found) ProfitTracker.Settle(d);
 	},
 
 
@@ -240,7 +275,7 @@ let ProfitTracker = {
 		// also those of running and waiting ones: after a week away the list has more than DoneLimit events, the newest are read
 		// first and were dropped before the next list could book them (28.12.2026)
 		let need = ProfitTracker.NeedPlaces, from = places.length - ProfitTracker.DoneLimit,
-			mine = new Set(Object.values(d.open).concat(d.wait || []).map(o => ProfitTracker.EventKey(o.p, o.n, o.l + 1)));
+			mine = new Set(Object.values(d.open).concat(d.wait || [], d.done.filter(o => o.gone)).map(o => ProfitTracker.EventKey(o.p, o.n, o.l + 1)));
 		d.places = Object.fromEntries(need ? places.filter(([k], i) => i >= from || need.has(k) || mine.has(k)) : places);
 		ProfitTracker.Settle(d);
 		// the finished GBs were drawn before the final place was known here (module order)
@@ -262,6 +297,12 @@ let ProfitTracker = {
 		let event = d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)],
 			place = event?.r || event, // a plain number in the first version
 			boost = ProfitTracker.BoostAt(d, event?.t || Date.now(), o.g);
+		// torn down: own FP lost, no final place. b stays, an event read later still books the real result (Settle)
+		if (o.gone && !place) {
+			Object.assign(o, { a: boost, rw: 0, bp: 0, d: o.w || Date.now() });
+			return true;
+		}
+		delete o.gone;
 		if (!o.sure) {
 			if (!place || !GreatBuildings.Levels[o.e]?.FPCosts[o.l]) return false;
 			o.b = GreatBuildings.GetLevelRewards(o.e, o.l)[place - 1] || 0;
@@ -305,6 +346,16 @@ let ProfitTracker = {
 			if (!o.safe || o.sure !== undefined) return true;
 			ProfitTracker.Add(d, o, -1);
 			d.wait.push(Object.assign(o, { sure: false }));
+			return false;
+		});
+
+		// booked as torn down, but it was levelled before that: the event read later has the real result
+		d.done = d.done.filter(o => {
+			if (!o.gone || !d.places?.[ProfitTracker.EventKey(o.p, o.n, o.l + 1)]) return true;
+			ProfitTracker.Add(d, o, -1);
+			delete o.gone;
+			delete o.bp;
+			d.wait.push(o);
 			return false;
 		});
 

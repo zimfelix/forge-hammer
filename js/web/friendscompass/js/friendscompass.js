@@ -730,7 +730,7 @@ let FriendsCompass = {
 		// dots per page (◉) on or off like in the investments, off by default (wish of the user, 21.12.2026)
 		h.push(`<button id="fc-compass-toggle" class="btn${FriendsCompass.ShowDots() ? ' btn-active' : ''}" title="${esc(FH.t('Boxes.FriendsCompass.DotsToggle'))}">◉</button>`);
 		// more filters for sorting friends out now and then (wish of the user, 21.12.2026)
-		h.push(`<button id="fc-adv-toggle" class="btn${FriendsCompass.Adv.Active() ? ' btn-active' : ''}" title="${esc(FH.t('Boxes.FriendsCompass.Adv.Toggle'))}"><i>◉</i>${FriendsCompass.Adv.Icon}</button>`);
+		h.push(`<button id="fc-adv-toggle" class="btn${FriendsCompass.Adv.Active() || FriendsCompass.Age.Active() ? ' btn-active' : ''}" title="${esc(FH.t('Boxes.FriendsCompass.Adv.Toggle'))}"><i>◉</i>${FriendsCompass.Adv.Icon}</button>`);
 		// two ◆ columns instead of the Br/Au switch (21.12.2026), so only the choice is left here
 		h.push(`<span class="fc-bp-switch"><span class="fc-bp-special" title="${esc(FH.t('Boxes.ProfitTracker.BP.SpecialPick'))}">◆</span></span>`);
 		h.push(`<div class="fc-summary">`);
@@ -795,14 +795,20 @@ let FriendsCompass = {
 		}
 		else if (sortCol === 'adv') sortCol = null;
 		if (!profits && ['stake', 'return', 'profit', 'run'].includes(sortCol)) sortCol = null;
+		let ages = ['removed', 'pending'].includes(FriendsCompass.Filter) ? {} : await FriendsCompass.Age.Map(data);
+		if (FriendsCompass.Age.Active()) rows = rows.filter(p => FriendsCompass.Age.On.includes(ages[p.id]?.g));
 		// the single ◆ column of before (bpp) is gone, a hidden BP column does not sort either
 		if (sortCol === 'bpp' || (sortCol?.startsWith('bp') && !ProfitTracker.BPCols?.().some(c => c.sort === sortCol))) sortCol = null;
 
+		let grouped = FriendsCompass.Age.Grouped(sortCol);
+
 		// column sort (click on a header), before working mode so it orders inside the open / sorted blocks
 		if (sortCol) {
-			let key = sortCol === 'adv' ? p => adv[p.id] : FriendsCompass.SortKey(sortCol, invest, profits, arcs),
-				dir = sortDir;
+			let key = sortCol === 'adv' ? p => adv[p.id] : sortCol === 'age' ? p => ages[p.id]?.t || null : FriendsCompass.SortKey(sortCol, invest, profits, arcs),
+				dir = sortDir, group = p => ages[p.id]?.g ?? -1;
 			rows = rows.slice().sort((a, b) => {
+				// what adds up over time only beside friends of the same duration, longest first in both directions
+				if (grouped && group(a) !== group(b)) return group(b) - group(a);
 				let x = key(a), y = key(b);
 				// empty values (no rank, no guild …) always at the end
 				if (x === null || y === null) return (x === null) - (y === null);
@@ -831,6 +837,7 @@ let FriendsCompass = {
 				: th('role', 'text-center fc-role', '👑', false, FH.t('Boxes.FriendsCompass.RoleDesc'))
 				+ th('grank', 'text-center fc-grank', FH.t('Boxes.FriendsCompass.GuildRankShort'), false, FH.t('Boxes.FriendsCompass.GuildRankDesc'))
 				+ th('guild', 'fc-guild', FH.t('Boxes.FriendsCompass.Guild'))}
+			${th('age', 'text-center fc-age-cell', FH.t('Boxes.FriendsCompass.Age.Head'), false, esc(FH.t('Boxes.FriendsCompass.Age.Desc')))}
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
@@ -840,18 +847,21 @@ let FriendsCompass = {
 		</tr></thead><tbody>`);
 
 		let origin = FriendsCompass.Origin.Load(),
-			guilds = FriendsCompass.Guilds.Peek();
+			guilds = FriendsCompass.Guilds.Peek(), lastGroup;
 		for (let p of rows) {
+			let ageGroup = ages[p.id]?.g ?? -1, newGroup = grouped && lastGroup !== undefined && ageGroup !== lastGroup;
+			lastGroup = ageGroup;
 			let cat = p.cat || '';
 			let date = FriendsCompass.Filter === 'removed' ? p.removed : p.firstSeen;
 			let suggest = FriendsCompass.SuggestSnipe(p, invest);
 			let gc = FriendsCompass.BuildGuildCells(p, guilds);
 
-			h.push(`<tr id="fc-row-${p.id}" data-name="${esc(FriendsCompass.Normalize(p.name))}" class="fc-cat-${cat || 'open'}${p.pending ? ' fc-pending' : ''}">
+			h.push(`<tr id="fc-row-${p.id}" data-name="${esc(FriendsCompass.Normalize(p.name))}" class="fc-cat-${cat || 'open'}${p.pending ? ' fc-pending' : ''}${newGroup ? ' fc-age-new' : ''}">
 				<td class="fc-rank" title="${p.rank ? FH.t('Boxes.FriendsCompass.Page') + ' ' + p.page + '/' + (p.rank - (p.page - 1) * FriendsCompass.PageSize) : ''}">${p.rank || '-'}</td>
 				<td class="fc-name">${FriendsCompass.BuildDir(origin, p)}${FriendsCompass.BuildPlayerCell(p.id, p.name || '', p.note)}</td>
 				${FriendsCompass.BuildArcCell(p, arcs)}
 				${adv ? FriendsCompass.Adv.Cell(p, adv) : gc.role + gc.rank + gc.guild}
+				<td class="text-center fc-age-cell">${FriendsCompass.Age.Chip(ages[p.id])}</td>
 				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.UnitHtml(FriendsCompass.ShortNumber(p.score))}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}</td>
@@ -861,7 +871,7 @@ let FriendsCompass = {
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${(showDate ? 10 : 9) - (adv ? 2 : 0) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 11 : 10) - (adv ? 2 : 0) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 		// never guessed: weak friends whose Arc is not known are only counted
@@ -1227,6 +1237,63 @@ let FriendsCompass = {
 
 
 	/**
+	 * How long somebody is a friend (wish of the user, 30.12.2026): groups of at least 0, 7 and 30 days, as a
+	 * coloured number left of the points. Counted from the acceptance, not from the request (firstSeen); friends from before
+	 * the recording from its start on, as their investments are not known before either. Sorting by a value that adds up over
+	 * time (Cols) stays inside the groups. Filter only in memory.
+	 */
+	Age: {
+		Groups: [0, 7, 30],
+		Cols: ['invest', 'stake', 'return', 'profit', 'run', 'bpb', 'bpg', 'bppb', 'bppg'],
+		// chosen groups, empty = all
+		On: [],
+		// { id: time } of the acceptances already moved from the log to the database
+		Old: null,
+
+		Active: () => FriendsCompass.Age.On.length > 0 && !['removed', 'pending'].includes(FriendsCompass.Filter),
+		Grouped: (col) => FriendsCompass.Age.Cols.includes(col) && !['removed', 'pending'].includes(FriendsCompass.Filter),
+
+		// latest time somebody became a friend, per player
+		Latest: (rows, res = {}) => {
+			for (let l of rows) if (l.id && ['accepted', 'new', 'back'].includes(l.type)) res[l.id] = Math.max(res[l.id] || 0, l.date);
+			return res;
+		},
+
+		/**
+		 * { id: { t: friend since, g: group } } of all friends, without open requests and removed ones
+		 */
+		Map: async (data) => {
+			let A = FriendsCompass.Age, res = {}, now = Date.now();
+			if (!A.Old && typeof Tracking !== 'undefined' && Tracking.db) {
+				try { A.Old = A.Latest(await Tracking.db.friends.where('type').anyOf('accepted', 'new', 'back').toArray()); }
+				catch (e) { console.warn('[FriendsCompass]', e); }
+			}
+			let since = A.Latest(data.log, Object.assign({}, A.Old)), acc = FriendsCompass.Origin.Load().acc;
+			for (let id in data.players) {
+				let p = data.players[id];
+				if (p.pending || p.removed) continue;
+				let t = Math.max(since[id] || 0, acc[id] || 0, p.firstSeen || 0);
+				if (t) res[id] = { t: t, g: A.Groups.findLast(n => now - t >= n * 864e5) ?? 0 };
+			}
+			return res;
+		},
+
+		Chip: (a) => {
+			if (!a) return '';
+			let tip = FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Age.Tip'), { days: Math.floor((Date.now() - a.t) / 864e5), date: moment(a.t).format('DD.MM.YYYY') });
+			return `<span class="fc-age fc-age-${a.g}" data-age="${a.g}" title="${FH.HTML.escapeHtml(tip)}">${a.g}</span>`;
+		},
+
+		Toggle: (g) => {
+			let A = FriendsCompass.Age;
+			A.On = A.On.includes(g) ? A.On.filter(x => x !== g) : A.On.concat(g);
+			FriendsCompass.Adv.Mark();
+			FriendsCompass.BuildBody();
+		}
+	},
+
+
+	/**
 	 * More filters (funnel next to ◆; wish of the user, 21.12.2026): the lowest x % of the friends by points, growth, BP,
 	 * profit or Arc, several at once (all must fit), on top of category and search. The rank of a value is taken once, when
 	 * it is first needed, and stays until the game is loaded again: else others would move up into the lowest 25 % with
@@ -1331,6 +1398,8 @@ let FriendsCompass = {
 		// buttons and fields as chosen; the field in use is left alone
 		Mark: () => {
 			let A = FriendsCompass.Adv;
+			$('#fc-adv .fc-age-row').toggleClass('on', FriendsCompass.Age.On.length > 0)
+				.find('button').each((i, el) => { el.classList.toggle('on', FriendsCompass.Age.On.includes(Number(el.dataset.age))); });
 			$('#fc-adv .fc-adv-row').each(function () {
 				let limit = A.On[this.dataset.key], own = limit && !A.Steps.includes(limit), $input = $(this).find('input');
 				$(this).toggleClass('on', !!limit);
@@ -1348,13 +1417,18 @@ let FriendsCompass = {
 				$menu = $(`<div id="fc-adv"><div class="fc-adv-head"><b>${esc(A.T('Head'))}</b><button data-reset>${esc(A.T('Reset'))}</button></div>`
 					+ A.Keys.map(key => `<div class="fc-adv-row" data-key="${key}" title="${esc(A.T(key + 'Desc'))}"><span>${esc(A.T(key))}</span>`
 						+ A.Steps.map(n => `<button data-limit="${n}">${n}</button>`).join('') + `<input type="number" min="1" max="99" placeholder="%"></div>`).join('')
+					+ `<div class="fc-age-row" title="${esc(FH.t('Boxes.FriendsCompass.Age.FilterDesc'))}"><span>${esc(FH.t('Boxes.FriendsCompass.Age.Filter'))}</span>`
+					+ FriendsCompass.Age.Groups.map(g => `<button data-age="${g}">${g}</button>`).join('') + '</div>'
 					+ `<div class="fc-adv-info"></div><div class="fc-adv-note">${esc(A.T('Note'))}</div></div>`).appendTo('body');
 			$menu.css({ left: Math.max(4, Math.min(rect.left, window.innerWidth - $menu.outerWidth() - 4)), top: Math.max(4, Math.min(rect.bottom + 2, window.innerHeight - $menu.outerHeight() - 4)) });
 			$menu.on('click', '[data-reset]', () => {
 				A.On = {};
+				FriendsCompass.Age.On = [];
 				$menu.find('input').val('').trigger('blur');
 				A.Mark();
 				FriendsCompass.BuildBody();
+			}).on('click', '[data-age]', function () {
+				FriendsCompass.Age.Toggle(Number(this.dataset.age));
 			}).on('click', '[data-limit]', function () {
 				// the same one again = off
 				let key = $(this).closest('.fc-adv-row')[0].dataset.key, limit = Number(this.dataset.limit);
@@ -1527,9 +1601,9 @@ let FriendsCompass = {
 			let col = $(this).attr('data-sort');
 			if (FriendsCompass.SortCol !== col) {
 				FriendsCompass.SortCol = col;
-				FriendsCompass.SortDir = ['score', 'invest', 'date', 'stake', 'return', 'profit', 'run'].includes(col) ? -1 : 1;
+				FriendsCompass.SortDir = ['score', 'invest', 'date', 'age', 'stake', 'return', 'profit', 'run'].includes(col) ? -1 : 1;
 			}
-			else if (FriendsCompass.SortDir === (['score', 'invest', 'date', 'stake', 'return', 'profit', 'run'].includes(col) ? -1 : 1)) {
+			else if (FriendsCompass.SortDir === (['score', 'invest', 'date', 'age', 'stake', 'return', 'profit', 'run'].includes(col) ? -1 : 1)) {
 				FriendsCompass.SortDir *= -1;
 			}
 			else {
@@ -1559,6 +1633,12 @@ let FriendsCompass = {
 		$('#FriendsCompassBody .fc-chip:not(.fc-suggest):not(.fc-chip-head)').on('click', function (e) {
 			e.stopPropagation();
 			FriendsCompass.OpenPicker($(this));
+		});
+
+		// friends of the same duration only, again = all
+		$('#FriendsCompassBody .fc-age').on('click', function (e) {
+			e.stopPropagation();
+			FriendsCompass.Age.Toggle(Number(this.dataset.age));
 		});
 
 		// hover a row: its dot and page light up, to find the player in the social bar
