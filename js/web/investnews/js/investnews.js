@@ -341,15 +341,17 @@ Object.assign(Investment, {
 
 	/**
 	 * Final place of a finished GB as the same picture as in the table (wish of the user, 30.12.2026). Never guessed: not
-	 * booked or not known "?", torn down "–". The place at the last look is in the tooltip if it was another one.
+	 * booked or not known "?", torn down "–". Tooltip = reward of this place as in the table (BuildRewardTip), from the
+	 * booking; medals only since 30.12.2026 (md), what is not known is left out.
 	 */
 	BuildNewsRank: (b, tracked) => {
 		let tip = text => `title="${FH.HTML.escapeHtml(text)}"`, place = b && !b.gone ? GBHistory.Place(b, tracked) : 0;
 		if (b?.gone) return `<span ${tip(FH.t('Boxes.GBHistory.GoneDesc'))}>–</span>`;
 		if (!place) return `<span ${tip(FH.t('Boxes.Investment.News.' + (b ? 'RankUnknown' : 'OpenDesc')))}>?</span>`;
-		let text = FH.helper.str.Replacer(FH.t('Boxes.Investment.News.Rank'), { place: place })
-			+ (b.r > 0 && b.r !== place ? ' · ' + FH.helper.str.Replacer(FH.t('Boxes.Investment.News.RankBefore'), { place: b.r }) : '');
-		return `<img class="rank" src="${FH.extUrl}js/web/x_img/gb_p${Math.min(place, 6)}.png" alt="${place}" ${tip(text)}>`;
+		// no FP and blueprints not known: not "no reward"
+		if (!b.rw && typeof b.bp !== 'number') return `<img class="rank" src="${FH.extUrl}js/web/x_img/gb_p${Math.min(place, 6)}.png" alt="${place}" ${tip(FH.t('Boxes.Investment.Rank') + ' ' + place + ' · ' + FH.t('Boxes.Investment.News.BpUnknown'))}>`;
+		let html = Investment.BuildRewardTip({ rank: place, profit: b.rw, medals: b.md, blueprints: b.bp }, !!b.g).replace('invest-reward', 'invest-reward news-reward-tip');
+		return `<img class="rank invest-tooltip" data-placement="left" src="${FH.extUrl}js/web/x_img/gb_p${Math.min(place, 6)}.png" alt="${place}" title="${FH.HTML.Tooltip(html)}">`;
 	},
 
 
@@ -361,6 +363,8 @@ Object.assign(Investment, {
 	 */
 	ShowNews: () => {
 		let top = $('.invest-news-list').scrollTop() || 0;
+		// an open tooltip lies outside of the list and would stay
+		$('#invest-news .invest-tooltip').tooltip('destroy');
 		$('#invest-news').remove();
 		let news = JSON.parse(FH.Storage.getItem('InvestmentNews') || '{}') || {},
 			tracked = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Peek() : null,
@@ -397,7 +401,7 @@ Object.assign(Investment, {
 				<span class="news-player"><span class="news-place">${link}</span><span class="news-name">${Investment.BuildPlayerCell(k.split('_')[0], n.player, FH.Players.Dict[k.split('_')[0]]?.Avatar)}</span></span>
 				<span class="news-check" ${tip(t(n.seen ? 'Seen' : 'Check'))}><i class="invest-check"></i></span>
 				<span class="news-cat">${Investment.BuildCatChip(k.split('_')[0])}</span>
-				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>(${n.level}→${n.level + 1})</small></span>
+				<span class="news-gb" ${tip(n.gb)}><span>${esc(n.gb)}</span><small>(${n.level + 1})</small></span>
 				<span class="news-rank">${Investment.BuildNewsRank(b, tracked)}</span>
 				<span class="news-num">${FH.HTML.Format(own || 0)}</span>
 				<span class="news-time">${moment(time).format('DD.MM. HH:mm')}</span>
@@ -432,6 +436,7 @@ Object.assign(Investment, {
 			let key = $(this).attr('data-key');
 			Investment.JumpTo($('#InvestmentTable tbody tr[data-key]').filter(function () { return $(this).attr('data-key') === key; }));
 		});
+		$('#invest-news .invest-tooltip').tooltip({ html: true, container: '#history-wrapper' });
 		$('.invest-news-list').scrollTop(top);
 		Investment.AlignNews();
 	},

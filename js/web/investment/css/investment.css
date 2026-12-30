@@ -991,6 +991,11 @@
 	transform: translateY(calc(16px - 50%));
 }
 
+/* finished GBs are at the top of the box: there it starts at the row and grows downwards */
+#InvestmentBody .tooltip:has(.news-reward-tip) .tooltip-inner {
+	transform: translateY(calc(50% - 16px));
+}
+
 #InvestmentBody .tooltip:has(.invest-reward) .tooltip-arrow {
 	display: none;
 }

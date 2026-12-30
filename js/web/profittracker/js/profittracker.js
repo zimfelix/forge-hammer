@@ -54,6 +54,7 @@ let ProfitTracker = {
 	 * building name, level, b = reward without boost, g = gold tier, t = last seen. Booked ones also have a = boost used, d = date.
 	 * Since 19.12.2026 also r = own place and bb = blueprints of it without boost as last seen; booked: bp = blueprints with boost,
 	 * only if the final place is that place (a sure one always), else unknown. Collected for later, older ones have none.
+	 * Since 30.12.2026 also mb = medals of that place without boost and md = booked with boost, same rule as bp.
 	 * w = when it was first missing in a list; gone = torn down by its owner before the level-up, nothing came back (30.12.2026).
 	 * places = final place and time of the level-up, boosts = own boost (copper, gold) since t. wait = levelled, final place unknown. done holds the last bookings only (older ones: tracking module), the sums are complete.
 	 */
@@ -130,6 +131,7 @@ let ProfitTracker = {
 			b: gb.reward?.strategy_point_amount || 0,
 			r: gb.rank,
 			bb: ProfitTracker.Blueprints(gb.reward, isGold),
+			mb: gb.reward?.resources?.medals || 0,
 			g: isGold,
 			t: Date.now(),
 			safe: gb.forge_points >= gb.max_progress - (gb.current_progress || 0),
@@ -167,6 +169,7 @@ let ProfitTracker = {
 			b: list[index].reward?.strategy_point_amount || 0,
 			r: list[index].rank,
 			bb: ProfitTracker.Blueprints(list[index].reward, gb.Tier === 'gold'),
+			mb: list[index].reward?.resources?.medals || 0,
 			g: gb.Tier === 'gold',
 			t: Date.now(),
 			safe: own >= rest,
@@ -315,6 +318,8 @@ let ProfitTracker = {
 		}
 		// blueprints only where the place is known to be the one they were read for
 		if (typeof o.bb === 'number' && (o.sure || (place && place === o.r))) o.bp = FH.Main.round(o.bb * (1 + boost / 100));
+		// medals the same way, for the reward tooltip of the finished GBs (30.12.2026)
+		if (typeof o.mb === 'number' && (o.sure || (place && place === o.r))) o.md = FH.Main.round(o.mb * (1 + boost / 100));
 		// a final place without any reward gives no blueprints for sure (20.12.2026: overtaken to place 6 stayed "–")
 		else if (place && place > ProfitTracker.Paid(o)) o.bp = 0;
 		// final place, for the places table in the calculator (gbhistory, 20.12.2026); unknown stays unknown
