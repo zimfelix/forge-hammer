@@ -516,6 +516,7 @@
 /* level of the Arc, gold from 100; "!" = less active (same colours as the investments box) */
 #FriendsCompassBody .fc-arc-gold { color: #f0c04a; }
 #FriendsCompassBody .fc-arc-low { opacity: 0.55; }
+#FriendsCompassBody .fc-check-run { margin-left: 2px; opacity: 0.7; }
 #FriendsCompassBody .fc-check-note { padding: 4px 6px; font-size: 0.9em; opacity: 0.75; }
 #FriendsCompassBody .fc-table .fc-arc {
 	padding-left: 0;

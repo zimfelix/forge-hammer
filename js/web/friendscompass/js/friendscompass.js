@@ -703,11 +703,11 @@ let FriendsCompass = {
 			counts[p.cat || 'open']++;
 		}
 
-		// points and Arcs are needed for the filter "Check" and the column Arc
+		// Arcs, profits and durations are needed for the filter "Check" and the columns
 		if (FriendsCompass.Points.Start === undefined) await FriendsCompass.Points.Load();
-		let arcs = await FriendsCompass.Arcs(), weak = FriendsCompass.Points.Weak(FriendsCompass.CheckDays),
-			weakList = ranked.filter(p => !p.self && weak[p.id]).sort((a, b) => weak[b.id] - weak[a.id]),
-			check = weakList.filter(p => arcs?.[p.id] && !arcs[p.id].gold), unsure = weakList.filter(p => !arcs?.[p.id]);
+		let arcs = await FriendsCompass.Arcs(), profits = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
+			allAges = await FriendsCompass.Age.Map(data),
+			check = FriendsCompass.Check.Judge(ranked, allAges, arcs, profits, profits && ProfitTracker.BP);
 
 		// several categories: only the closed list shows it, its entries stay the same
 		let multi = FriendsCompass.Filter.includes('+') ? FriendsCompass.Filter.split('+') : null;
@@ -719,7 +719,7 @@ let FriendsCompass = {
 			${option('open', FH.t('Boxes.FriendsCompass.Cat.Open') + ` (${counts.open})`)}
 			${Object.keys(FriendsCompass.Categories).map(c => option(c, FH.t('Boxes.FriendsCompass.Cat.' + FriendsCompass.Categories[c]) + ` (${counts[c]})`)).join('')}
 			${multi ? `<option value="${FriendsCompass.Filter}" selected hidden>${FH.t('Boxes.FriendsCompass.Filter.Multi')} (${multi.reduce((sum, c) => sum + counts[c], 0)})</option>` : ''}
-			${option('check', FH.t('Boxes.FriendsCompass.Filter.Check') + ` (${check.length})`)}
+			${option('check', FH.t('Boxes.FriendsCompass.Filter.Check') + ` (${check ? check.out.length : '…'})`)}
 			${option('pending', FH.t('Boxes.FriendsCompass.Filter.Pending') + ` (${pendingList.length})`)}
 			${option('removed', FH.t('Boxes.FriendsCompass.Filter.Removed'))}
 		</select>`);
@@ -778,14 +778,13 @@ let FriendsCompass = {
 			: FriendsCompass.Filter === 'pending'
 			? pendingList
 			: FriendsCompass.Filter === 'check'
-			? check
+			? check?.out || []
 			: members.filter(p => FriendsCompass.Filter === 'all' || FriendsCompass.HasCat(p.cat || 'open'));
 
 		// stake, return and profit per player in every view; the snipe list starts with the best profit
 		// all finished investments per player (database), loaded in the background, the column follows (20.12.2026)
 		if (typeof ProfitTracker !== 'undefined') ProfitTracker.LoadDone();
-		let profits = typeof ProfitTracker !== 'undefined' ? ProfitTracker.Stats() : null,
-			adv = await FriendsCompass.Adv.Apply(ranked.filter(p => !p.self), arcs, profits),
+		let adv = await FriendsCompass.Adv.Apply(ranked.filter(p => !p.self), arcs, profits),
 			sortCol = FriendsCompass.SortCol || (adv ? 'adv' : null) || (profits && FriendsCompass.Filter === 'snipe' ? 'profit' : null),
 			sortDir = FriendsCompass.SortCol ? FriendsCompass.SortDir : adv ? 1 : -1;
 		if (adv) {
@@ -795,7 +794,7 @@ let FriendsCompass = {
 		}
 		else if (sortCol === 'adv') sortCol = null;
 		if (!profits && ['stake', 'return', 'profit', 'run'].includes(sortCol)) sortCol = null;
-		let ages = ['removed', 'pending'].includes(FriendsCompass.Filter) ? {} : await FriendsCompass.Age.Map(data);
+		let ages = ['removed', 'pending'].includes(FriendsCompass.Filter) ? {} : allAges;
 		if (FriendsCompass.Age.Active()) rows = rows.filter(p => FriendsCompass.Age.On.includes(ages[p.id]?.g));
 		// the single ◆ column of before (bpp) is gone, a hidden BP column does not sort either
 		if (sortCol === 'bpp' || (sortCol?.startsWith('bp') && !ProfitTracker.BPCols?.().some(c => c.sort === sortCol))) sortCol = null;
@@ -864,7 +863,7 @@ let FriendsCompass = {
 				<td class="text-center fc-age-cell">${FriendsCompass.Age.Chip(ages[p.id])}</td>
 				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.UnitHtml(FriendsCompass.ShortNumber(p.score))}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
-				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}</td>
+				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}${FriendsCompass.Filter === 'check' && profits?.[p.id]?.openN ? `<small class="fc-check-run">+${profits[p.id].openN}</small>` : ''}</td>
 				${profits ? ProfitTracker.Cells(profits[p.id]) + ProfitTracker.BPCells(p.id) : ''}
 				${showDate && pts ? FriendsCompass.Points.Cell(p, dateCls) : showDate ? `<td class="${dateCls}" title="${date ? moment(date).format('DD.MM.YYYY HH:mm') : ''}"><small>${date ? moment(date).format(moment(date).isSame(moment(), 'year') ? 'DD.MM.' : 'DD.MM.YY') : ''}</small></td>` : ''}
 			</tr>`);
@@ -874,9 +873,7 @@ let FriendsCompass = {
 			h.push(`<tr><td colspan="${(showDate ? 11 : 10) - (adv ? 2 : 0) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
-		// never guessed: weak friends whose Arc is not known are only counted
-		if (FriendsCompass.Filter === 'check') h.push(`<div class="fc-check-note">${FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.CheckDesc'), { days: FriendsCompass.CheckDays })}`
-			+ (unsure.length ? '<br>' + FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.CheckUnsure'), { n: unsure.length, names: esc(unsure.map(p => p.name).join(', ')) }) : '') + '</div>');
+		if (FriendsCompass.Filter === 'check') h.push(FriendsCompass.Check.Note(check));
 
 		// keep typing in the search field when new game data rebuilds the box
 		let searchFocus = document.activeElement?.id === 'fc-search' ? document.activeElement.selectionStart : null;
@@ -970,8 +967,44 @@ let FriendsCompass = {
 	},
 
 
-	// days of the growth for the filter "Check"
-	CheckDays: 7,
+	/**
+	 * Filter "Check" (decided by the user, 31.12.2026): snipe friends that could give up their slot: no gold Arc (it always
+	 * protects), a friend for at least Days, and per week less than FP profit (booked + safe running ones) and less than BP
+	 * blueprints. Growth is no reason any more, it hardly tells the later profit (dev/docs/datascience.md chapter 9). Only shows.
+	 */
+	Check: {
+		Days: 7,
+		FP: 500,
+		BP: 20,
+
+		/**
+		 * list = friends, ages = Age.Map, arcs = Arcs, profits = ProfitTracker.Stats, bps = ProfitTracker.BP
+		 * → { out: [candidates, lowest profit per week first], unsure: [the same with unknown Arc], few: number of too new ones },
+		 * null as long as profits, blueprints or Arcs are not loaded
+		 */
+		Judge: (list, ages, arcs, profits, bps, now = Date.now()) => {
+			if (!arcs || !profits || !bps) return null;
+			let C = FriendsCompass.Check, res = { out: [], unsure: [], few: 0 }, fp = {};
+			for (let p of list) {
+				if (p.self || p.cat !== 'snipe' || arcs[p.id]?.gold) continue;
+				let weeks = ages[p.id] ? (now - ages[p.id].t) / (7 * 864e5) : 0, s = profits[p.id], bp = bps[p.id];
+				if (weeks * 7 < C.Days) { res.few++; continue; }
+				fp[p.id] = (s ? s.profit + s.openProfit : 0) / weeks;
+				if (fp[p.id] >= C.FP || (bp ? bp.b + bp.g : 0) / weeks >= C.BP) continue;
+				res[arcs[p.id] ? 'out' : 'unsure'].push(p);
+			}
+			for (let key of ['out', 'unsure']) res[key].sort((a, b) => fp[a.id] - fp[b.id]);
+			return res;
+		},
+
+		Note: (check) => {
+			let C = FriendsCompass.Check, t = (key, o) => FH.helper.str.Replacer(FH.t('Boxes.FriendsCompass.Check' + key), o);
+			if (!check) return `<div class="fc-check-note">${t('Loading', {})}</div>`;
+			return `<div class="fc-check-note">${t('Desc', { days: C.Days, fp: C.FP, bp: C.BP })}`
+				+ (check.few ? '<br>' + t('Few', { n: check.few, days: C.Days }) : '')
+				+ (check.unsure.length ? '<br>' + t('Unsure', { n: check.unsure.length, names: FH.HTML.escapeHtml(check.unsure.map(p => p.name).join(', ')) }) : '') + '</div>';
+		}
+	},
 
 
 	/**
@@ -1209,18 +1242,6 @@ let FriendsCompass = {
 		Growth: (list, days) => {
 			let P = FriendsCompass.Points, from = Date.now() - days * P.Day;
 			return list.map(x => { let a = P.At(x.known, from)?.v; return a ? { id: x.id, group: P.GroupOf(x.last), pct: (x.last - a) / a * 100 } : null; }).filter(Boolean);
-		},
-
-		/**
-		 * Friends in the weakest third of their group { id: share }, share = place / group, 1 = weakest (filter "Check").
-		 */
-		Weak: (days) => {
-			let P = FriendsCompass.Points, all = P.Growth(P.KnownAll(), days), res = {};
-			for (let x of all) {
-				let group = all.filter(y => y.group === x.group), share = (1 + group.filter(y => y.pct > x.pct).length) / group.length;
-				if (group.length >= P.GroupMin && share > 2 / 3) res[x.id] = share;
-			}
-			return res;
 		},
 
 		Cell: (p, cls) => {

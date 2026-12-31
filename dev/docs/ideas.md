@@ -7,7 +7,6 @@ Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12
 Grund: Auswahl statt Nachfassen → `datascience.md`, Kapitel 8. Vor dem Bau Umfang und Ort in der Oberfläche mit dem Nutzer klären.
 
 - **Erstbetrag anzeigen:** beim Öffnen eines fremden LG den Betrag für die erste Einzahlung nennen: Grundbelohnung Platz 5 × 1,9, mindestens 10 FP, +1, wenn dieser Betrag schon jemand eingezahlt hat. Nie „sicher“ nennen (wer mehr zahlt, überholt trotzdem). Nur Anzeige, nie Upstream (hilft beim Snipen).
-- **Freundesliste strenger ausmisten:** im Friends compass Kandidaten zum Entfernen zeigen. Vorschlag für die Grenzen, noch nicht bestätigt: seit 2 Wochen kaum gelevelt, oder mindestens 5 fertige Invests mit Summe ≤ 0. Unter 5 fertigen „zu wenig Daten“, laufende Invests dazu zeigen. Summe statt Trefferquote (ein Treffer bezahlt viele Zehner). Entfernen macht der Nutzer selbst im Spiel.
 
 ## Größere Vorhaben
 
