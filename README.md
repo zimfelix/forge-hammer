@@ -2,6 +2,8 @@
 
 v2 · 31 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-personal/archive/refs/tags/fork-v2.zip) · [Install in 1 minute](#installation)
 
+**Finished on 31 December 2026.** The goal was Arc 100. From here on the city beats every trick, so I have stopped playing. Everything stays online, nothing more is planned.
+
 Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineering](ENGINEERING.md)
 
 ![A road in four phases. Snipe, missing: FP. Arc, missing: Arc blueprints. Gold, missing: gold blueprints. City, missing: a goal. The loops grow until Arc 100 after about two weeks and shrink afterwards, while the city grows. Below: the extension reads along, stores, analyses and shows](dev/docs/img/phases.svg)
@@ -192,7 +194,12 @@ forge-hammer-personal/
 │  │  ├─ investview/          filter, marks, sorting             new
 │  │  ├─ investstats/         Stats tab                          new
 │  │  ├─ investchart/         charts                             new
+│  │  ├─ investdepth/         BP and Goods tabs                  new
 │  │  ├─ fpspent/             all FP ever spent                  new
+│  │  ├─ online/              time online                        new
+│  │  ├─ gbhistory/           log of finished GBs                new
+│  │  ├─ opengbs/             open GBs in the GB calculator      new
+│  │  ├─ nosnipe/             players who don't want sniping     new
 │  │  ├─ gblevels/            My GBs tab                         new
 │  │  ├─ tracking/            history database                   new
 │  │  ├─ questguide/          quest guide and its data           new
@@ -213,6 +220,6 @@ forge-hammer-personal/
 
 ## Based on Forge Hammer
 
-This is a personal fork of [Forge Hammer](https://github.com/outoftheline/forge-hammer), itself a fork of the FoE Helper, licensed under the [AGPL](LICENSE.md). The foundation is their work: [support them on Ko-Fi](https://ko-fi.com/forgehammer). Please report problems with the features above here, not there.
+This is a personal fork of [Forge Hammer](https://github.com/outoftheline/forge-hammer), itself a fork of the FoE Helper, licensed under the [AGPL](LICENSE.md). The foundation is their work: [support them on Ko-Fi](https://ko-fi.com/forgehammer). Problems with the features above are not theirs, so please do not report them there.
 
 Everything is only displayed and calculated from data the game sends anyway, plus a quest collection that comes with the extension: no automation, no extra requests.

@@ -1,12 +1,25 @@
 # Ideen / Später
 
+**Projekt am 31.12.2026 abgeschlossen.** Die Liste ist ein Archiv, nichts davon ist geplant.
+
+## Bei Wiederaufnahme zuerst
+
+- **GB List:** `perfprobe`-Messung zum Einzahlen-Auslöser (`PaidToPay`; Regel in `AGENTS.md`). Offen ist auch, ob Zeilen beim Einzahlen wirklich von selbst durchgestrichen werden: nur, wenn sie mit Spielername und vollem LG-Namen beginnen (keine echte Chatzeile geprüft).
+- **GB List, Kleinigkeiten:** Eine Nachricht wie „danke“ nach einer Liste zählt als „alle Zeilen geändert“. Die Option „Close together with the GB Calculator“ ist fast wirkungslos und könnte weg.
+- **Friends compass, deutsche Oberfläche:** 12 px zu breit.
+- **Check:** Werte pro Woche im Tooltip (angeboten, nicht beauftragt).
+- **Tab BP:** vergleicht die Gesamtzahl der Blaupausen statt vollständiger Sätze.
+- **Onlinezeit:** Mindestzeit von 30 min je Tag für den Schnitt; die Regel „Hintergrund zählt, Zuklappen nicht“ ist im Spiel nicht bestätigt.
+
+## Liste
+
 Nicht umgesetzt, erst auf Auftrag. **Einzige Liste für Zukünftiges** (N, 21.12.2026): nur Offenes; Erledigtes und Verworfenes fliegt raus und steht in `git log`.
 
-## Als Nächstes (N, 29.12.2026)
+## Zuletzt vorgesehen (N, 29.12.2026)
 
 Grund: Auswahl statt Nachfassen → `datascience.md`, Kapitel 8. Vor dem Bau Umfang und Ort in der Oberfläche mit dem Nutzer klären.
 
-- **Erstbetrag anzeigen:** beim Öffnen eines fremden LG den Betrag für die erste Einzahlung nennen: Grundbelohnung Platz 5 × 1,9, mindestens 10 FP, +1, wenn dieser Betrag schon jemand eingezahlt hat. Nie „sicher“ nennen (wer mehr zahlt, überholt trotzdem). Nur Anzeige, nie Upstream (hilft beim Snipen).
+- **Erstbetrag anzeigen:** beim Öffnen eines fremden LG den Betrag für die erste Einzahlung nennen: Grundbelohnung Platz 5 × 1,9, mindestens 10 FP, +1, wenn dieser Betrag schon jemand eingezahlt hat. Nie „sicher“ nennen (wer mehr zahlt, überholt trotzdem). Nur Anzeige, nie Upstream (hilft beim Snipen). Bringt vermutlich wenig: Die Formel zielt auf Platz 5, im Schnitt +12 FP gegen +402 auf Platz 1 (`datascience.md`, Kapitel 8).
 
 ## Größere Vorhaben
 

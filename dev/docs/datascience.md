@@ -122,6 +122,10 @@ Ablage lokal in `dev/mockups/screenshots/` (nicht committen). Vorhanden: `2026-1
 
 **Grenzen:** nur fertige Invests (ca. 1.190 unsichere laufen noch, schnelle LGs sind überrepräsentiert), 11 Tage, Beobachtung statt Experiment; „am Ende sicher“ steht erst hinterher fest. Der Ertrag je Invest war in der zweiten Hälfte meist niedriger.
 
+### Der Startplatz entscheidet (31.12.)
+
+Ø Net Profit je Startplatz: Platz 1 **+402**, 2 +169, 3 +55, 4 +16, 5 +12, 6 −2 FP. Start mit 11–50 FP und späterem Nachlegen: nur 34 % mit Gewinn. Der Startplatz sagt also mehr als das Nachfassen. Beobachtung, kein Beweis.
+
 ### Absichern, warten oder aufsteigen? (29.12., gleiche Daten)
 
 - **Absichern gegen Warten, nur Fälle mit Gewinn nach dem Absichern** (19 beim ersten, 26 beim letzten passenden Schnappschuss, nichts nachgelegt): nicht entscheidbar. Vorteil Absichern Ø +735 [-411; 3061], ohne die zwei größten Ø -234, besser in 10 von 19 (16 von 26). Ein Fall mit ca. 18.000 FP trägt den Durchschnitt. Absichern ist dabei bestenfalls gerechnet.
