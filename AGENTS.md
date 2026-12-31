@@ -100,7 +100,7 @@ Der Datums-Bug nach einer Pause ist seit 28.12.2026 behoben (→ `dev/docs/profi
 
 **Freundesliste für Upstream** (zurückgestellt; mögliches nächstes Thema, wenn #58 beantwortet ist, vorher die Regeln von InnoGames mit dem Maintainer klären): Variante A = Liste mit Suche/Sortierung, offene Anfragen, Richtung →/←, Kapazitätszeile, Gilde, Verlauf, Notizen. Variante B = zusätzlich Kategorien und Investments, braucht die Daten der Investitionen-Übersicht. In beiden nie: Kategorie Snipe und Snipe-Vorschlag, Backup, Aktivitäts-Schätzung.
 
-**Offene Tests:** keine (Stand 21.12.2026; abgehakte nicht mehr ansprechen). Erst bei Wiederaufnahme: Punkte-Änderung im Kompass ohne ForgeDB-Anker prüfen (→ `dev/docs/friendscompass.md`).
+**Offene Tests** (Stand 31.12.2026; abgehakte nicht mehr ansprechen): `perfprobe`-Messung zum Einzahlen-Auslöser der GB List (`PaidToPay`), vom Nutzer am 31.12.2026 vertagt; im Spiel ist die GB List bestätigt. Erst bei Wiederaufnahme: Punkte-Änderung im Kompass ohne ForgeDB-Anker prüfen (→ `dev/docs/friendscompass.md`).
 
 **Diagnose, nur lokal, nie committen** (`.git/info/exclude`): `js/web/perfprobe/` (Bremsen messen, `copy(FHPerf())`) und `js/web/wsprobe/` (Websocket-Nachrichten, `copy(FHWs())`). Für eine Messung den Eintrag in `js/internal.json` vorübergehend ergänzen und vor dem Commit wieder entfernen (`js/internal.json` dann nicht mit committen).
 
