@@ -53,7 +53,7 @@ Schlüssel nie umbenennen, bestehende Dexie-Versionen nie ändern: sonst fehlen 
 | Modul | Schlüssel in `FH.Storage` |
 |---|---|
 | `investment`, `investnews`, `investview` | `InvestmentSettings`, `InvestmentArcBonus`, `InvestmentLook`, `InvestmentNews`, `InvestmentNewsSort`, `InvestmentMarks`, `InvestmentSpecial`, `InvestmentOut`, `InvestmentFilter`, `InvestmentSort`, `InvestmentPositions` |
-| `investdepth`, `opengbs` | `InvestBP`, `InvestGoods`, `OpenGBsSign` |
+| `investdepth`, `opengbs`, `nosnipe` | `InvestBP`, `InvestGoods`, `OpenGBsSign`, `NoSnipe` |
 | `profittracker`, `investstats`, `fpspent` | `ProfitTracker`, `InvestStats`, `FPSpent`; `InvestFriends` ungenutzt seit 30.12.2026 (Feld Freunde entfernt), bleibt liegen |
 | `online` | `OnlineView` |
 | `gblevels` | `GBLevels`, `GBLevelsSupport` |

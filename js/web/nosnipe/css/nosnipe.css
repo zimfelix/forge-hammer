@@ -1,0 +1,74 @@
+/*
+ * Copyright (C) 2026 Forge Hammer
+ * Licensed under AGPL - see LICENSE.md for details.
+ */
+
+/* fork: player does not want to be sniped: no entry sign, white ring and bar, so it is told by brightness and not only by
+   red (the user has a red filter on). Not marked = empty, a pale ring only below the mouse */
+.nosnipe,
+.nosnipe-head,
+.nosnipe-sign {
+	display: inline-block;
+	position: relative;
+	box-sizing: border-box;
+	width: 14px;
+	height: 14px;
+	border: 1px solid transparent;
+	border-radius: 50%;
+	vertical-align: middle;
+}
+
+.nosnipe { cursor: url('../../../../images/cursor_hover.cur'), auto !important; }
+.nosnipe:not(.on):hover { border-color: rgba(255, 255, 255, 0.6); }
+
+.nosnipe.on,
+.nosnipe-head,
+.nosnipe-sign {
+	background: #c8102e;
+	border-color: #fff;
+}
+
+.nosnipe.on::after,
+.nosnipe-head::after,
+.nosnipe-sign::after {
+	content: "";
+	position: absolute;
+	left: 16%;
+	right: 16%;
+	top: 50%;
+	height: 24%;
+	background: #fff;
+	transform: translateY(-50%);
+}
+
+/* head: the same sign, small and pale */
+#InvestmentBody .nosnipe-head,
+#FriendsCompassBody .nosnipe-head { width: 11px; height: 11px; opacity: 0.6; }
+
+#InvestmentBody th.nosnipe-col,
+#InvestmentBody td.nosnipe-cell,
+#FriendsCompassBody .fc-table th.nosnipe-col,
+#FriendsCompassBody .fc-table td.nosnipe-cell {
+	width: 16px;
+	padding-left: 1px;
+	padding-right: 1px;
+}
+
+/* finished GBs: right of the category in the same cell, at the places of the table */
+#invest-news .news-cat .nosnipe { margin-left: 3px; }
+
+/* sign of the GB calculator: numbers struck through and pale, the sign beside them */
+#OwnPartBox > .gb-sign .nosnipe-sign { flex-shrink: 0; width: 34px; height: 34px; border-width: 2px; }
+#OwnPartBox > .gb-sign .gb-sign-nums.no-snipe b { position: relative; opacity: 0.75; }
+#OwnPartBox > .gb-sign .gb-sign-nums.no-snipe b::after {
+	content: "";
+	position: absolute;
+	left: -3px;
+	right: -3px;
+	top: 50%;
+	height: 5px;
+	background: #fff;
+	box-shadow: 0 0 3px #000;
+	transform: rotate(-20deg);
+}
+#OwnPartBox > .gb-sign .gb-sign-nums.no-snipe .sign-special + .sign-normal::after { left: 5px; }

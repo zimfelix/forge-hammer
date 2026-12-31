@@ -839,6 +839,7 @@ let FriendsCompass = {
 			${th('age', 'text-center fc-age-cell', FH.t('Boxes.FriendsCompass.Age.Head'), false, esc(FH.t('Boxes.FriendsCompass.Age.Desc')))}
 			${th('score', 'text-right', FH.t('Boxes.FriendsCompass.Score'))}
 			${th('cat', 'text-center', '<span class="fc-chip fc-chip-open fc-chip-head"></span>', false, FH.t('Boxes.FriendsCompass.Category'))}
+			${th('nosnipe', 'text-center nosnipe-col', '<span class="nosnipe-head"></span>', true, esc(FH.t('Boxes.NoSnipe.Desc').replace('<br>', '\n')))}
 			${th('invest', 'text-center fc-inv', FH.t('Boxes.FriendsCompass.Invest'), false, FH.t(profits ? 'Boxes.ProfitTracker.CountDesc' : 'Boxes.FriendsCompass.InvestDesc'))}
 			${profits ? th('stake', 'text-right', FH.t('Boxes.ProfitTracker.Stake'), false, FH.t('Boxes.ProfitTracker.StakeDesc')) + th('return', 'text-right', FH.t('Boxes.ProfitTracker.Return'), false, FH.t('Boxes.ProfitTracker.ReturnDesc')) + th('profit', 'fc-gain', FH.t('Boxes.ProfitTracker.Profit'), false, FH.t('Boxes.ProfitTracker.ProfitDesc')) + th('run', 'fc-run', '⧗', false, FH.t('Boxes.ProfitTracker.RunDesc'))
 				+ ProfitTracker.BPCols().map(c => th(c.sort, c.cls, c.special ? '◆' : FH.t('Boxes.ProfitTracker.BP.Bronze'), false, FH.t(c.special ? 'Boxes.ProfitTracker.BP.PrioDesc' : 'Boxes.ProfitTracker.BP.Desc'))).join('') : ''}
@@ -863,6 +864,7 @@ let FriendsCompass = {
 				<td class="text-center fc-age-cell">${FriendsCompass.Age.Chip(ages[p.id])}</td>
 				<td class="text-right fc-score" title="${FH.HTML.Format(p.score || 0)}"><small>${FriendsCompass.UnitHtml(FriendsCompass.ShortNumber(p.score))}</small></td>
 				<td class="text-center fc-cat-cell">${FriendsCompass.BuildChip(cat, p.id)}${suggest ? `<span class="fc-chip fc-suggest" data-id="${p.id}" title="${FH.t('Boxes.FriendsCompass.SuggestDesc')}">S?</span>` : ''}</td>
+				${NoSnipe.Cell(p.id)}
 				<td class="text-center fc-inv">${(profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || ''}${FriendsCompass.Filter === 'check' && profits?.[p.id]?.openN ? `<small class="fc-check-run">+${profits[p.id].openN}</small>` : ''}</td>
 				${profits ? ProfitTracker.Cells(profits[p.id]) + ProfitTracker.BPCells(p.id) : ''}
 				${showDate && pts ? FriendsCompass.Points.Cell(p, dateCls) : showDate ? `<td class="${dateCls}" title="${date ? moment(date).format('DD.MM.YYYY HH:mm') : ''}"><small>${date ? moment(date).format(moment(date).isSame(moment(), 'year') ? 'DD.MM.' : 'DD.MM.YY') : ''}</small></td>` : ''}
@@ -870,7 +872,7 @@ let FriendsCompass = {
 		}
 
 		if (rows.length === 0) {
-			h.push(`<tr><td colspan="${(showDate ? 11 : 10) - (adv ? 2 : 0) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
+			h.push(`<tr><td colspan="${(showDate ? 12 : 11) - (adv ? 2 : 0) + (profits ? 4 + ProfitTracker.BPCols().length : 0)}" class="text-center">${FH.t('Boxes.FriendsCompass.NoRows')}</td></tr>`);
 		}
 		h.push(`</tbody></table>`);
 		if (FriendsCompass.Filter === 'check') h.push(FriendsCompass.Check.Note(check));
@@ -1094,7 +1096,7 @@ let FriendsCompass = {
 	/**
 	 * Snipe suggestion (only a hint, never set on its own): no category yet, running investments, not in the own guild.
 	 */
-	SuggestSnipe: (p, invest) => !p.cat && (invest[p.id] || 0) > 0 && !FriendsCompass.IsOwnGuild(p),
+	SuggestSnipe: (p, invest) => !p.cat && !NoSnipe.Has(p.id) && (invest[p.id] || 0) > 0 && !FriendsCompass.IsOwnGuild(p),
 
 
 	/**
@@ -1489,6 +1491,7 @@ let FriendsCompass = {
 			arc: p => arcs?.[p.id]?.level ?? null,
 			score: p => p.score || 0,
 			cat: p => catOrder[p.cat] || 9,
+			nosnipe: p => NoSnipe.Has(p.id) ? 1 : null,
 			invest: p => (profits ? ProfitTracker.Count(profits[p.id], p.id) : invest[p.id]) || 0,
 			stake: p => ProfitTracker.Stake(profits[p.id]) || null,
 			return: p => ProfitTracker.Return(profits[p.id]),

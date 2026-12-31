@@ -286,6 +286,8 @@ let Investment = {
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Player') + '</th>' +
 			'<th class="is-number text-center invest-tooltip no-sort check-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Check.Desc')) + '">✓</th>' +
 			'<th class="is-number text-center invest-tooltip cat-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Cat.Desc')) + '"><span class="inv-cat inv-cat-head"></span></th>' +
+			// fork: player does not want to be sniped, set by hand (wish of the user, 31.12.2026)
+			'<th class="is-number text-center invest-tooltip nosnipe-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.NoSnipe.Desc')) + '"><span class="nosnipe-head"></span></th>' +
 			'<th class="case-sensitive" data-type="invest-group">' + FH.t('Boxes.Investment.Overview.Building') + '</th>');
 		// fork: rank and invested FP right of the building, left of the progress (wish of the user, 20.12.2026)
 		h.push('<th class="is-number text-center invest-tooltip rank-col" data-type="invest-group" title="' + FH.HTML.Tooltip(FH.t('Boxes.Investment.Overview.RankDesc')) + '">' + FH.t('Boxes.Investment.Overview.RankShort') + '</th>');
@@ -376,7 +378,7 @@ let Investment = {
 				${Investment.BuildPlayerCell(contribution['playerId'], contribution['playerName'], contribution['Avatar'])}
 				</td>
 				<td class="is-number text-center check-cell"><span class="invest-check"></span></td>
-				${Investment.BuildCatCell(contribution['playerId'])}`);
+				${Investment.BuildCatCell(contribution['playerId'])}${NoSnipe.Cell(contribution['playerId'])}`);
 			h.push(`<td class="case-sensitive gbname-cell" data-text="${FH.helper.str.cleanup(contribution['gbname'])}"><span class="gbname-wrap" title="${FH.HTML.escapeHtml(contribution['gbname'])}"><span class="gbname">${contribution['gbname']}</span><span class="gblevel">(${(contribution['level']||0)})</span></span></td>`);
 			h.push(`<td class="is-number text-center gbrank" data-number="${contribution['rank']}"><img class="rank invest-tooltip" data-placement="left" src="${FH.extUrl}js/web/x_img/gb_p${rankImageValue}.png" title="${FH.HTML.Tooltip(Investment.BuildRewardTip(contribution, !!isGold))}" /></td>`);
 			h.push(`<td class="is-number text-center gbinvestment" data-number="${contribution['currentFp']}">${contribution['currentFp']}</td>`);

@@ -169,7 +169,9 @@ let OpenGBs = {
 				+ (!set.off.includes(cat) && !onlyBlue && normal.length ? `<b class="sign-normal" title="${esc(t('SignNormal', { n: normal.length }) + '\n' + list(normal))}">${normal.length}</b>` : ''),
 			chips = OpenGBs.SignCats.map(c => `<span class="inv-cat inv-cat-${c}${set.off.includes(c) ? ' off' : ''}${set.blue.includes(c) && !set.plain.includes(c) && !set.off.includes(c) ? ' only-special' : ''}${c === cat ? ' current' : ''}" data-cat="${c}" title="${esc(t('SignCat'))}">${OpenGBs.SignLetters[c]}${set.off.includes(c) || set.plain.includes(c) ? '' : '<i class="gb-sign-special">◆</i>'}</span>`).join(''),
 			// no "open at <name>" any more (wish of the user, 21.12.2026): numbers left, chips right
-			html = `<div class="gb-sign-nums">${nums}</div><span class="gb-sign-cats">${chips}</span>`;
+			// does not want to be sniped (wish of the user, 31.12.2026): sign first, the numbers struck through
+			stop = NoSnipe.Has(pid),
+			html = (stop ? `<span class="nosnipe-sign" title="${esc(FH.t('Boxes.NoSnipe.Sign'))}"></span>` : '') + `<div class="gb-sign-nums${stop ? ' no-snipe' : ''}">${nums}</div><span class="gb-sign-cats">${chips}</span>`;
 		let $sign = $box.children('.gb-sign');
 		if (!$sign.length) $sign = $('<div class="gb-sign"></div>').appendTo($box);
 		$sign.html(html);

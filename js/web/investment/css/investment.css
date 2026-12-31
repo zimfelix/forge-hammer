@@ -130,7 +130,7 @@
 #invest-news .invest-news-head,
 #invest-news .invest-news-row {
 	display: grid;
-	grid-template-columns: var(--news-cols, 25% 20px 20px 17% 30px 8% 15% 6% 8% 8% 6%);
+	grid-template-columns: var(--news-cols, 21% 20px 38px 17% 30px 8% 15% 6% 8% 8% 6%);
 	align-items: center;
 	white-space: nowrap;
 }
@@ -877,7 +877,8 @@
 /* Progress bar: smaller numbers, room for the "+x" diff */
 #InvestmentBody table tbody td.progress {
 	font-size: 0.85em;
-	padding-right: 14px;
+	/* 14px until 31.12.2026: the room went to the column "no sniping" */
+	padding-right: 3px;
 	padding-left: 3px;
 }
 

@@ -605,7 +605,7 @@
 /* the box is usually about 630px wide: short guild and player name, the room goes to the numbers (30.12.2026, wish of the user) */
 @container (max-width: 800px) {
 	#FriendsCompassBody .fc-table td.fc-guild {
-		max-width: 46px;
+		max-width: 36px;
 	}
 
 	#FriendsCompassBody .fc-table .fc-name {
