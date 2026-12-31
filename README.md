@@ -8,19 +8,11 @@ Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineeri
 
 ![A road in four phases, each a cycle of three steps. Snipe, bottleneck: FP. Arc, bottleneck: Arc blueprints. Gold, bottleneck: gold blueprints. City, bottleneck: a reason to go on. The loops grow until Arc 100 after about two weeks and shrink afterwards, while the city grows. Below: the extension reads what the game gets anyway, stores it, analyses it and shows which friends are worth their place](dev/docs/img/phases.svg)
 
-## POC: the power start
+## Power Start
 
 **The result: Arc 100 after about two weeks, one of them inactive, with more than 500,000 FP spent.** Sniping from the very beginning is what paid for it.
 
 ![Stats tab on 31 December: net bank 119.2k, total profit +318.9k, profit of the last 7 days +127%, at least 502,426 FP spent](dev/docs/img/arc-100.png)
-
-| | [Day 13](dev/docs/img/power-start.png) (28 December) | Result (31 December) |
-|---|---|---|
-| **Arc** | level 83 | **level 100** |
-| **FP spent** | ≥ 253,500 | **≥ 502,426** |
-| **Total profit** | +164,800 FP | **+318,900 FP** |
-| **Profit, last 7 days** | +121% of the stake | **+127% of the stake** |
-| **Net** | 68,889 FP | **119,187 FP** |
 
 ## Key learnings: from chasing places to choosing friends
 
@@ -29,10 +21,20 @@ Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineeri
 | **What counts** | a lead in FP, worth almost everything early on | blueprints. FP are the means to get them |
 | **After paying in** | watch, follow up, secure the place | pay the right amount once, then leave it alone |
 | **Where the profit comes from** | defending places | a strictly managed friends list |
+| **Stakes** | large and safe | small and risky, spread over many friends |
+| **Friends list** | as many snipes as possible | first snipes, later boosters and gold groups |
 
 **Following up often made it worse.** In 130 cases on place 1 or 2 of a GB more than half full, waiting brought +201 FP on average, securing the place would have cost 1,936 FP. Paying more to climb to a better place lost 102 FP on average (35 cases). Meanwhile, five friends brought in 44% of the sniping profit.
 
-*One player, 11 days of data. More in [Data science](DATA-SCIENCE.md).*
+**Small and risky beat large and safe.** 6,467 FP on risky places brought +69,905 FP profit, 57,972 FP on safe ones only +39,204 FP. Stakes of 1 to 10 FP were 2% of the money and 57% of the profit (finished investments only, 739 small stakes were still running).
+
+**A few hits carry everything.** The top 10% of the investments brought 58% of the profit. Nobody knows in advance which ones, so many small stakes beat a few big ones.
+
+**The bottleneck moves.** First FP are missing, then Arc blueprints, then gold blueprints. Whoever keeps collecting FP after that is solving yesterday's problem.
+
+**There is a ceiling.** The friends list ends at 140 places, the production of a city does not. Sniping pays off most early on, later the city wins.
+
+*One player, one world, 7 to 11 days of data. The last two points are partly my own estimate. More in [Data science](DATA-SCIENCE.md).*
 
 ## Friends compass: the heart of it all
 
