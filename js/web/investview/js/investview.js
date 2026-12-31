@@ -160,9 +160,10 @@ Object.assign(Investment, {
 	/**
 	 * The only case that is ticked off by itself (wish of the user, 21.12.2026): neither a friend (any more) nor in the own
 	 * guild, and the place is safe. Everything else stays until it is ticked off or opened: safe at a friend or in the guild,
-	 * out, unsafe at a stranger.
+	 * out, unsafe at a stranger. Since 31.12.2026 also everything of players who do not want to be sniped (NoSnipe): there is
+	 * usually nothing to do.
 	 */
-	AutoSeen: (playerId, safe) => !!safe && !Investment.IsFriend(playerId) && !Investment.IsGuildmate(playerId),
+	AutoSeen: (playerId, safe) => NoSnipe.Has(playerId) || !!safe && !Investment.IsFriend(playerId) && !Investment.IsGuildmate(playerId),
 
 
 	/**

@@ -1086,7 +1086,7 @@
   "Boxes.PlayerTrace.ByScore": "Punkte haben sich geändert",
   "Boxes.PlayerTrace.Unchanged": "Punkte unverändert seit __since__ (zuletzt gesehen __seen__, __days__ Tage)",
   "Boxes.PlayerTrace.Legend": "<span style=\"color:rgb(90,180,90)\">○</span> <span style=\"color:rgb(230,190,50)\">○</span> <span style=\"color:rgb(220,70,70)\">○</span> Ring = <strong>Schätzung</strong> für alle anderen Spieler aus eigener Beobachtung: wann sich ihre Punkte zuletzt geändert haben bzw. wann sie zuletzt etwas in deiner Stadt gemacht haben (Ereignisse). Gleiche Farbgrenzen (unter 2 / 2–6 / 7+ Tage). Wird genauer, je öfter du den Spieler siehst; Details im Tooltip.",
-  "Boxes.NoSnipe.Desc": "Will nicht gesnipt werden<br>Klick in die leere Spalte setzt oder löscht das Zeichen, es gilt für den Spieler",
+  "Boxes.NoSnipe.Desc": "Will nicht gesnipt werden<br>Klick in die leere Spalte setzt oder löscht das Zeichen, es gilt für den Spieler. Änderungen dort werden automatisch abgehakt",
   "Boxes.NoSnipe.On": "Will nicht gesnipt werden. Klick löscht das Zeichen",
   "Boxes.NoSnipe.Off": "Klick: Dieser Spieler will nicht gesnipt werden",
   "Boxes.NoSnipe.Sign": "Dieser Spieler will nicht gesnipt werden",

@@ -1088,7 +1088,7 @@
   "Boxes.PlayerTrace.ByScore": "points changed",
   "Boxes.PlayerTrace.Unchanged": "points unchanged since __since__ (last seen __seen__, __days__ days)",
   "Boxes.PlayerTrace.Legend": "<span style=\"color:rgb(90,180,90)\">○</span> <span style=\"color:rgb(230,190,50)\">○</span> <span style=\"color:rgb(220,70,70)\">○</span> Ring = <strong>estimate</strong> for all other players from own observation: when their points last changed or when they last did something in your city (events). Same colour limits (under 2 / 2–6 / 7+ days). Gets better the more often you see the player; details in the tooltip.",
-  "Boxes.NoSnipe.Desc": "Does not want to be sniped<br>A click into the empty column sets or clears the sign, it belongs to the player",
+  "Boxes.NoSnipe.Desc": "Does not want to be sniped<br>A click into the empty column sets or clears the sign, it belongs to the player. Changes there are ticked off automatically",
   "Boxes.NoSnipe.On": "Does not want to be sniped. Click clears the sign",
   "Boxes.NoSnipe.Off": "Click: this player does not want to be sniped",
   "Boxes.NoSnipe.Sign": "This player does not want to be sniped",

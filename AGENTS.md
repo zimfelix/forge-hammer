@@ -60,7 +60,7 @@ Fachliche Prüfung im Spiel macht der Nutzer (Rathaus → Legendäre Bauwerke ö
 | `js/web/investment/js/investment.js` | Investitionen-Box: Daten aus `GreatBuildingsService.getContributions`, Speicherung in IndexedDB (`investhistory`), Tabelle mit `tableSorter()` |
 | `js/web/investment/` (Contributions, „Neu“) | Fork: Orange = noch nicht angeschaute FP je LG (**nie nach Zeit** zurücksetzen), Haken ✓, abgeschlossene LGs als Zeilen über der Tabelle → `dev/docs/investment.md` |
 | `js/web/opengbs/` | Fork: speichert fremde LG-Listen, Leiste offener LGs im GB-Rechner (gelb normal, blau Spezial). Nie Upstream → `dev/docs/investment.md` |
-| `js/web/nosnipe/` | Fork: ⛔ „will nicht gesnipt werden“ je Spieler (Investitionen, Kompass, Leiste im GB-Rechner), von Hand gesetzt, nur Anzeige. Nie Upstream → `dev/docs/investment.md` |
+| `js/web/nosnipe/` | Fork: ⛔ „will nicht gesnipt werden“ je Spieler (Investitionen, Kompass, Leiste im GB-Rechner), von Hand gesetzt; Änderungen dort haken sich in den Investitionen selbst ab. Nie Upstream → `dev/docs/investment.md` |
 | `js/web/investnews/`, `js/web/investview/` | Fork: eigene Funktionen des Objekts `Investment` (`investnews` = „Neu“, `investview` = Filter, Kompass, Sortierung, Markierung). Neue Funktionen hier ergänzen, nicht in `investment.js` → `dev/docs/architecture.md` |
 | `js/web/indexdb/` | IndexedDB-Schema (Dexie) |
 | `js/web/_languages/` | Übersetzungen |

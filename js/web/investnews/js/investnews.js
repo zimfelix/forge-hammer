@@ -160,6 +160,24 @@ Object.assign(Investment, {
 	},
 
 
+	/**
+	 * Changes at players who do not want to be sniped are ticked off by themselves (wish of the user, 31.12.2026), pale until
+	 * the town hall is closed. states = { key: { level, p, own } } as in ShownStates: the table can be ahead of the list
+	 * (GB list of a player opened), so it is done before every drawing and as soon as the sign is set.
+	 */
+	TickNoSnipe: (states) => {
+		let look = null, peek = Investment.PeekLook();
+		for (let key in states) {
+			let s = states[key];
+			if (!peek?.cur?.[key] || !NoSnipe.Has(key.split('_')[0]) || !Investment.GetGrowth(peek, key, s.level, s.p, s.own).all) continue;
+			look ||= Investment.GetLook();
+			Investment.SetSeen(look, key, 0, 0, states);
+		}
+		if (look) Investment.SaveLook(look);
+		return !!look;
+	},
+
+
 	SeeAll: () => {
 		let look = Investment.GetLook();
 		if (!look?.cur) return;
@@ -476,7 +494,7 @@ Object.assign(Investment, {
 
 	/**
 	 * Finished GB counts as ticked off: by hand, by opening the player, or safe at the last look and the player is
-	 * neither a friend nor in the guild (AutoSeen; read anew each time, wish of the user, 21.12.2026).
+	 * neither a friend nor in the guild, or does not want to be sniped (AutoSeen; read anew each time, wish of the user, 21.12.2026).
 	 */
 	NewsSeen: (news, k) => !!news[k]?.seen || Investment.AutoSeen(k.split('_')[0], news[k]?.safe),
 

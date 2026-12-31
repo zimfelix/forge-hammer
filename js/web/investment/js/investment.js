@@ -333,6 +333,8 @@ let Investment = {
 		let data = CurrentGB;
 		let positions = JSON.parse(FH.Storage.getItem('InvestmentPositions') || '{}');
 		let marks = Investment.GetMarks();
+		// fork: players who do not want to be sniped: ticked off before the rows are built
+		Investment.TickNoSnipe(Object.fromEntries(data.map(c => [c.playerId + '_' + c.entity_id, { level: Number(c.level) || 0, p: c.current_progress || 0, own: c.currentFp || 0 }])));
 		let look = Investment.PeekLook ? Investment.PeekLook() : Investment.GetLook();
 		let out = Investment.GetOut();
 		Investment.CompassPlayers = null;

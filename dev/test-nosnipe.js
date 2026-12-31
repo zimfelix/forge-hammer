@@ -39,9 +39,50 @@ const tests = {
 	'loaded before the modules that use it on opening': () => { let list = JSON.parse(read('js/internal.json')); assert.ok(JSON.stringify(list).includes('"nosnipe"')); }
 };
 
+// real investment functions on top: ticking off by itself
+const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === 'then' ? undefined : any(), apply: () => any() }),
+	inv = Object.assign({}, ctx, { document: { addEventListener() {}, querySelectorAll: () => [] }, $: any(), Investment: {}, MutationObserver: class { observe() {} }, moment: any(), IndexDB: any(), FriendsCompass: { PeekPlayers: () => ({ 7: { cat: 'snipe' }, 8: { cat: 'snipe' } }) },
+		FH: Object.assign({}, ctx.FH, { proxy: any(), Player: { ID: 1 }, Guild: { ID: 0 }, Players: { Dict: {} } }) });
+delete inv.OpenGBs;
+vm.createContext(inv);
+for (let m of ['investnews', 'investview', 'nosnipe']) vm.runInContext(read(`js/web/${m}/js/${m}.js`) + (m === 'nosnipe' ? ';globalThis.NoSnipe = NoSnipe;' : ''), inv);
+const I = inv.Investment, look = () => JSON.parse(store.InvestmentLook),
+	gb = (id, p) => ({ player: { player_id: id, name: 'P' + id }, entity_id: 5, level: 10, name: 'GB', current_progress: p, max_progress: 1000, forge_points: 10, rank: 1 }),
+	grown = (key, p) => I.GetGrowth(look(), key, 10, p, 10).all;
+Object.assign(tests, {
+	'list: unsafe changes of a marked friend are ticked off, those of others stay new': async () => {
+		store.NoSnipe = '{"7":1}';
+		await I.SeeList([gb(7, 100), gb(8, 100)].map(g => (store.InvestmentLook ??= JSON.stringify({ base: { '7_5': { level: 10, p: 100, own: 10 }, '8_5': { level: 10, p: 100, own: 10 } }, cur: {}, seen: {} }), g)));
+		await I.SeeList([gb(7, 150), gb(8, 150)]);
+		assert.deepStrictEqual([grown('7_5', 150), grown('8_5', 150)], [0, 50]);
+		assert.strictEqual(look().seen['7_5'].all, 50);
+	},
+	'table ahead of the list: ticked off too': () => {
+		let states = { '7_5': { level: 10, p: 180, own: 10 }, '8_5': { level: 10, p: 180, own: 10 } };
+		assert.strictEqual(I.TickNoSnipe(states), true);
+		assert.deepStrictEqual([grown('7_5', 180), grown('8_5', 180)], [0, 80]);
+		assert.strictEqual(I.TickNoSnipe(states), false);
+	},
+	'setting the sign ticks off what is new there now, clearing it makes the next change new': async () => {
+		I.ShownStates = () => ({ '8_5': { level: 10, p: 180, own: 10 } });
+		I.RefreshLook = () => {};
+		inv.NoSnipe.Toggle(8);
+		assert.strictEqual(grown('8_5', 180), 0);
+		inv.NoSnipe.Toggle(8);
+		await I.SeeList([gb(7, 200), gb(8, 200)]);
+		assert.deepStrictEqual([grown('7_5', 200), grown('8_5', 200)], [0, 20]);
+	},
+	'finished GBs: ticked off for marked players only': () => {
+		let news = { '7_5_10': { safe: false }, '8_5_10': { safe: true } };
+		assert.deepStrictEqual([I.NewsSeen(news, '7_5_10'), I.NewsSeen(news, '8_5_10')], [true, false]);
+	}
+});
+
+(async () => {
 let failed = 0;
 for (let [name, run] of Object.entries(tests)) {
-	try { run(); console.log('ok    ' + name); }
+	try { await run(); console.log('ok    ' + name); }
 	catch (e) { failed++; console.log('FAIL  ' + name + '\n      ' + e.message); }
 }
 process.exit(failed ? 1 : 0);
+})();
