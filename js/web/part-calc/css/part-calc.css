@@ -544,7 +544,12 @@
 }
 
 #calcReminder .gbEntry:hover {
-    text-decoration: line-through;
+	background-color: var(--table-bg-hover);
+}
+
+#calcReminder .gbEntry.done {
+	text-decoration: line-through;
+	opacity: .5;
 }
 
 #calcReminderSettingsBox {

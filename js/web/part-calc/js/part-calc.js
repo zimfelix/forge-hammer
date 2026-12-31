@@ -241,7 +241,7 @@ let Parts = {
 				Parts.CalcBody(Parts.Level);
 			});
 
-			$(`<span class="window-showToPay${Calculator.ReadyToOpen ? '' : ' inactive'}"></span>`).
+			$(`<span class="window-showToPay${Calculator.ToPay.some(x => !x.done) ? '' : ' inactive'}"></span>`).
 				on('click', ()=>{Calculator.showToPay(true, true)}).
 				prependTo("#OwnPartBoxButtons");
 

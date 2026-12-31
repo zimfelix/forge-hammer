@@ -4,6 +4,12 @@
  * Licensed under AGPL - see LICENSE.md for details.
  */
 
+// GB List: FP paid into the GB of another player
+FH.proxy.addHandler('GreatBuildingsService', 'contributeForgePoints', (data, postData) => {
+	let request = (Array.isArray(postData) ? postData : []).find(p => p?.requestClass === 'GreatBuildingsService' && p.requestMethod === 'contributeForgePoints')?.requestData;
+	if (Array.isArray(data.responseData) && Array.isArray(request)) Calculator.PaidToPay(request[1], request[0]);
+});
+
 let Calculator = {
 	ForderBonus: 90,
     PlayerName: undefined,
@@ -30,6 +36,7 @@ let Calculator = {
 	ConversationContentNew: null,
 	ConversationContentBeforeSend: null,
 	ReadyToOpen: false,
+	ToPay: [], // GB List: { line, cut: length of the part still in the message, done }
 
 	Show: (action = "") => {
 		$('.tooltip').remove();
@@ -793,59 +800,31 @@ let Calculator = {
 
 	/** GB List */
 
-	// manual ignores the message threshold and the auto open setting
+	// ReadyToOpen: a message was just sent, take over its changed lines and open the list (once per message)
+	// manual: the icon, ignores the message threshold and the auto open setting
+	// otherwise (a GB was opened) an open list is only drawn again
 	showToPay: (ReadyToOpen = Calculator.ReadyToOpen, manual = false) => {
 
-		let isOpen = $('#calcReminder').length > 0;
+		let isOpen = $('#calcReminder').length > 0,
+			isNew = false;
 
-		if (!manual && !isOpen && !Settings.GetSetting('CalcGBReminder')) return;
-		if (!Calculator.ConversationContentBeforeSend || !Calculator.ConversationContentNew) return;
-		if (!ReadyToOpen) return;
-		
-		let entriesBefore = Calculator.ConversationContentBeforeSend.split(/\r\n|\r|\n/).map(l => l.trim()).filter(l => l);
-		let entriesAfter  = Calculator.ConversationContentNew.split(/\r\n|\r|\n/).map(l => l.trim()).filter(l => l);
-
-		let output = [];
-
-		function removeFromList(el) {
-			let line = $(el).data('line');
-			if (Calculator.ConversationContentBeforeSend)
-				Calculator.ConversationContentBeforeSend = Calculator.ConversationContentBeforeSend.split(/\r\n|\r|\n/).filter(x => x.trim() !== line).join('\n');
-			else {
-				$('#calcReminder').remove();
-				return;
-			}
-			$(el).remove();
-			if ($('#calcReminder .gbEntry').length === 0) {
-				$('#calcReminder').remove(); 
-				return;
-			}
+		if (ReadyToOpen && !manual) {
+			Calculator.ReadyToOpen = false;
+			isNew = Calculator.CollectToPay();
 		}
 
-		for (let before of entriesBefore) {
-			if (entriesAfter.includes(before)) continue;
+		let open = Calculator.ToPay.filter(x => !x.done).length;
+		$('#OwnPartBox .window-showToPay').toggleClass('inactive', open === 0);
 
-			let match = entriesAfter.find(after => before.includes(after) && before !== after);
-			let escapedLine = before.replace(/"/g, '&quot;');
-
-			if (!match) {
-				output.push(`<div class="gbEntry clickable" data-line="${escapedLine}">${before}</div>`);
-			} 
-			else {
-				let info = before.slice(0, match.length).trimEnd();
-				let highlight = before.slice(match.length).trimStart();
-				output.push(`<div class="gbEntry clickable" data-line="${escapedLine}">${highlight ? `${info} <b>${highlight}</b>` : info}</div>`);
-			}
-		}
-		if (output.length === 0) {
+		if (open === 0) {
+			Calculator.ToPay = [];
 			if (isOpen) $('#calcReminder').remove();
 			return;
 		}
-		if (!isOpen && !manual && output.length < Calculator.GetToPayThreshold()) return;
 
-		if (isOpen)
-			$('#calcReminder .content').html(output.join('\n'));
-		else {
+		if (!isOpen) {
+			if (!manual && (!isNew || !Settings.GetSetting('CalcGBReminder') || open < Calculator.GetToPayThreshold())) return;
+
 			FH.HTML.Box({
 				id: 'calcReminder',
 				title: FH.t('Boxes.Calculator.GBList'),
@@ -853,13 +832,66 @@ let Calculator = {
 				dragdrop: true,
 				settings: Calculator.showToPaySettings,
 			});
-			$('#calcReminder').append('<div class="content" />')
-			$(`#calcReminder .content`).append(output.join('\n'));
+			$('#calcReminder').append('<div class="content" />');
+			$('#calcReminder').on('click', '.gbEntry', function() {
+				Calculator.TickToPay(Number($(this).attr('data-index')));
+			});
 		}
 
-		$('#calcReminder').off('click', '.gbEntry').on('click', '.gbEntry', function() {
-			removeFromList(this);
-		});
+		$('#calcReminder .content').html(Calculator.ToPay.map((x, i) => {
+			let info = FH.HTML.escapeHtml(x.line.slice(0, x.cut).trimEnd()),
+				highlight = FH.HTML.escapeHtml(x.line.slice(x.cut).trimStart());
+			return `<div class="gbEntry clickable${x.done ? ' done' : ''}" data-index="${i}">${highlight ? `${info} <b>${highlight}</b>` : info}</div>`;
+		}).join('\n'));
+	},
+
+	// lines removed or changed by the sent message; lines still open from earlier messages stay on top, ticked ones go
+	CollectToPay: () => {
+		if (!Calculator.ConversationContentBeforeSend || !Calculator.ConversationContentNew) return false;
+
+		let entriesBefore = Calculator.ConversationContentBeforeSend.split(/\r\n|\r|\n/).map(l => l.trim()).filter(l => l),
+			entriesAfter  = Calculator.ConversationContentNew.split(/\r\n|\r|\n/).map(l => l.trim()).filter(l => l),
+			changed = [...new Set(entriesBefore)].filter(before => !entriesAfter.includes(before));
+
+		if (changed.length === 0) return false;
+
+		let list = Calculator.ToPay.filter(x => !x.done);
+		for (let line of changed) {
+			if (list.some(x => x.line === line)) continue;
+			let match = entriesAfter.find(after => line.includes(after));
+			list.push({ line: line, cut: match ? match.length : line.length, done: false });
+		}
+		Calculator.ToPay = list;
+		return true;
+	},
+
+	// tick a line off or take it back, the list closes with the last one
+	TickToPay: (index, done = !Calculator.ToPay[index]?.done) => {
+		if (!Calculator.ToPay[index]) return;
+		Calculator.ToPay[index].done = done;
+		Calculator.showToPay(false);
+	},
+
+	// the player paid into a GB: tick its line off, but only if exactly one line starts with this player and this GB
+	PaidToPay: (playerId, entityId) => {
+		let gb = FH.Main.CurrentGB?.Entity;
+		if (!Calculator.ToPay.length || playerId == FH.Player.ID || gb?.player_id != playerId || gb?.id != entityId) return;
+
+		let player = FH.Players.Dict[playerId]?.PlayerName,
+			building = FH.Main.CityEntities[gb.cityentity_id]?.name;
+		if (!player || !building) return;
+
+		let escape = s => s.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+			fits = (line, name) => new RegExp(`^[^\\p{L}\\p{N}]*${escape(name)}[^\\p{L}\\p{N}]+${escape(building)}(?![\\p{L}\\p{N}])`, 'iu').test(line),
+			hits = Calculator.ToPay.filter(x => fits(x.line, player));
+		if (hits.length !== 1) return;
+
+		// names that differ only in special characters
+		for (let id in FH.Players.Dict) {
+			let name = FH.Players.Dict[id]?.PlayerName;
+			if (id != playerId && name && fits(hits[0].line, name)) return;
+		}
+		Calculator.TickToPay(Calculator.ToPay.indexOf(hits[0]), true);
 	},
 
 	// minimum number of entries to open the list automatically (default 1)
@@ -873,7 +905,7 @@ let Calculator = {
 	},
 
 	CloseToPayWithCalculator: () => {
-		if (!Calculator.GetToPayAutoClose()) return;
+		if (!Calculator.GetToPayAutoClose() || Calculator.ToPay.some(x => !x.done)) return; // not before all lines are ticked off
 		FH.HTML.CloseOpenBox('calcReminder');
 	},
 

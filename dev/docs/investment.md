@@ -71,3 +71,12 @@ Nie Upstream (hilft beim Snipen). Jede LG-Liste eines Spielers, die der Nutzer �
 - **Chips** F · B · S · ? · – (? = im Kompass ohne Kategorie, – = nicht im Kompass), Chip des offenen Spielers weiß umrandet. Klick schaltet zyklisch (`SignCycle`): hell + ◆ (Spezial getrennt, Standard) → nur ◆ (nur blaue Zahl, `.only-special`, `blue`) → hell (alles bronze, `plain`) → dunkel (keine Zahlen, `off`). Speicher `OpenGBsSign`.
 - **Rechner öffnet sich mit der Liste** (N, 21.12.): kommt eine fremde LG-Liste, öffnet `OpenGBs.Save` den Rechner über `AutoFold.Enter('OwnPartBox')` (klappt mit der Liste wieder zu), die Leiste wird nach 400 ms noch einmal gezeichnet. `Parts.Show` zeigte keine Leiste.
 - Die ◆-Auswahl (`InvestmentSpecial`) gilt auch hier; jede Änderung zeichnet die Leiste neu.
+
+## GB List (`#calcReminder`, in `calculator.js`)
+
+Zeilen, die der Nutzer mit seiner Nachricht im Fördergruppen-Chat entfernt oder geändert hat = LGs, in die er noch einzahlt. Speicher nur `Calculator.ToPay` (weg nach dem Neuladen des Spiels), Test `dev/test-gblist.js`.
+
+- **Abhaken** (N, 31.12.): Klick streicht die Zeile durch und macht sie blasser, zweiter Klick nimmt es zurück. Mit der letzten Zeile schließt das Fenster, vorher nie von selbst; auch „Close together with the GB Calculator“ wartet darauf.
+- **Öffnet nur durch eine eigene Nachricht mit geänderten Zeilen** oder von Hand über das Symbol im GB-Rechner (blass = nichts offen), nie durch Öffnen eines LGs.
+- **Neue Nachricht:** offene Zeilen bleiben oben stehen, auch nach ✕ von Hand; abgehakte fallen weg.
+- **Von selbst abgehakt** (`PaidToPay`) beim **Einzahlen**, nicht beim Öffnen (sonst ginge die Liste vor dem Einzahlen zu): nur wenn genau eine Zeile mit Spielername und vollem LG-Namen des Spiels beginnt. Abkürzungen, zwei passende Zeilen oder verwechselbare Namen: nichts, dann per Klick.
