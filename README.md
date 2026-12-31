@@ -4,6 +4,8 @@ v2 · 31 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-pe
 
 Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineering](ENGINEERING.md)
 
+![A road in four phases. Snipe, missing: FP. Arc, missing: Arc blueprints. Gold, missing: gold blueprints. City, missing: a goal. The loops grow until Arc 100 after about two weeks and shrink afterwards, while the city grows. Below: the extension reads along, stores, analyses and shows](dev/docs/img/phases.svg)
+
 ## POC: the power start
 
 **The result: Arc 100 after about two weeks, one of them inactive, with more than 500,000 FP spent.** Sniping from the very beginning is what paid for it.
