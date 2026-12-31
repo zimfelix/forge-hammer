@@ -6,7 +6,7 @@ v2 · 31 December 2026 · [Download](https://github.com/zimfelix/forge-hammer-pe
 
 Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineering](ENGINEERING.md)
 
-![A road in four phases, each a cycle of three steps. Snipe, bottleneck: FP. Arc, bottleneck: Arc blueprints. Gold, bottleneck: gold blueprints. City, bottleneck: a reason to go on. The loops grow until Arc 100 after about two weeks and shrink afterwards, while the city grows. Below: the extension reads along, stores, analyses and shows](dev/docs/img/phases.svg)
+![A road in four phases, each a cycle of three steps. Snipe, bottleneck: FP. Arc, bottleneck: Arc blueprints. Gold, bottleneck: gold blueprints. City, bottleneck: a reason to go on. The loops grow until Arc 100 after about two weeks and shrink afterwards, while the city grows. Below: the extension reads what the game gets anyway, stores it, analyses it and shows which friends are worth their place](dev/docs/img/phases.svg)
 
 ## POC: the power start
 

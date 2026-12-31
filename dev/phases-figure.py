@@ -2,20 +2,20 @@
 """Draws the teaser of the README: python3 dev/phases-figure.py
 
 A panorama: a 2.5D road swings in waves, every phase lies free in one of its bends as a cycle of three steps, in line
-with the four boxes below. A coin runs through every cycle, as on the road. The size of a loop on the road stands for what the tricks bring: an estimate, not a measurement. Result: Stats tab of 31 December 2026.
+with the four boxes below. A coin runs through every cycle, as on the road. The size of a loop on the road stands for what the tricks bring: an estimate, not a measurement. Result: Stats tab of 31 December 2026. Numbers in the boxes: DATA-SCIENCE.md.
 """
 import math
 from pathlib import Path
 
 OUT = Path(__file__).parent / 'docs' / 'img' / 'phases.svg'
-W, H = 1000, 588
-UP, LOW, TILT, RW = 170, 425, .56, 15  # the two heights of the road, how flat a loop lies, width of the road
+W, H = 1000, 554
+UP, LOW, TILT, RW = 170, 412, .56, 15  # the two heights of the road, how flat a loop lies, width of the road
 LIGHT, GOLD, CYAN, INK, EDGE = '#fff4dc', '#ffd66b', '#8fe3f2', '#2a1a12', '#1c0f0a'
 LOOPS = [(48, UP, 17), (106, UP, 26), (176, UP, 38), (312, LOW, 22), (392, LOW, 58),
          (590, UP, 44), (668, UP, 24), (812, LOW, 17), (852, LOW, 10)]
 BENDS = {2: (216, 300), 4: (458, 542), 6: (700, 784)}  # after loop n the road changes its height
 TITLE = ('A road in four phases: Snipe, Arc, Gold, City. The loops grow until Arc 100 after about two weeks and shrink '
-         'afterwards, while the city grows. Below: the extension reads along, stores, analyses and shows.')
+         'afterwards, while the city grows. Below: the extension reads what the game gets anyway, stores it, analyses it and shows which friends are worth their place.')
 
 
 def text(x, y, s, size=15, fill=LIGHT, weight=400, serif=False, anchor='start'):
@@ -72,13 +72,13 @@ PARTNERS = (PERSON.format(-25, '#3f7f8c') + PERSON.format(25, '#c8643f')
             + '<path d="M-13 -30H13V-8H-13Z" fill="#ffd25e"/><path d="M-7 -13V-25H2V-19H7V-13ZM-7 -19H2V-13" fill="none" stroke-width="1.6"/>')
 
 BOXES = [
-    ('<path d="M13 4Q6 4 6 11T1 20Q6 21 6 29T13 36M29 4Q36 4 36 11T41 20Q36 21 36 29T29 36"/><path d="M15 20h.1M21 20h.1M27 20h.1" stroke-width="4.5"/>', 'Read', 'server answers'),
-    ('<ellipse cx="21" cy="8" rx="16" ry="5.5"/><path d="M5 8V32C5 40 37 40 37 32V8M5 20C5 28 37 28 37 20"/>', 'Store', 'in your browser'),
-    ('<circle cx="17" cy="17" r="13"/><path d="M27 27L38 38M11 22V17M17 22V11M23 22V14"/>', 'Analyse', 'what really pays'),
-    ('<path d="M3 3V37H40"/><path d="M9 30L18 21L25 25L38 8M30 8H38V16" stroke="#ffd75e"/>', 'Show', 'live in the game')]
+    ('<path d="M13 4Q6 4 6 11T1 20Q6 21 6 29T13 36M29 4Q36 4 36 11T41 20Q36 21 36 29T29 36"/><path d="M15 20h.1M21 20h.1M27 20h.1" stroke-width="4.5"/>', 'Read', ('along while you play,', 'no automation')),
+    ('<ellipse cx="21" cy="8" rx="16" ry="5.5"/><path d="M5 8V32C5 40 37 40 37 32V8M5 20C5 28 37 28 37 20"/>', 'Store', ('all your investments', 'and their profit')),
+    ('<circle cx="17" cy="17" r="13"/><path d="M27 27L38 38M11 22V17M17 22V11M23 22V14"/>', 'Analyze', ('1–10 FP stakes made', '57% of the profit')),
+    ('<path d="M3 3V37H40"/><path d="M9 30L18 21L25 25L38 8M30 8H38V16" stroke="#ffd75e"/>', 'Show', ('which friends are', 'worth their place'))]
 
 
-def phase(x, y, number, name, sub, steps, bottleneck, color):
+def phase(x, y, number, name, steps, bottleneck, color):
     """One phase around the middle of its ring: cycle 1-2-3 with a running coin, name, steps, bottleneck."""
     r = 42
 
@@ -96,21 +96,20 @@ def phase(x, y, number, name, sub, steps, bottleneck, color):
     for k in range(3):
         nx, ny = at(k * 120)
         out += [f'<circle cx="{nx:.1f}" cy="{ny:.1f}" r="11.5" fill="{EDGE}" stroke="{color}" stroke-width="2.2"/>', text(f'{nx:.1f}', f'{ny + 4.8:.1f}', k + 1, 13.5, LIGHT, 700, anchor='middle')]
-    out += [text(x, y + 8, number, 23, '#ffe6ad', 700, True, 'middle'), text(x, y + 71, name, 21, '#ffe6ad', 700, True, 'middle'),
-            text(x, y + 88, sub, 14, '#f0dcbc', anchor='middle')]
+    out += [text(x, y + 8, number, 23, '#ffe6ad', 700, True, 'middle'), text(x, y + 71, name, 21, '#ffe6ad', 700, True, 'middle')]
     for k, s in enumerate(steps):
-        out += [text(x - 90, y + 110 + k * 19, k + 1, 15, color, 700), text(x - 73, y + 110 + k * 19, s)]
-    return out + [text(x, y + 170, 'Bottleneck: ' + bottleneck, 14.5, color, 700, anchor='middle')]
+        out += [text(x - 90, y + 96 + k * 19, k + 1, 15, color, 700), text(x - 73, y + 96 + k * 19, s)]
+    return out + [text(x, y + 156, 'Bottleneck: ' + bottleneck, 14.5, color, 700, anchor='middle')]
 
 
 def draw():
     points, cuts, goal = road()
     o = [f'''<defs><linearGradient id="bg"><stop offset="0" stop-color="#1b4158"/><stop offset=".24" stop-color="#4f4650"/><stop offset=".45" stop-color="#87452f"/><stop offset=".68" stop-color="#63303a"/><stop offset="1" stop-color="#241733"/></linearGradient>
-<radialGradient id="gl" gradientUnits="userSpaceOnUse" cx="392" cy="392" r="300"><stop offset="0" stop-color="#ffc766" stop-opacity=".75"/><stop offset=".3" stop-color="#ef9a45" stop-opacity=".36"/><stop offset="1" stop-color="#d9703a" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl" gradientUnits="userSpaceOnUse" cx="392" cy="379" r="300"><stop offset="0" stop-color="#ffc766" stop-opacity=".75"/><stop offset=".3" stop-color="#ef9a45" stop-opacity=".36"/><stop offset="1" stop-color="#d9703a" stop-opacity="0"/></radialGradient>
 <clipPath id="fr"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>
 <g clip-path="url(#fr)"><rect width="{W}" height="{H}" fill="url(#bg)"/><rect width="{W}" height="{H}" fill="url(#gl)"/>''',
-         text(30, 40, 'Playing a city builder like a hedge fund', 27, '#ffe6ad', 700, True),
-         text(30, 64, 'A browser extension that shows where Forge Points (FP) pay off.'),
+         text(30, 40, 'Turning Forge of Empires into a Hedge Fund Simulator', 27, '#ffe6ad', 700, True),
+         text(30, 66, f'Did it work? <tspan fill="{GOLD}" font-weight="700">500,000 FP &amp; Arc 100 in 14 days</tspan>', 18),
          f'<path d="{line(points)}" transform="translate(4 15)" fill="none" stroke="#140a08" stroke-opacity=".35" stroke-width="{RW + 2}" stroke-linejoin="round"/>']
     # the city stands behind the shrinking loops: the only thing that still grows
     for x, w, h, c in ((902, 22, 50, '#cfc3a8'), (974, 20, 61, '#cfc3a8'), (920, 25, 72, '#fff8e8'), (948, 27, 94, '#e0a63c')):
@@ -125,20 +124,19 @@ def draw():
     for k in range(7):
         o.append(f'<g class="mv"><ellipse cy="2.5" rx="6.8" ry="5" fill="#8c5514"/><ellipse rx="6.8" ry="5" fill="#ffe08a" stroke="#8c5514" stroke-width="1.3"/>'
                  f'<animateMotion dur="42s" begin="-{k * 6 + 2}s" repeatCount="indefinite"><mpath href="#r"/></animateMotion></g>')
-    o += phase(137, 258, 'I', 'Snipe', 'FP, nothing else', ['Snipe the GBs of friends', 'Take the profit in FP', 'Snipe more, repeat'], 'FP', '#8cc4ff')
-    o += phase(379, 140, 'II', 'Arc', 'FP into Arc blueprints', ['Keep sniping for FP', 'Pay into Arcs: blueprints', 'Level up: higher rewards'], 'Arc blueprints', '#ffbe78')
-    o += phase(621, 258, 'III', 'Gold', 'blueprints over FP', ['Swap snipes for boosters', 'Join gold boost groups', 'Collect gold blueprints'], 'gold blueprints', '#ffdf70')
-    o += phase(870, 140, 'IV', 'City', 'it outgrows the tricks', ['City makes more FP', 'Higher attack boosts', 'More battles, more points'], 'a reason to go on', '#b5da7c')
-    o += [text(500, 468, 'Arc 100 after about 2 weeks<tspan dx="16" font-family="system-ui, -apple-system, \'Segoe UI\', sans-serif" font-size="14.5" font-weight="400" fill="' + LIGHT + '">502,426 FP spent, +318,900 FP profit</tspan>', 17, GOLD, 700, True, 'middle')]
+    o += phase(137, 258, 'I', 'Snipe', ['Grow Sniper FL', 'Prioritize FP Profit', 'Snowball into &gt;100K'], 'FP', '#8cc4ff')
+    o += phase(379, 140, 'II', 'Arc', ['Prioritize Arc BP &gt; FP', 'Optimize Friends List', 'Aim for Arc 100'], 'Arc blueprints', '#ffbe78')
+    o += phase(621, 258, 'III', 'Gold', ['Trade Snipes for Boosters', 'Join Private Gold Groups', 'Aim for Arc 180'], 'gold blueprints', '#ffdf70')
+    o += phase(870, 140, 'IV', 'City', ['City Prod &gt; Sniper', 'Event Optimization', 'Grow Points, I Guess'], 'a reason to go on', '#b5da7c')
     # below the ground: what the extension does, data packets run through the four boxes
-    o += [f'<path d="M0 482Q250 474 500 482T{W} 482V{H}H0Z" fill="#0d1720"/><path d="M0 482Q250 474 500 482T{W} 482" fill="none" stroke="#4fc3d9" stroke-width="2" opacity=".7"/>',
-          f'<path d="M0 536H{W}" stroke="#1f3a47" stroke-width="10"/><path class="f" d="M0 536H{W}" stroke="#4fc3d9" stroke-width="2.6" stroke-dasharray="7 11" stroke-linecap="round"/>']
+    o += [f'<path d="M0 448Q250 440 500 448T{W} 448V{H}H0Z" fill="#0d1720"/><path d="M0 448Q250 440 500 448T{W} 448" fill="none" stroke="#4fc3d9" stroke-width="2" opacity=".7"/>',
+          f'<path d="M0 502H{W}" stroke="#1f3a47" stroke-width="10"/><path class="f" d="M0 502H{W}" stroke="#4fc3d9" stroke-width="2.6" stroke-dasharray="7 11" stroke-linecap="round"/>']
     for k in range(6):
-        o.append(f'<g class="mv"><rect x="-6" y="-6" width="12" height="12" rx="3" fill="{CYAN}"/><animateMotion dur="15s" begin="-{k * 2.5 + 1}s" repeatCount="indefinite" path="M-10 536H{W + 10}"/></g>')
+        o.append(f'<g class="mv"><rect x="-6" y="-6" width="12" height="12" rx="3" fill="{CYAN}"/><animateMotion dur="15s" begin="-{k * 2.5 + 1}s" repeatCount="indefinite" path="M-10 502H{W + 10}"/></g>')
     for x, (icon, verb, rest) in zip((30, 272, 514, 756), BOXES):
-        o.append(f'<rect x="{x}" y="502" width="214" height="68" rx="9" fill="#132531" stroke="#4fc3d9" stroke-width="1.8"/>'
-                 f'<g transform="translate({x + 15} 517) scale(.95)" fill="none" stroke="{CYAN}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{icon}</g>'
-                 + text(x + 68, 531, verb, 17, '#e8fbff', 700) + text(x + 68, 552, rest, 14.5, '#bcd8e0'))
+        o.append(f'<rect x="{x}" y="468" width="214" height="68" rx="9" fill="#132531" stroke="#4fc3d9" stroke-width="1.8"/>'
+                 f'<g transform="translate({x + 15} 483) scale(.95)" fill="none" stroke="{CYAN}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{icon}</g>'
+                 + text(x + 68, 489, verb, 17, '#e8fbff', 700) + ''.join(text(x + 68, 507 + k * 17, t, 14, '#bcd8e0') for k, t in enumerate(rest)))
     o.append('</g>')
     OUT.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" font-family="system-ui, -apple-system, \'Segoe UI\', sans-serif"><title>{TITLE}</title>\n'
                    '<style>@media (prefers-reduced-motion: reduce){.mv{display:none}.f{animation:none}}.f{animation:f 1.6s linear infinite}@keyframes f{to{stroke-dashoffset:-18}}</style>\n'
