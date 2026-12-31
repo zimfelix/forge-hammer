@@ -548,6 +548,45 @@
 	opacity: 0.7;
 }
 
+/* unlocking up to the level under the mouse, beside the FP, bright = something is missing (31.12.2026) */
+#invest-mygbs .gbl-tip.gbl-two {
+	display: flex;
+	gap: 10px;
+}
+
+#invest-mygbs .gbl-tip.gbl-two > div + div {
+	padding-left: 10px;
+	border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+#invest-mygbs .gbl-unlock span {
+	display: block;
+}
+
+#invest-mygbs .gbl-unlock span.unlock-icon {
+	display: inline-block;
+}
+
+#invest-mygbs .gbl-unlock span {
+	opacity: 0.75;
+}
+
+#invest-mygbs .gbl-unlock span.less {
+	color: #ffb539;
+	opacity: 1;
+}
+
+#invest-mygbs .gbl-unlock .unlock-icon,
+#invest-mygbs .gbl-unlock .unlock-icon img {
+	width: 13px;
+	height: 13px;
+	opacity: 1;
+}
+
+#invest-mygbs .gbl-unlock .unlock-icon {
+	margin-right: 3px;
+}
+
 /* effects of the next 100 levels (20.12.2026): blue box like the game's info boxes above the curves */
 #invest-mygbs .gbl-fx {
 	margin: 2px 4px 3px;

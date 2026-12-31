@@ -701,7 +701,7 @@ let GBLevels = {
 
 		// what the levels cost, from the running one (marked) to Ahead levels later (wish of the user, 20.12.2026); hover shows
 		// the points in all level charts of the building (sync)
-		let now = g.levels.length, plan = GBLevels.Plan(g.id, now).filter(v => v.level >= now), planMax = Math.max(...plan.map(v => v.cost), 1),
+		let now = g.levels.length, state = GBLevels.State(GBLevels.Entity(g.id)), unlocked = Math.max(state.level, state.max || 0), plan = GBLevels.Plan(g.id, now).filter(v => v.level >= now), planMax = Math.max(...plan.map(v => v.cost), 1),
 			planText = value => v => { let x = plan.find(p => p.level === v); return x ? num(value(x)) + ' FP' : null; };
 		h.push(chart(`${t('Plan')} · <span class="gbl-key" ${GBLevels.Title(t('CostDesc'))}><i style="background: ${GBLevels.PlanColors.cost}"></i>${t('CostAll')}</span> · <span class="gbl-key" ${GBLevels.Title(t('PlanDesc'))}><i style="background: ${GBLevels.PlanColors.own}"></i>${t('PlanOwn')}</span> · <span class="gbl-ahead" data-ahead="${GBLevels.AheadSteps[(GBLevels.AheadSteps.indexOf(GBLevels.AheadNow()) + 1) % GBLevels.AheadSteps.length]}" ${GBLevels.Title(t('PlanNextDesc'))}>${t('PlanNext', { n: GBLevels.AheadNow() })}</span>`, plan.length ? GBLevels.Chart({
 			x: plan.length > 1 ? [now, plan[plan.length - 1].level] : [now - 1, now + 1], title: v => levelTitle(v) + (v === now ? ' · ' + t('State.run') : ''), y: [0, planMax], xTicks: GBLevels.Ticks(now, plan[plan.length - 1].level, 5, true).map(n => ({ v: n, text: n })),
@@ -712,7 +712,7 @@ let GBLevels = {
 				return v < now || !part.length ? null : { title: t('SumFrom', { from: now, to: v }), rows: [
 					[t('CostAll'), GBLevels.PlanColors.cost, part.reduce((n, p) => n + p.cost, 0)],
 					[t('PlanOwn'), GBLevels.PlanColors.own, part.reduce((n, p) => n + p.own, 0)]
-				] };
+				], html: (rows => rows.length ? `<small>${t('UnlockTo', { to: v })}</small>` + GBLevels.UnlockHtml(rows) : '')(GBLevels.Unlock(g.id, unlocked, v)) };
 			},
 			lines: [
 				{ name: t('CostAll'), color: GBLevels.PlanColors.cost, text: planText(v => v.cost), points: plan.map(v => ({ x: v.level, y: v.cost })) },
@@ -752,6 +752,33 @@ let GBLevels = {
 			own: Math.max(cost - GreatBuildings.GetLevelRewards(gb, i).reduce((sum, r) => sum + FH.Main.round(r * GBLevels.SupportOf(gb, i + 1)), 0), 0)
 		}));
 	},
+
+
+	/**
+	 * What it takes to unlock the levels from + 1 to to (wish of the user, 31.12.2026: gold levels need far more than
+	 * blueprints), with the table and goods of the power leveling (Parts): [{ key, name, icon, need, have }], goods = the one
+	 * that is the shortest, list = all of them. have = undefined where the stock is not known (blueprints, goods without an era).
+	 */
+	Unlock: (gb, from, to) => {
+		if (!(to > from)) return [];
+		let sums = Parts.CalcUnlockCosts(from, to, gb).UnlockSums, stock = FH.RessourceStock || {}, out = [],
+			name = key => FH.t('Boxes.PowerLeveling.Unlock.' + key);
+		for (let key of ['Coins', 'Supplies', 'Medals']) if (sums[key]) out.push({ key: key, name: name(key), icon: Parts.GetUnlockCostIcon(key), need: sums[key].Amount, have: stock[Parts.UnlockStockKeys[key]] || 0 });
+		if (sums.Goods) {
+			// every good of the era is needed as often (Base)
+			let list = Parts.GetEraGoods(gb).map(g => ({ name: g.name, need: sums.Goods.Base, have: stock[g.id] || 0 })),
+				least = list.length ? Math.min(...list.map(g => g.have)) : undefined;
+			out.push({ key: 'Goods', name: name('Goods'), icon: Parts.GetUnlockCostIcon('Goods'), need: sums.Goods.Base, have: least, list: list });
+		}
+		for (let key of ['CopperBlueprints', 'GoldBlueprints']) if (sums[key]) out.push({ key: key, name: name(key), icon: Parts.GetUnlockCostIcon(key), need: sums[key].Amount, have: undefined });
+		return out;
+	},
+
+
+	/**
+	 * The same as small table: symbol, stock / need, bright where something is missing. Goods: each of the five.
+	 */
+	UnlockHtml: (rows) => `<div class="gbl-unlock">${rows.map(r => `<span title="${FH.HTML.escapeHtml(r.name)}"${r.have < r.need ? ' class="less"' : ''}>${r.icon}${r.have === undefined ? '' : InvestDepth.Short(r.have) + ' / '}<b>${r.key === 'Goods' ? '5 × ' : ''}${InvestDepth.Short(r.need)}</b></span>`).join('')}</div>`,
 
 
 	LevelText: (p) => `${FH.t('Boxes.GreatBuildings.Level')} ${p.level}${p.part ? ` (+${Math.floor(p.part * 100)}%)` : ''}`,
@@ -915,7 +942,8 @@ let GBLevels = {
 
 		let sum = c.sum?.(at),
 			sumHtml = sum ? `<div class="gbl-tip-sum"><small>${sum.title}</small>${sum.rows.map(([name, color, n]) => `<div><i style="background: ${color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(name)}</span>: ${GBLevels.Num(n)} FP</div>`).join('')}</div>` : '',
-			$tip = $(`<div class="gbl-tip gbl-hover"><b>${c.title(at)}</b>${c.head ? ` <small>${c.head}</small>` : ''}${rows.map(([l, text]) => `<div><i style="background: ${l.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(l.name)}</span>: ${text}</div>`).join('')}${sumHtml}</div>`).appendTo(box),
+			// further part beside it: below it would leave the box
+			$tip = $(`<div class="gbl-tip gbl-hover${sum?.html ? ' gbl-two' : ''}"><div><b>${c.title(at)}</b>${c.head ? ` <small>${c.head}</small>` : ''}${rows.map(([l, text]) => `<div><i style="background: ${l.color}"></i><span class="gbl-name">${FH.HTML.escapeHtml(l.name)}</span>: ${text}</div>`).join('')}${sumHtml}</div>${sum?.html ? `<div>${sum.html}</div>` : ''}</div>`).appendTo(box),
 			frame = box.getBoundingClientRect(),
 			x = area.left - frame.left + area.width * left / 100,
 			width = $tip.outerWidth();

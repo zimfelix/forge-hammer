@@ -565,6 +565,8 @@ let InvestBP = {
 			spent = InvestBP.Spent(gb, from), spentC = spent.c, spentG = spent.g,
 			own = typeof GBLevels !== 'undefined' ? GBLevels.Plan(gb, to).filter(p => p.level > level && p.level <= to).reduce((n, p) => n + p.own, 0) : null;
 		return {
+			// coins, supplies, medals and goods for unlocking, gold levels need them (wish of the user, 31.12.2026)
+			res: typeof GBLevels !== 'undefined' ? GBLevels.Unlock(gb, from, to).filter(r => !/Blueprints$/.test(r.key)) : [],
 			to: to, levels: Math.max(to - level, 0), fp: fp, own: own, avg: to > level ? fp / (to - level) : 0, needC: needC, needG: needG, spentC: spentC, spentG: spentG,
 			// both kinds: bronze below, gold above. Gold levels need bronze too (3 sets + 2 gold sets each in the table), so the
 			// room goes by the blueprints needed, a gold one counting GoldWeight times (wish of the user, 20.12.2026)
@@ -604,7 +606,10 @@ let InvestBP = {
 		let tip = !goal ? t('NoGoal') : [t('GoalLevel', { n: goal.to }) + (goal.levels ? ': ' + t('LevelsLeft', { n: goal.levels }) : ' ✓')]
 			.concat([t('BPNeed') + ': ' + (!need.c && !need.g ? t('NoBPNeeded') : '') + [need.c ? num(now.c) + ' / ' + num(need.c) + ' ' + t('Bronze') : '', need.g ? num(now.g) + ' / ' + num(need.g) + ' ' + t('GoldLabel') : ''].filter(Boolean).join(', ')])
 			.concat(goal.levels ? [t('AvgLevel') + ': ' + num(goal.avg) + ' FP', t('FPLeft') + ': ' + num(goal.fp)] : [])
-			.concat(goal.levels && goal.own !== null ? [t('OwnPart') + ': ≈ ' + num(goal.own)] : []).join('\n');
+			.concat(goal.levels && goal.own !== null ? [t('OwnPart') + ': ≈ ' + num(goal.own)] : []).join('\n'),
+			// stock / needed to unlock up to the goal, bright = missing, goods = the shortest of the five, all numbers in full in the tooltip
+			resTip = !goal?.res.length ? '' : [t('UnlockTo', { n: goal.to })].concat(goal.res.flatMap(r => r.list?.length ? r.list : [r]).map(r => `${r.name}: ${r.have === undefined ? '' : num(r.have) + ' / '}${num(r.need)}${r.have < r.need ? ` (−${num(r.need - r.have)})` : r.have === undefined ? '' : ' ✓'}`)).join('\n'),
+			res = !resTip ? '' : `<div class="id-res" title="${FH.HTML.Tooltip(resTip)}">${goal.res.map(r => `<span${r.have < r.need ? ' class="id-less"' : ''}>${r.icon}<span>${r.have === undefined ? '' : InvestDepth.Short(r.have) + ' / '}${InvestDepth.Short(r.need)}</span></span>`).join('')}</div>`;
 		let gauge = `<div class="id-gauge${goal ? '' : ' id-off'}" title="${FH.HTML.Tooltip(tip)}">${fill}</div>`,
 			level = !entity ? t('NotBuilt') : t('Level', { n: state.level }) + (goal ? ` / <b>${goal.to}</b>` : ''),
 			// "94 / 2.000": the goal in blueprints stands out; ✓ once there are enough
@@ -623,7 +628,7 @@ let InvestBP = {
 			+ `<div class="id-lab"><span class="id-nm id-open" data-bp-menu="${i}" title="${FH.HTML.Tooltip(t('MenuDesc'))}">${InvestDepth.esc(InvestDepth.GbName(gb))} ▾</span></div>`
 			+ `<div class="id-val" style="color:${key === 'g' ? InvestDepth.Gold : color}"${list.length ? ` title="${FH.HTML.Tooltip(t('StockSpent', { now: num(now[key]), spent: num(spent[key]) }) + '\n' + t('Seen', { date: moment(now.time).format('DD.MM. HH:mm') }))}"` : ''}><span class="id-num">${value}</span>${rates}</div>`
 			+ `<div class="id-ul"><i style="width:100%;background:${color}"></i></div>`
-			+ `<div class="id-gl"><span class="id-lv">${level}</span><span class="${other === 'g' ? 'id-gold' : 'id-bronze'}">${small}</span></div>`
+			+ `<div class="id-gl"><span class="id-lv">${level}</span><span class="${other === 'g' ? 'id-gold' : 'id-bronze'}">${small}</span></div>` + res
 			+ `<div class="id-body">${gauge}<div class="id-plot">`
 			+ `<div class="idp" data-axes="1" data-smooth="1"${past.length ? ` data-real="${list[0].time}"` : ''} data-points='${JSON.stringify(points)}' data-color="${key === 'g' ? InvestDepth.Gold : color}"></div>`
 			+ `</div></div></div>`;
