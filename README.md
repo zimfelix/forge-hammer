@@ -6,17 +6,17 @@ Behind the scenes, 5 minutes each: [Data science](DATA-SCIENCE.md) · [Engineeri
 
 ## POC: the power start
 
-**Day 13, one week of it inactive: Arc 80+, more than 250,000 FP spent.** Sniping from the very beginning is what paid for it.
+**The result: Arc 100 after about two weeks, one of them inactive, with more than 500,000 FP spent.** Sniping from the very beginning is what paid for it.
 
-![Day 13: the Arc at level 83 next to the Stats tab with net bank, total profit, return and spent FP](dev/docs/img/power-start.png)
+![Stats tab on 31 December: net bank 119.2k, total profit +318.9k, profit of the last 7 days +127%, at least 502,426 FP spent](dev/docs/img/arc-100.png)
 
-| Day 13 | |
-|---|---|
-| **Arc** | level 83 |
-| **FP spent** | ≥ 253,500 |
-| **Total profit** | +164,800 FP |
-| **Profit, last 7 days** | +121% of the stake |
-| **Net** | 68,889 FP |
+| | [Day 13](dev/docs/img/power-start.png) (28 December) | Result (31 December) |
+|---|---|---|
+| **Arc** | level 83 | **level 100** |
+| **FP spent** | ≥ 253,500 | **≥ 502,426** |
+| **Total profit** | +164,800 FP | **+318,900 FP** |
+| **Profit, last 7 days** | +121% of the stake | **+127% of the stake** |
+| **Net** | 68,889 FP | **119,187 FP** |
 
 ## Key learnings: from chasing places to choosing friends
 
